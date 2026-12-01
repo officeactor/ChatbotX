@@ -71,6 +71,8 @@ import { logger } from "./logger"
 import { buildMcpPluginOptions, defaultMcpResource } from "./mcp-config"
 import { mobileAuth } from "./mobile-auth"
 import { GENERIC_OAUTH_PROVIDER_ID } from "./oauth-constants"
+// OfficeActor: ends the sessions of deactivated OfficeActor users (OFFICEACTOR-CHANGES.md).
+import { officeActorPlugin } from "./officeactor/plugin"
 import {
   isSignUpAllowed,
   SIGNUP_DISABLED_CODE,
@@ -1004,6 +1006,8 @@ export function createAuth(config: AuthConfig) {
       // password-change hook only; no hook on sign-in/session, and the global
       // jwt()/JWKS/MCP configuration above is untouched.
       mobileAuth(),
+      // OfficeActor: before nextCookies(), which must stay the last plugin.
+      officeActorPlugin(),
       // Relays better-auth's Set-Cookie into the Next.js response. Required so a
       // server-side `auth.api.changePassword` (with `revokeOtherSessions`) rotates
       // the caller's session cookie instead of silently logging them out. Must be

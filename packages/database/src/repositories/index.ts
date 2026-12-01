@@ -82,6 +82,8 @@ export * from "./oauth-access-token"
 export * from "./oauth-client"
 export * from "./oauth-consent"
 export * from "./oauth-refresh-token"
+// OfficeActor: the bridge repository, see OFFICEACTOR-CHANGES.md.
+export * from "./officeactor"
 export * from "./order"
 export * from "./pipeline"
 export * from "./place-category"

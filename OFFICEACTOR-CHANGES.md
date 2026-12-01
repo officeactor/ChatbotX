@@ -25,16 +25,54 @@ Update this line with every merged release. OfficeActor's test
 `scripts/tests/chatbotxFork.test.js` in the OfficeActor repository enforces the
 first three rules against the upstream release above.
 
+## Bridge API
+
+A server-to-server API through which OfficeActor's backend creates, updates
+and deactivates users, creates and renames the workspace of each business and
+adds and removes members: `/api/officeactor/...`, guarded by
+`Authorization: Bearer <OFFICEACTOR_BRIDGE_SECRET>` and answering 404 while that
+variable holds fewer than 32 characters. It is not part of ChatbotX's public
+API, OpenAPI spec, CLI or MCP server. OfficeActor's identity (`sub`) is the
+`accountId` of an `Account` row with `providerId` `officeactor`, or
+`officeactor-deactivated` once OfficeActor deactivated the user; no table or
+column is added. Calls, rules and the integration test are described in
+`CHATBOTX.md` → Bridge API of the OfficeActor repository.
+
+The chain is the usual one: route (`apps/builder/src/app/api/officeactor/`) →
+service (`packages/business/src/officeactor/`) → repository
+(`packages/database/src/repositories/officeactor/`). Deactivating ends running
+sessions at once: the auth plugin gives better-auth's five-minute cookie cache
+a per-user version that the bridge renews, and refuses new sessions of
+deactivated users.
+
 ## Hooks
 
-Upstream files with added lines: none yet. Each one gets a row here (file,
-added lines, why) and an entry in the test's `hooks` list.
+Upstream files with added lines, each also in the `hooks` list of
+`scripts/tests/chatbotxFork.test.js`:
+
+| File | Added lines | Why |
+| --- | --- | --- |
+| `packages/database/src/repositories/index.ts` | `export * from "./officeactor"` | Makes the bridge repository available as `@chatbotx.io/database/repositories`, like every other repository. |
+| `packages/business/src/index.ts` | `export * from "./officeactor"` | Makes the bridge service available as `@chatbotx.io/business`. |
+| `packages/auth/src/server.ts` | Import and `officeActorPlugin(),` before `nextCookies()` | Ends the sessions of deactivated users in every auth instance; `nextCookies()` must stay the last plugin. |
 
 ## Added files
 
 | File | Why |
 | --- | --- |
 | `OFFICEACTOR-CHANGES.md` | This list. |
+| `apps/builder/src/app/api/officeactor/users/[sub]/route.ts` | Bridge: `GET`, `PUT` and `DELETE` of a user. |
+| `apps/builder/src/app/api/officeactor/workspaces/[id]/route.ts` | Bridge: `GET` and `PUT` of a business's workspace. |
+| `apps/builder/src/app/api/officeactor/workspaces/[id]/members/[sub]/route.ts` | Bridge: `PUT` and `DELETE` of a membership. |
+| `apps/builder/src/lib/officeactor/bridge-route.ts` | Bridge: secret check, JSON answers, error statuses. |
+| `apps/builder/__tests__/officeactor-bridge-route.test.ts` | Tests the secret check and the answers of the routes. |
+| `packages/business/src/officeactor/index.ts` | Exports of the bridge service. |
+| `packages/business/src/officeactor/service.ts` | Bridge service: users, workspaces, memberships, deactivation, locks. |
+| `packages/business/src/officeactor/schema.ts` | Validation of `sub`, workspace id and request bodies. |
+| `packages/business/src/officeactor/session-version.ts` | Per-user session version in Redis for the cookie cache. |
+| `packages/database/src/repositories/officeactor/index.ts` | Exports of the bridge repository. |
+| `packages/database/src/repositories/officeactor/repository.ts` | Bridge repository: the queries of the service. |
+| `packages/auth/src/officeactor/plugin.ts` | better-auth plugin: cookie cache version and no sessions for deactivated users. |
 
 ## Updating to a new release
 

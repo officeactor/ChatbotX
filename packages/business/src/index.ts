@@ -144,6 +144,8 @@ export * from "./meta-catalog"
 export * from "./meta-conversions"
 export * from "./mobile-auth"
 export * from "./net"
+// OfficeActor: the bridge for OfficeActor's backend, see OFFICEACTOR-CHANGES.md.
+export * from "./officeactor"
 export * from "./order"
 export * from "./order-payment"
 export * from "./payment-provider"
