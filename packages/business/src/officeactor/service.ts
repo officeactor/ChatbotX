@@ -180,27 +180,33 @@ class OfficeActorBridgeService extends BaseService {
         await officeActorRepository.setActivated(user.userId, sub, false)
       }
 
-      // The tokens account deletion revokes (`userService.requestAccountDeletion`).
-      await db.transaction(async (tx) => {
-        await sessionRepository.deleteByUserId(user.userId, tx)
-        await mobileRefreshTokenRepository.revokeAllForUser(
-          user.userId,
-          new Date(),
-          tx,
-        )
-        await userDeviceTokenRepository.deleteByUserId(user.userId, tx)
-        await oauthAccessTokenRepository.deleteByUserId(user.userId, tx)
-        await oauthConsentRepository.deleteByUserId(user.userId, tx)
-        await oauthRefreshTokenRepository.deleteByUserId(user.userId, tx)
-        await authAccountRepository.clearTokensByUserId(user.userId, tx)
-      })
-      // After the delete: a request in between would otherwise copy the
-      // still existing session into a cookie with the new version.
-      await renewOfficeActorSessionVersion(user.userId)
+      await this.endSessions(user.userId)
       await this.removeMemberships(user.userId)
 
       return { deactivated: true }
     })
+  }
+
+  // Signs the user out everywhere at once: sessions (also those cached in a
+  // cookie) and the tokens account deletion revokes
+  // (`userService.requestAccountDeletion`).
+  private async endSessions(userId: string) {
+    await db.transaction(async (tx) => {
+      await sessionRepository.deleteByUserId(userId, tx)
+      await mobileRefreshTokenRepository.revokeAllForUser(
+        userId,
+        new Date(),
+        tx,
+      )
+      await userDeviceTokenRepository.deleteByUserId(userId, tx)
+      await oauthAccessTokenRepository.deleteByUserId(userId, tx)
+      await oauthConsentRepository.deleteByUserId(userId, tx)
+      await oauthRefreshTokenRepository.deleteByUserId(userId, tx)
+      await authAccountRepository.clearTokensByUserId(userId, tx)
+    })
+    // After the delete: a request in between would otherwise copy the still
+    // existing session into a cookie with the new version.
+    await renewOfficeActorSessionVersion(userId)
   }
 
   // Whether the auth plugin must refuse new sessions for this user.
@@ -408,6 +414,16 @@ class OfficeActorBridgeService extends BaseService {
           id: membership.id,
           workspaceId: id,
         })
+      }
+      // Without a workspace a user has nothing to do in ChatbotX, and
+      // OfficeActor's login lets nobody in without one; ChatbotX would
+      // otherwise give a signed-in user a workspace of their own.
+      if (
+        memberships.length > 0 &&
+        (await officeActorRepository.listMembershipsOfUser(user.userId))
+          .length === 0
+      ) {
+        await this.endSessions(user.userId)
       }
       return { removed: memberships.length > 0 }
     })

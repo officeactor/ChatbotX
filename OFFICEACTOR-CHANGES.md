@@ -45,6 +45,27 @@ sessions at once: the auth plugin gives better-auth's five-minute cookie cache
 a per-user version that the bridge renews, and refuses new sessions of
 deactivated users.
 
+## Login via OfficeActor
+
+With `OFFICEACTOR_WEB_URL`, `OFFICEACTOR_API_URL`, `OFFICEACTOR_OAUTH_CLIENT_ID`
+and `OFFICEACTOR_OAUTH_CLIENT_SECRET` (32+ characters) set, OfficeActor is the
+only way into ChatbotX; without them ChatbotX signs in as upstream does.
+
+- `packages/auth/src/officeactor/login.ts` registers OfficeActor as provider
+  `officeactor` of better-auth's generic OAuth (authorization code, no PKCE, no
+  sign-up, emails never count as verified, so nothing is linked by email): a
+  user is found only through the bridge's Account row.
+- The auth plugin starts the sign-in at `GET /api/auth/officeactor/sign-in`,
+  sends refused ones to OfficeActor's Chatbot page (`?fehler=anmeldung`, after
+  three attempts within a minute `?fehler=schleife`), refuses every other
+  sign-in (password, sign-up, magic link, password reset, social, mobile
+  grants; anonymous webchat guests stay), and answers `/sign-out` with
+  OfficeActor's `/abmelden`, which ChatbotX's client opens.
+- The builder's proxy sends every `/auth` page to that sign-in.
+- `workspaceService.create` refuses workspaces of OfficeActor users unless the
+  bridge creates them with OfficeActor's 18-digit id; removing a user's last
+  membership through the bridge ends its sessions.
+
 ## Hooks
 
 Upstream files with added lines, each also in the `hooks` list of
@@ -54,7 +75,9 @@ Upstream files with added lines, each also in the `hooks` list of
 | --- | --- | --- |
 | `packages/database/src/repositories/index.ts` | `export * from "./officeactor"` | Makes the bridge repository available as `@chatbotx.io/database/repositories`, like every other repository. |
 | `packages/business/src/index.ts` | `export * from "./officeactor"` | Makes the bridge service available as `@chatbotx.io/business`. |
-| `packages/auth/src/server.ts` | Import and `officeActorPlugin(),` before `nextCookies()` | Ends the sessions of deactivated users in every auth instance; `nextCookies()` must stay the last plugin. |
+| `packages/auth/src/server.ts` | Import and `officeActorPlugin(),` before `nextCookies()` | Ends the sessions of deactivated users and runs the login via OfficeActor in every auth instance; `nextCookies()` must stay the last plugin. |
+| `apps/builder/src/proxy.ts` | Import and a call of `officeActorProxy` before the public-route check | Sends ChatbotX's `/auth` pages to the login via OfficeActor. |
+| `packages/business/src/workspace/service.ts` | Import and `await assertOfficeActorWorkspaceCreation(props)` at the start of `create` | Only the bridge creates workspaces of OfficeActor users. |
 
 ## Added files
 
@@ -72,7 +95,13 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/business/src/officeactor/session-version.ts` | Per-user session version in Redis for the cookie cache. |
 | `packages/database/src/repositories/officeactor/index.ts` | Exports of the bridge repository. |
 | `packages/database/src/repositories/officeactor/repository.ts` | Bridge repository: the queries of the service. |
-| `packages/auth/src/officeactor/plugin.ts` | better-auth plugin: cookie cache version and no sessions for deactivated users. |
+| `packages/auth/src/officeactor/plugin.ts` | better-auth plugin: cookie cache version, no sessions for deactivated users, login via OfficeActor. |
+| `packages/auth/src/officeactor/login.ts` | Login via OfficeActor: its settings and the generic OAuth provider. |
+| `packages/auth/__tests__/officeactor-login.test.ts` | Tests the settings and the refused sign-ins. |
+| `apps/builder/src/lib/officeactor/proxy.ts` | Sends `/auth` pages to the login via OfficeActor. |
+| `apps/builder/__tests__/officeactor-proxy.test.ts` | Tests those redirects. |
+| `packages/business/src/officeactor/workspace-guard.ts` | Refuses workspaces of OfficeActor users the bridge did not create. |
+| `packages/business/__tests__/officeactor-workspace-guard.test.ts` | Tests the guard. |
 
 ## Updating to a new release
 

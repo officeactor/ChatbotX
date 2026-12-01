@@ -189,6 +189,24 @@ class OfficeActorRepository {
     return Boolean(row)
   }
 
+  // Whether any of the users is an OfficeActor user, active or deactivated.
+  async hasOfficeActorAccount(userIds: string[]): Promise<boolean> {
+    if (userIds.length === 0) {
+      return false
+    }
+    const [row] = await db
+      .select({ id: accountModel.id })
+      .from(accountModel)
+      .where(
+        and(
+          inArray(accountModel.userId, userIds),
+          inArray(accountModel.providerId, OFFICEACTOR_PROVIDER_IDS),
+        ),
+      )
+      .limit(1)
+    return Boolean(row)
+  }
+
   async listActiveAdminUserIds(): Promise<string[]> {
     const rows = await userIdsWithSubPrefix("admin:", [OFFICEACTOR_PROVIDER_ID])
     return [...new Set(rows.map((row) => row.userId))]

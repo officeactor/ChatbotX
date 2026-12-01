@@ -47,6 +47,8 @@ import {
 import { exportFileService } from "../export-file/service"
 import { isCommunity } from "../keys"
 import { logger } from "../logger"
+// OfficeActor: only the bridge creates workspaces of OfficeActor users.
+import { assertOfficeActorWorkspaceCreation } from "../officeactor/workspace-guard"
 import { notifyWorkspaceCurrencyChange } from "../pipeline/currency-refresh"
 import { quotaEnforcementService } from "../quota-enforcement/service"
 import { resourceDeletionLogService } from "../resource-deletion-log/service"
@@ -1116,6 +1118,9 @@ class WorkspaceService extends BaseService {
         ? null
         : await templateInstallIntentService.take(props.createdBy)
     const insertProps = { ...props, installIntentToken }
+
+    // OfficeActor: refuses workspaces of OfficeActor users the bridge did not create.
+    await assertOfficeActorWorkspaceCreation(props)
 
     if (isCommunity()) {
       // Community edition allows exactly one workspace per owner. Serialize

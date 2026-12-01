@@ -7,6 +7,8 @@ import { getSessionCookie } from "better-auth/cookies"
 import { headers } from "next/headers"
 import { type NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth/auth"
+// OfficeActor: sign-in only through OfficeActor (OFFICEACTOR-CHANGES.md).
+import { officeActorProxy } from "@/lib/officeactor/proxy"
 import { isPublicRoute } from "@/lib/public-routes"
 import { httpLogger } from "./lib/log"
 
@@ -39,6 +41,12 @@ export async function proxy(request: NextRequest) {
   // await logRequest(request)
 
   const { pathname, search } = request.nextUrl
+
+  // OfficeActor: ChatbotX's own /auth pages continue to OfficeActor's login.
+  const officeActorRedirect = officeActorProxy(request)
+  if (officeActorRedirect) {
+    return officeActorRedirect
+  }
 
   if (isPublicRoute(pathname)) {
     return attachProxyUrl(request)
