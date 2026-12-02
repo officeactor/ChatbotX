@@ -28,8 +28,8 @@ first three rules against the upstream release above.
 ## Bridge API
 
 A server-to-server API through which OfficeActor's backend creates, updates
-and deactivates users, creates and renames the workspace of each business and
-adds and removes members: `/api/officeactor/...`, guarded by
+and deactivates users, creates, renames and deletes the workspace of each
+business and adds and removes members: `/api/officeactor/...`, guarded by
 `Authorization: Bearer <OFFICEACTOR_BRIDGE_SECRET>` and answering 404 while that
 variable holds fewer than 32 characters. It is not part of ChatbotX's public
 API, OpenAPI spec, CLI or MCP server. OfficeActor's identity (`sub`) is the
@@ -43,7 +43,9 @@ service (`packages/business/src/officeactor/`) → repository
 (`packages/database/src/repositories/officeactor/`). Deactivating ends running
 sessions at once: the auth plugin gives better-auth's five-minute cookie cache
 a per-user version that the bridge renews, and refuses new sessions of
-deactivated users.
+deactivated users. Deleting a workspace uses ChatbotX's own workspace deletion
+with its deadline set to now: the workspace is frozen at once and the
+`purgeWorkspaces` schedule removes it on its next run.
 
 ## Login via OfficeActor
 
@@ -85,12 +87,12 @@ Upstream files with added lines, each also in the `hooks` list of
 | --- | --- |
 | `OFFICEACTOR-CHANGES.md` | This list. |
 | `apps/builder/src/app/api/officeactor/users/[sub]/route.ts` | Bridge: `GET`, `PUT` and `DELETE` of a user. |
-| `apps/builder/src/app/api/officeactor/workspaces/[id]/route.ts` | Bridge: `GET` and `PUT` of a business's workspace. |
+| `apps/builder/src/app/api/officeactor/workspaces/[id]/route.ts` | Bridge: `GET`, `PUT` and `DELETE` of a business's workspace. |
 | `apps/builder/src/app/api/officeactor/workspaces/[id]/members/[sub]/route.ts` | Bridge: `PUT` and `DELETE` of a membership. |
 | `apps/builder/src/lib/officeactor/bridge-route.ts` | Bridge: secret check, JSON answers, error statuses. |
 | `apps/builder/__tests__/officeactor-bridge-route.test.ts` | Tests the secret check and the answers of the routes. |
 | `packages/business/src/officeactor/index.ts` | Exports of the bridge service. |
-| `packages/business/src/officeactor/service.ts` | Bridge service: users, workspaces, memberships, deactivation, locks. |
+| `packages/business/src/officeactor/service.ts` | Bridge service: users, workspaces, memberships, deactivation, workspace deletion, locks. |
 | `packages/business/src/officeactor/schema.ts` | Validation of `sub`, workspace id and request bodies. |
 | `packages/business/src/officeactor/session-version.ts` | Per-user session version in Redis for the cookie cache. |
 | `packages/database/src/repositories/officeactor/index.ts` | Exports of the bridge repository. |

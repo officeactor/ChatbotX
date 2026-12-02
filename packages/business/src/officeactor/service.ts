@@ -32,6 +32,7 @@ import {
   officeActorUserBodySchema,
   officeActorWorkspaceBodySchema,
   officeActorWorkspaceIdSchema,
+  officeActorWorkspaceOwnerBodySchema,
   parseOfficeActorInput,
 } from "./schema"
 import { renewOfficeActorSessionVersion } from "./session-version"
@@ -316,6 +317,82 @@ class OfficeActorBridgeService extends BaseService {
       }
       throw err
     }
+  }
+
+  /**
+   * Deletes the workspace of a business that OfficeActor deleted, at once:
+   * ChatbotX's own workspace deletion with its deadline set to now. From that
+   * moment every worker and public route treats the workspace as frozen
+   * (`resolveWorkspaceFreezeReason`), its members cannot open it, and the
+   * `purgeWorkspaces` schedule removes it with all its data on its next run.
+   * Only a deletion that has not started yet can be cancelled in ChatbotX's
+   * settings. Repeating the call is safe.
+   */
+  async deleteWorkspace(idInput: string, body: unknown) {
+    const id = parseOfficeActorInput(
+      officeActorWorkspaceIdSchema,
+      idInput,
+      "workspace id",
+    )
+    const { owner } = parseOfficeActorInput(
+      officeActorWorkspaceOwnerBodySchema,
+      body,
+      "workspace",
+    )
+    const ownerUser = await officeActorRepository.findUserBySub(owner)
+
+    return await this.withWorkspaceLock(id, async () => {
+      const workspace = await officeActorRepository.findWorkspace(id)
+      if (!workspace) {
+        return { deleted: false }
+      }
+      if (workspace.ownerId !== ownerUser?.userId) {
+        throw conflictException(
+          "The workspace belongs to another owner",
+          "workspaceOwnerMismatch",
+        )
+      }
+      const now = new Date()
+      if (
+        workspace.scheduledDeletionAt &&
+        workspace.scheduledDeletionAt <= now
+      ) {
+        return { deleted: true }
+      }
+
+      try {
+        // As `userService.requestAccountDeletion`: schedule inside one
+        // transaction, then finalize (caches, audit) after the commit.
+        await db.transaction(async (tx) => {
+          if (!workspace.scheduledDeletionAt) {
+            await workspaceService.scheduleDeletion({
+              actorId: workspace.ownerId,
+              id,
+              tx,
+            })
+          }
+          await workspaceService.update({
+            id,
+            tx,
+            data: { scheduledDeletionAt: now },
+          })
+        })
+      } catch (err) {
+        // The purge has already started; the workspace goes anyway.
+        if (
+          err instanceof ChatbotXException &&
+          err.code === "workspaceDeletionStarted"
+        ) {
+          return { deleted: true }
+        }
+        throw err
+      }
+      await workspaceService.finalizeScheduledDeletion({
+        actorId: workspace.ownerId,
+        id,
+      })
+      return { deleted: true }
+    })
   }
 
   async getWorkspace(idInput: string) {

@@ -20,11 +20,20 @@ export const officeActorUserBodySchema = z.object({
   name: nameSchema,
 })
 
+const businessOwnerSchema = officeActorSubSchema.refine(
+  (sub) => sub.startsWith("business:"),
+  { message: "The owner must be a business" },
+)
+
 export const officeActorWorkspaceBodySchema = z.object({
   name: nameSchema,
-  owner: officeActorSubSchema.refine((sub) => sub.startsWith("business:"), {
-    message: "The owner must be a business",
-  }),
+  owner: businessOwnerSchema,
+})
+
+// Deleting names the owner as well, so a wrong id never deletes the workspace
+// of another business.
+export const officeActorWorkspaceOwnerBodySchema = z.object({
+  owner: businessOwnerSchema,
 })
 
 export const isOfficeActorAdminSub = (sub: string): boolean =>

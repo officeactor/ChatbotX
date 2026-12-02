@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   upsertUser: vi.fn(),
   deactivateUser: vi.fn(),
   addMember: vi.fn(),
+  deleteWorkspace: vi.fn(),
   loggerError: vi.fn(),
 }))
 
@@ -25,6 +26,7 @@ vi.mock("@chatbotx.io/business", () => ({
     upsertUser: mocks.upsertUser,
     deactivateUser: mocks.deactivateUser,
     addMember: mocks.addMember,
+    deleteWorkspace: mocks.deleteWorkspace,
   },
 }))
 
@@ -35,6 +37,9 @@ vi.mock("@/lib/log", () => ({
 const users = await import("../src/app/api/officeactor/users/[sub]/route")
 const members = await import(
   "../src/app/api/officeactor/workspaces/[id]/members/[sub]/route"
+)
+const workspaces = await import(
+  "../src/app/api/officeactor/workspaces/[id]/route"
 )
 
 const request = (method: string, authorization?: string, body?: unknown) =>
@@ -147,5 +152,17 @@ describe("OfficeActor bridge routes", () => {
     )
     expect(mocks.loggerError).toHaveBeenCalledOnce()
     expect(mocks.addMember).toHaveBeenCalledWith(WORKSPACE_ID, SUB)
+  })
+
+  test("delete a workspace with the owner from the body", async () => {
+    mocks.deleteWorkspace.mockResolvedValue({ deleted: true })
+    const body = { owner: "business:0123456789abcdef01234567" }
+    const response = await workspaces.DELETE(
+      request("DELETE", `Bearer ${SECRET}`, body),
+      { params: Promise.resolve({ id: WORKSPACE_ID }) },
+    )
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ deleted: true })
+    expect(mocks.deleteWorkspace).toHaveBeenCalledWith(WORKSPACE_ID, body)
   })
 })
