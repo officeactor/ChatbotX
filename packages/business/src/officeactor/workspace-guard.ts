@@ -1,5 +1,6 @@
 import { officeActorRepository } from "@chatbotx.io/database/repositories"
 import { workspaceLimitReachedException } from "../errors"
+import { isOfficeActorLoginEnabled } from "./blocked-features"
 import { officeActorWorkspaceIdSchema } from "./schema"
 
 /**
@@ -8,13 +9,17 @@ import { officeActorWorkspaceIdSchema } from "./schema"
  * OfficeActor user (the home page's first workspace, a channel connect, the
  * API) is refused with the error every caller already handles as "no more
  * workspaces". Called by `workspaceService.create`; imports neither of the
- * services, so no import cycle arises.
+ * services, so no import cycle arises. Without the login via OfficeActor its
+ * users cannot sign in, so the guard asks the database only while it is on.
  */
 export const assertOfficeActorWorkspaceCreation = async (props: {
   createdBy: string
   data: { id?: string; ownerId?: string }
 }): Promise<void> => {
-  if (officeActorWorkspaceIdSchema.safeParse(props.data.id).success) {
+  if (
+    !isOfficeActorLoginEnabled() ||
+    officeActorWorkspaceIdSchema.safeParse(props.data.id).success
+  ) {
     return
   }
   const userIds = [...new Set([props.createdBy, props.data.ownerId])].filter(

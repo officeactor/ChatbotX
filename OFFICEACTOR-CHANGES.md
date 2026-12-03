@@ -66,7 +66,50 @@ only way into ChatbotX; without them ChatbotX signs in as upstream does.
 - The builder's proxy sends every `/auth` page to that sign-in.
 - `workspaceService.create` refuses workspaces of OfficeActor users unless the
   bridge creates them with OfficeActor's 18-digit id; removing a user's last
-  membership through the bridge ends its sessions.
+  membership through the bridge ends its sessions. The check runs only while
+  the login is on, so the fork's tests and installations without it work as
+  upstream.
+
+## Hidden and blocked features
+
+While the login via OfficeActor is on, OfficeActor decides who has an account
+and who belongs to which workspace, so two of ChatbotX's features are hidden and
+refused; without the login they work as upstream.
+
+- **Account deletion** would cut a user off its OfficeActor `sub`.
+  `userService.requestAccountDeletion` refuses it (403 `officeActorManaged`,
+  covering the account page's dialog and `DELETE /api/v1/me`), the account page
+  hides its danger zone, and the proxy leads `/account/delete` and
+  `/delete-account` to the workspace list and answers `/api/auth/account/handoff`
+  with 404.
+- **Invitations** would add members OfficeActor does not know about.
+  `invitationService.create` refuses new ones (403 `officeActorManaged`), no
+  code resolves any more, so `/invitations/<code>` and its accept action find
+  nothing, the members table on the Agents and Admins pages shows no invite
+  button, and the proxy leads `/invitations` to the workspace list and answers
+  `/api/invitations/...` with 404.
+
+Upstream's formatter would indent the JSX the account page and the members
+table wrap in a condition. Their added lines therefore carry a
+`biome-ignore format` comment inside the condition, so the upstream lines stay
+unchanged.
+
+## Start on Render
+
+OfficeActor runs the images of builder, worker and realtime on Render
+(`scripts/chatbotx/render.yaml` in the OfficeActor repository). Render replaces
+an image's entrypoint and command with the service's Docker Command and hands
+over internal host names and generated passwords one by one, so each of these
+images carries `/usr/local/bin/officeactor-start.sh` (from its
+`docker/rootfs/`, which the Dockerfiles copy as before). It builds
+`DATABASE_URL`, `REDIS_URL` and `JAVASCRIPT_EXECUTOR_URL` from `CHATBOTX_DB_*`,
+`CHATBOTX_REDIS_*` and `CHATBOTX_EXECUTOR_HOSTPORT`, URL-encoding the passwords,
+takes `OFFICEACTOR_OAUTH_CLIENT_ID`, `OFFICEACTOR_OAUTH_CLIENT_SECRET` and
+`OFFICEACTOR_BRIDGE_SECRET` from the `CHATBOTX_*` names of the environment
+group OfficeActor's backend shares, and then runs the command given after it,
+for example `sh /usr/local/bin/officeactor-start.sh /usr/local/bin/docker-entrypoint.sh serve`.
+Without those variables it only runs that command. The three copies are
+identical (`scripts/tests/chatbotxRender.test.js` checks it).
 
 ## Hooks
 
@@ -80,6 +123,12 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/auth/src/server.ts` | Import and `officeActorPlugin(),` before `nextCookies()` | Ends the sessions of deactivated users and runs the login via OfficeActor in every auth instance; `nextCookies()` must stay the last plugin. |
 | `apps/builder/src/proxy.ts` | Import and a call of `officeActorProxy` before the public-route check | Sends ChatbotX's `/auth` pages to the login via OfficeActor. |
 | `packages/business/src/workspace/service.ts` | Import and `await assertOfficeActorWorkspaceCreation(props)` at the start of `create` | Only the bridge creates workspaces of OfficeActor users. |
+| `packages/business/src/user/service.ts` | Import and `assertOfficeActorAllows("accountDeletion")` at the start of `requestAccountDeletion` | Refuses ChatbotX's account deletion while the login via OfficeActor is on. |
+| `packages/business/src/invitation/service.ts` | Import, `assertOfficeActorAllows("invitations")` at the start of `create`, and an early "not found" in `lookupActive` | Refuses new invitations and resolves no invitation code while the login via OfficeActor is on. |
+| `apps/builder/src/app/account/page.tsx` | Import and a condition around the danger zone section | Hides the account deletion while the login via OfficeActor is on. |
+| `apps/builder/src/features/workspace-members/workspace-members-table.tsx` | Prop `hideInvitations` and a condition around the invite dialog | Hides the invite button when the page asks for it. |
+| `apps/builder/src/app/space/[workspaceId]/agents/page.tsx` | Import and `hideInvitations={isOfficeActorLoginEnabled()}` | Hides the invite button on the Agents page. |
+| `apps/builder/src/app/space/[workspaceId]/(settings)/settings/admins/page.tsx` | Import and `hideInvitations={isOfficeActorLoginEnabled()}` | Hides the invite button on the Admins page. |
 
 ## Added files
 
@@ -100,10 +149,16 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/auth/src/officeactor/plugin.ts` | better-auth plugin: cookie cache version, no sessions for deactivated users, login via OfficeActor. |
 | `packages/auth/src/officeactor/login.ts` | Login via OfficeActor: its settings and the generic OAuth provider. |
 | `packages/auth/__tests__/officeactor-login.test.ts` | Tests the settings and the refused sign-ins. |
-| `apps/builder/src/lib/officeactor/proxy.ts` | Sends `/auth` pages to the login via OfficeActor. |
-| `apps/builder/__tests__/officeactor-proxy.test.ts` | Tests those redirects. |
+| `apps/builder/src/lib/officeactor/proxy.ts` | Sends `/auth` pages to the login via OfficeActor; leads the pages of the account deletion and the invitations to the workspace list and answers their API routes with 404. |
+| `apps/builder/__tests__/officeactor-proxy.test.ts` | Tests those redirects and answers. |
 | `packages/business/src/officeactor/workspace-guard.ts` | Refuses workspaces of OfficeActor users the bridge did not create. |
 | `packages/business/__tests__/officeactor-workspace-guard.test.ts` | Tests the guard. |
+| `packages/business/src/officeactor/blocked-features.ts` | Whether the login via OfficeActor is on, and the refusal of account deletion and invitations. |
+| `packages/business/__tests__/officeactor-blocked-features.test.ts` | Tests the refusal and the account deletion. |
+| `packages/business/__tests__/officeactor-invitations.test.ts` | Tests the refused invitations. |
+| `apps/builder/docker/rootfs/usr/local/bin/officeactor-start.sh` | Start on Render: builds the connection URLs, then runs the builder's own command. |
+| `apps/worker/docker/rootfs/usr/local/bin/officeactor-start.sh` | The same for the worker. |
+| `apps/realtime/docker/rootfs/usr/local/bin/officeactor-start.sh` | The same for the realtime gateway. |
 
 ## Updating to a new release
 

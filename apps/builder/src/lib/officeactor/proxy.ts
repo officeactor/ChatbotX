@@ -24,18 +24,38 @@ export const isOfficeActorLoginEnabled = () =>
 const isAuthPage = (pathname: string) =>
   pathname === "/auth" || pathname.startsWith("/auth/")
 
+const matchesPath = (pathname: string, path: string) =>
+  pathname === path || pathname.startsWith(`${path}/`)
+
+// ChatbotX's account deletion and invitations, which OfficeActor replaces
+// (packages/business/src/officeactor/blocked-features.ts refuses them as well).
+const BLOCKED_PAGES = ["/account/delete", "/delete-account", "/invitations"]
+const BLOCKED_API = ["/api/invitations", "/api/auth/account/handoff"]
+
 /**
  * With the login via OfficeActor, ChatbotX's own sign-in, sign-up and
  * password pages do not exist: every /auth page, including the sign-in page
  * the proxy sends signed-out visitors to, continues to the fork's sign-in at
- * OfficeActor with the page the visitor wanted. Undefined lets the request
- * through.
+ * OfficeActor with the page the visitor wanted. The pages of the account
+ * deletion and the invitations lead to the workspace list, their API routes
+ * answer 404. Undefined lets the request through.
  */
 export const officeActorProxy = (
   request: NextRequest,
 ): NextResponse | undefined => {
   const { pathname, searchParams } = request.nextUrl
-  if (!(isAuthPage(pathname) && isOfficeActorLoginEnabled())) {
+  if (!isOfficeActorLoginEnabled()) {
+    return
+  }
+  if (BLOCKED_API.some((path) => matchesPath(pathname, path))) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 })
+  }
+  if (BLOCKED_PAGES.some((path) => matchesPath(pathname, path))) {
+    return NextResponse.redirect(
+      new URL("/", getPublicOriginFromRequest(request)),
+    )
+  }
+  if (!isAuthPage(pathname)) {
     return
   }
   const target = new URL(

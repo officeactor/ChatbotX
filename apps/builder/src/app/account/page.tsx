@@ -8,6 +8,8 @@ import { DeleteAccountDialog } from "@/features/account-deletion/components/dele
 import { getOwnedWorkspaces } from "@/features/account-deletion/lib/owned-workspaces"
 import { enforcePasswordCurrent } from "@/lib/auth/require-password-current"
 import { getCurrentUserAndAllLinkedWorkspaces } from "@/lib/auth/utils"
+// OfficeActor: OfficeActor's users delete their account through OfficeActor.
+import { isOfficeActorLoginEnabled } from "@/lib/officeactor/proxy"
 
 export default async function AccountPage() {
   const userAndWorkspaces = await getCurrentUserAndAllLinkedWorkspaces()
@@ -66,6 +68,9 @@ export default async function AccountPage() {
           </Card>
         </section>
 
+        {
+          // biome-ignore format: OfficeActor: no account deletion while the login via OfficeActor is on; upstream lines stay as they are.
+          !isOfficeActorLoginEnabled() && (
         <section className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div className="space-y-1">
             <h2 className="font-semibold text-lg">{t("dangerZone.title")}</h2>
@@ -79,6 +84,8 @@ export default async function AccountPage() {
             </CardContent>
           </Card>
         </section>
+        )
+        }
       </div>
     </main>
   )

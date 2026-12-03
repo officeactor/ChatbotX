@@ -56,11 +56,37 @@ describe("officeActorProxy", () => {
     for (const path of [
       "/",
       "/space/1/dashboard",
+      "/space/1/agents",
+      "/account",
       "/api/auth/get-session",
       "/authx",
-      "/invitations/abc",
+      "/invitationsx",
     ]) {
       expect(visit(path)).toBeUndefined()
+    }
+  })
+
+  test("leads the account deletion and invitation pages to the workspaces", () => {
+    for (const path of [
+      "/account/delete",
+      "/delete-account",
+      "/invitations",
+      "/invitations/abc",
+    ]) {
+      const response = visit(path)
+      expect(response?.status, path).toBe(307)
+      expect(response?.headers.get("location"), path).toBe(
+        "http://localhost:3123/",
+      )
+    }
+  })
+
+  test("answers 404 on their API routes", () => {
+    for (const path of [
+      "/api/invitations/abc/start",
+      "/api/auth/account/handoff",
+    ]) {
+      expect(visit(path)?.status, path).toBe(404)
     }
   })
 
@@ -73,6 +99,7 @@ describe("officeActorProxy", () => {
     ]) {
       vi.stubEnv(name, value)
       expect(visit("/auth/sign-in"), name).toBeUndefined()
+      expect(visit("/invitations/abc"), name).toBeUndefined()
       vi.stubEnv(name, LOGIN[name as keyof typeof LOGIN])
     }
   })

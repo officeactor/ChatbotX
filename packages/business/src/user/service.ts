@@ -38,6 +38,8 @@ import type { AuthValue } from "@chatbotx.io/sdk"
 import { BaseService } from "../base.service"
 import { ChatbotXException, notFoundException } from "../errors"
 import { logger } from "../logger"
+// OfficeActor: OfficeActor's users are deleted through OfficeActor only.
+import { assertOfficeActorAllows } from "../officeactor/blocked-features"
 import { resourceDeletionLogService } from "../resource-deletion-log/service"
 import { nextScheduledDeletionAt } from "../workspace/deletion-schedule"
 import { workspaceService } from "../workspace/service"
@@ -174,6 +176,8 @@ class UserService extends BaseService {
     actor: { userId: string }
     userId: string
   }): Promise<{ scheduledDeletionAt: Date }> {
+    // OfficeActor: refused while the login via OfficeActor is on.
+    assertOfficeActorAllows("accountDeletion")
     if (props.actor.userId !== props.userId) {
       throw new ChatbotXException(
         "Account deletion can only be requested for the current user",

@@ -41,6 +41,8 @@ import type { ListWorkspaceMembersResponse } from "./schema/query"
 type WorkspaceMembersTableProps = {
   promises: Promise<[Awaited<ReturnType<typeof listWorkspaceMembers>>]>
   teamMembersAtLimit?: boolean
+  // OfficeActor: true while the login via OfficeActor is on.
+  hideInvitations?: boolean
 }
 
 function MemberNameCell({
@@ -117,6 +119,8 @@ const renderContactsCell = (
 export function WorkspaceMembersTable({
   promises,
   teamMembersAtLimit = false,
+  // OfficeActor: OfficeActor decides the members, so no invite button.
+  hideInvitations = false,
 }: WorkspaceMembersTableProps) {
   const [{ data, pageCount }] = use(promises)
   const t = useTranslations()
@@ -277,7 +281,12 @@ export function WorkspaceMembersTable({
     <>
       <DataTable table={table}>
         <DataTableToolbar table={table}>
+          {
+            // biome-ignore format: OfficeActor: hidden while the login via OfficeActor is on; upstream lines stay as they are.
+            !hideInvitations && (
           <InviteWorkspaceMemberDialog atLimit={teamMembersAtLimit} />
+          )
+          }
         </DataTableToolbar>
       </DataTable>
 

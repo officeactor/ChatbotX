@@ -10,6 +10,11 @@ import { addDays } from "date-fns"
 import { BaseService } from "../base.service"
 import { ChatbotXException, notFoundException } from "../errors"
 import { logger } from "../logger"
+// OfficeActor: OfficeActor decides the members of a workspace, not invitations.
+import {
+  assertOfficeActorAllows,
+  isOfficeActorManaged,
+} from "../officeactor/blocked-features"
 import { resolveServingHost } from "../platform/settings"
 import { userService } from "../user/service"
 import { workspaceService } from "../workspace/service"
@@ -90,6 +95,10 @@ class InvitationService extends BaseService {
     code: string,
     tenantId: string,
   ): Promise<ActiveLookup> {
+    // OfficeActor: no code opens a workspace while the login via OfficeActor is on.
+    if (isOfficeActorManaged("invitations")) {
+      return { ok: false, reason: "not_found", log: { reason: "not_found" } }
+    }
     const invitation = await invitationRepository.findByCode(code)
     if (!invitation) {
       return {
@@ -225,6 +234,8 @@ class InvitationService extends BaseService {
     permissions: InvitationModel["permissions"]
     tx?: DatabaseClient
   }): Promise<InvitationModel> {
+    // OfficeActor: refused while the login via OfficeActor is on.
+    assertOfficeActorAllows("invitations")
     const { workspaceId, invitedBy, permissions, tx } = props
     return await invitationRepository.create(
       {
