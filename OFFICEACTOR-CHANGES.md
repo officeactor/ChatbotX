@@ -108,6 +108,25 @@ scopes to anyone who is no platform admin unless the edition is cloud, where
 `"user"` writes the reseller's own row as before. This holds with and without
 the login via OfficeActor.
 
+## Instagram
+
+Meta no longer offers Instagram Login ("API setup with Instagram login") to
+new apps, so OfficeActor's Meta app has no Instagram card, only "Instagram
+(Facebook)": an Instagram professional account connects through its
+Facebook Page. Upstream offers the Instagram tile and the Instagram settings
+page only with an Instagram Login card. Added lines, which apply only while
+that card is missing and the Facebook card exists:
+
+- `apps/builder/src/app/(no-sidebar)/channels/create/page.tsx`: the Facebook
+  card alone enables the Instagram tile, and `?channel=instagram` as well as
+  `?channel=instagram-direct` (the dialog's "Login with Instagram") lead
+  straight to `/channels/instagram-facebook`.
+- `apps/builder/src/app/space/[workspaceId]/(settings)/settings/channels/instagram/page.tsx`:
+  the Facebook card's public settings stand in for the missing Instagram
+  card, so connected accounts stay listed and can be added and disconnected.
+  The added spread overrides upstream's `publicConfig` attribute; it is typed
+  as optional, which TypeScript accepts after an explicit attribute.
+
 ## Branding
 
 ChatbotX looks like OfficeActor's "Chatbot" while `OFFICEACTOR_BRANDING=true`
@@ -191,6 +210,8 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/app/space/[workspaceId]/agents/page.tsx` | Import and `hideInvitations={isOfficeActorLoginEnabled()}` | Hides the invite button on the Agents page. |
 | `apps/builder/src/app/space/[workspaceId]/(settings)/settings/admins/page.tsx` | Import and `hideInvitations={isOfficeActorLoginEnabled()}` | Hides the invite button on the Admins page. |
 | `apps/builder/src/features/platform-credentials/scope.ts` | A platform admin check before the self-hosted `"user"` scope resolves | Only platform admins change the platform credentials ([Platform credentials](#platform-credentials)). |
+| `apps/builder/src/app/(no-sidebar)/channels/create/page.tsx` | A redirect of both Instagram entries to the Facebook login and the Instagram tile for the Facebook card, both only without an Instagram card | Instagram connects through the Facebook Page ([Instagram](#instagram)). |
+| `apps/builder/src/app/space/[workspaceId]/(settings)/settings/channels/instagram/page.tsx` | The Facebook card's lookup and a typed spread after `publicConfig` | The Instagram settings page works with the Facebook card ([Instagram](#instagram)). |
 | `packages/business/src/platform/settings.ts` | Import and `...officeActorBrandDefaults(derived.appUrl),` at the end of `buildDefaults` | OfficeActor's name, logos, icon and legal pages ([Branding](#branding)). |
 | `packages/business/src/platform/branding.ts` | Import and an early return in `ensureBrandingMenuEntry` and in `moveBrandingMenuLast` | The "Built with" entry reads "Erstellt mit OfficeActor" in the webchat and in everything sent to Meta. |
 | `apps/builder/src/features/channel-connect/lib/branding-follow-ups.ts` | Import and an early return in `pushBrandingAndPersist` | The same label when Messenger or Instagram is connected. |
@@ -229,6 +250,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/business/__tests__/officeactor-blocked-features.test.ts` | Tests the refusal and the account deletion. |
 | `packages/business/__tests__/officeactor-invitations.test.ts` | Tests the refused invitations. |
 | `apps/builder/__tests__/officeactor-platform-credentials-scope.test.ts` | Tests that only platform admins change the platform credentials when self-hosted. |
+| `apps/builder/__tests__/officeactor-instagram-facebook-only.test.ts` | Tests the Instagram tile, both redirects and the settings page with only the Facebook card, and upstream's behavior with an Instagram card. |
 | `packages/business/src/officeactor/branding.ts` | Branding: the switch, OfficeActor's name, logos and legal pages, and the label of the "Built with" entry. |
 | `packages/business/__tests__/officeactor-branding.test.ts` | Tests the switch, the platform settings and the entry, with and without the branding. |
 | `packages/mail/src/officeactor/branding.ts` | Branding: the switch and the flow email with OfficeActor's footer. |

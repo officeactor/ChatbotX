@@ -160,6 +160,19 @@ export default async function CreateChannelPage(props: CreateChannelPageProps) {
     redirect(withWorkspaceQuery("/channels/create/messenger", workspaceId))
   }
 
+  // OfficeActor: Meta no longer offers Instagram Login to new apps, so an
+  // Instagram account connects only through its Facebook Page; both Instagram
+  // entries go straight to that login (OFFICEACTOR-CHANGES.md → Instagram).
+  if (
+    (selectedChannel === "instagram" ||
+      selectedChannel === "instagram-direct") &&
+    !instagram &&
+    instagramFacebook &&
+    isVisible("instagram")
+  ) {
+    redirect(withWorkspaceQuery("/channels/instagram-facebook", workspaceId))
+  }
+
   if (selectedChannel === "instagram" && instagram && isVisible("instagram")) {
     return <InstagramLoginSelect workspaceId={workspaceId} />
   }
@@ -212,6 +225,10 @@ export default async function CreateChannelPage(props: CreateChannelPageProps) {
   )
     .filter(([, credential]) => Boolean(credential))
     .map(([channel]) => channel)
+  // OfficeActor: the Facebook card alone offers the Instagram tile.
+  if (instagramFacebook && !instagram) {
+    configuredChannels.push("instagram")
+  }
 
   const errorMessageKey = isCreateChannelErrorCode(searchParams.error)
     ? CREATE_CHANNEL_ERROR_MESSAGE_KEYS[searchParams.error]

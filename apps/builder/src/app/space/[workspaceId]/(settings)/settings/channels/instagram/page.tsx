@@ -21,6 +21,19 @@ export default async function SettingChannelInstagramPage(props: {
     ownerId: policy.ownerId,
     type: "instagram",
   })
+  // OfficeActor: without an Instagram Login app (Meta offers none to new apps)
+  // the Facebook card stands in, so accounts connected through their Page stay
+  // listed and can be added or disconnected (OFFICEACTOR-CHANGES.md → Instagram).
+  const officeActorFacebookCard = credential
+    ? null
+    : await platformCredentialService.resolveForOwner({
+        ownerId: policy.ownerId,
+        type: "instagramFacebook",
+      })
+  const officeActorProps: Partial<Parameters<typeof InstagramManage>[0]> =
+    officeActorFacebookCard
+      ? { publicConfig: officeActorFacebookCard.publicConfig }
+      : {}
   const promises = Promise.all([
     listIntegrationInstagrams({
       workspaceId: params.workspaceId,
@@ -33,6 +46,7 @@ export default async function SettingChannelInstagramPage(props: {
       canCreate={canCreate}
       promises={promises}
       publicConfig={credential?.publicConfig ?? null}
+      {...officeActorProps}
       workspaceId={workspaceId}
     />
   )
