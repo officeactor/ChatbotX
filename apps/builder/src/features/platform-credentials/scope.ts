@@ -33,5 +33,10 @@ export const resolveCredentialScopedUserId = async (
   ) {
     throw new ChatbotXException("Unauthorized", "unauthorized", 403)
   }
+  // OfficeActor: self-hosted, the "user" scope writes the platform-wide row
+  // every workspace uses, so only a platform admin may (as Stripe's does).
+  if (!(isCloud() || (await isSuperAdmin(user)))) {
+    throw new ChatbotXException("Unauthorized", "unauthorized", 403)
+  }
   return isCloud() ? user.id : undefined
 }

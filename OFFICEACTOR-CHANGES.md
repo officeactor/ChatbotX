@@ -94,6 +94,20 @@ table wrap in a condition. Their added lines therefore carry a
 `biome-ignore format` comment inside the condition, so the upstream lines stay
 unchanged.
 
+## Platform credentials
+
+The developer apps of the channels (Meta, WhatsApp, TikTok and the others) are
+platform credentials: one row per type that every workspace uses, entered by
+a platform admin under `/admin/platform-credentials`. Upstream's
+`resolveCredentialScopedUserId` checks the admin only for the `"platform"`
+scope; self-hosted, its `"user"` scope resolves to the same platform-wide row,
+so any signed-in user could overwrite or delete those credentials through the
+settings actions (Stripe's own scope guards against exactly that). The added
+lines in `apps/builder/src/features/platform-credentials/scope.ts` refuse both
+scopes to anyone who is no platform admin unless the edition is cloud, where
+`"user"` writes the reseller's own row as before. This holds with and without
+the login via OfficeActor.
+
 ## Start on Render
 
 OfficeActor runs the images of builder, worker and realtime on Render
@@ -129,6 +143,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/features/workspace-members/workspace-members-table.tsx` | Prop `hideInvitations` and a condition around the invite dialog | Hides the invite button when the page asks for it. |
 | `apps/builder/src/app/space/[workspaceId]/agents/page.tsx` | Import and `hideInvitations={isOfficeActorLoginEnabled()}` | Hides the invite button on the Agents page. |
 | `apps/builder/src/app/space/[workspaceId]/(settings)/settings/admins/page.tsx` | Import and `hideInvitations={isOfficeActorLoginEnabled()}` | Hides the invite button on the Admins page. |
+| `apps/builder/src/features/platform-credentials/scope.ts` | A platform admin check before the self-hosted `"user"` scope resolves | Only platform admins change the platform credentials ([Platform credentials](#platform-credentials)). |
 
 ## Added files
 
@@ -156,6 +171,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/business/src/officeactor/blocked-features.ts` | Whether the login via OfficeActor is on, and the refusal of account deletion and invitations. |
 | `packages/business/__tests__/officeactor-blocked-features.test.ts` | Tests the refusal and the account deletion. |
 | `packages/business/__tests__/officeactor-invitations.test.ts` | Tests the refused invitations. |
+| `apps/builder/__tests__/officeactor-platform-credentials-scope.test.ts` | Tests that only platform admins change the platform credentials when self-hosted. |
 | `apps/builder/docker/rootfs/usr/local/bin/officeactor-start.sh` | Start on Render: builds the connection URLs, then runs the builder's own command. |
 | `apps/worker/docker/rootfs/usr/local/bin/officeactor-start.sh` | The same for the worker. |
 | `apps/realtime/docker/rootfs/usr/local/bin/officeactor-start.sh` | The same for the realtime gateway. |
