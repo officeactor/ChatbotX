@@ -1,0 +1,19 @@
+{
+  "name": "Chatbot",
+  "short_name": "Chatbot",
+  "icons": [
+    {
+      "src": "/brand/officeactor/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/officeactor/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "theme_color": "#000000",
+  "background_color": "#000000",
+  "display": "standalone"
+}

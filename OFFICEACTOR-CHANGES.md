@@ -108,6 +108,53 @@ scopes to anyone who is no platform admin unless the edition is cloud, where
 `"user"` writes the reseller's own row as before. This holds with and without
 the login via OfficeActor.
 
+## Branding
+
+ChatbotX looks like OfficeActor's "Chatbot" while `OFFICEACTOR_BRANDING=true`
+is set (in the builder and the worker; the builder's `PublicEnvScript` hands it
+to the browser). Without it, ChatbotX keeps its own name, logos and "Built
+with" entry, so upstream's tests run unchanged. Only the colors are always on,
+because a stylesheet import cannot depend on a variable.
+
+- **Name, logos, icon, legal pages:** `officeActorBrandDefaults` in
+  `packages/business/src/officeactor/branding.ts`, spread over the defaults of
+  `platform/settings.ts`: the name "Chatbot" (browser tab, thread-control
+  labels, store title, system emails), OfficeActor's word mark in the sidebar,
+  the oA* mark when the sidebar is collapsed, and officeactor.de's privacy
+  policy and terms. The files are in `apps/builder/public/brand/officeactor/`,
+  which the proxy lets through without a session. The root layout adds
+  OfficeActor's favicon, home-screen icon and web app manifest.
+- **Texts:** `renameChatbotX` calls ChatbotX "Chatbot" in every language's
+  messages when they load, so the 21 message files stay untouched and texts a
+  release adds are renamed as well.
+- **Colors:** `apps/builder/src/app/officeactor.theme.css` sets the variables
+  of `packages/ui/src/styles/default.css` with heavier selectors (`html:root`,
+  `html:root.dark`): pink `#e91e63` as the accent, Meerblau `#005aff` in the
+  charts, plain grays, in dark mode those of OfficeActor's dark website. No
+  upstream color is edited.
+- **"Built with chatbotx.io"** reads "Erstellt mit OfficeActor" in the
+  webchat's menu, in the Messenger and Instagram menus at Meta, in the settings
+  forms and as the last line of flow emails. Upstream finds the entry by its
+  link, so the link stays as it is and only the label changes;
+  `apps/builder/src/lib/officeactor/proxy.ts` leads that link
+  (`/?ref=…&channel=…`) to https://officeactor.de. The flow email's footer
+  links there directly.
+- **Webchat:** new webchats start in pink; the business can change the color.
+- **Language:** without a language chosen in ChatbotX, the builder and the
+  webchat speak the browser's language (`Accept-Language`) if ChatbotX has it,
+  otherwise English. A webchat embedded on a business's website never receives
+  ChatbotX's language cookie.
+- **Not changed:** the font, the light mode as the default, status and info
+  colors, the comment "ChatbotX Widget" in the embed code, the placeholder
+  `email@chatbotx.io` of the contact form, the npm name `chatbotx-mcp`, and the
+  color of webchats created through the API or a template.
+
+After merging an upstream release, run `npm run test:dev` in OfficeActor's
+repository: `scripts/tests/chatbotxBranding.test.js` names color variables the
+theme does not set yet, new places that name ChatbotX or "Built with", and
+hooks a merge lost. Then look at the inbox, the webchat settings and the
+webchat in both modes and in German and English.
+
 ## Start on Render
 
 OfficeActor runs the images of builder, worker and realtime on Render
@@ -144,6 +191,16 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/app/space/[workspaceId]/agents/page.tsx` | Import and `hideInvitations={isOfficeActorLoginEnabled()}` | Hides the invite button on the Agents page. |
 | `apps/builder/src/app/space/[workspaceId]/(settings)/settings/admins/page.tsx` | Import and `hideInvitations={isOfficeActorLoginEnabled()}` | Hides the invite button on the Admins page. |
 | `apps/builder/src/features/platform-credentials/scope.ts` | A platform admin check before the self-hosted `"user"` scope resolves | Only platform admins change the platform credentials ([Platform credentials](#platform-credentials)). |
+| `packages/business/src/platform/settings.ts` | Import and `...officeActorBrandDefaults(derived.appUrl),` at the end of `buildDefaults` | OfficeActor's name, logos, icon and legal pages ([Branding](#branding)). |
+| `packages/business/src/platform/branding.ts` | Import and an early return in `ensureBrandingMenuEntry` and in `moveBrandingMenuLast` | The "Built with" entry reads "Erstellt mit OfficeActor" in the webchat and in everything sent to Meta. |
+| `apps/builder/src/features/channel-connect/lib/branding-follow-ups.ts` | Import and an early return in `pushBrandingAndPersist` | The same label when Messenger or Instagram is connected. |
+| `apps/builder/src/features/integration-webchat/components/persistent-menu-field.tsx` | Import and a condition around the branding row | The settings forms show OfficeActor's locked row. |
+| `apps/builder/src/features/integration-webchat/components/create-webchat-form.tsx` | Import and `...officeActorWebchatDefaults(),` after `brandColor` | New webchats start in OfficeActor's pink. |
+| `packages/mail/src/emails/dynamic-template.ts` | Import and an early return in `buildMjmlTemplate` | Flow emails end with "Erstellt mit OfficeActor". |
+| `apps/builder/src/app/layout.tsx` | Import of `officeactor.theme.css`, import and `...officeActorMetadata(),` after `manifest` | OfficeActor's colors, favicon, home-screen icon and manifest. |
+| `apps/builder/src/components/public-env-script.tsx` | `"OFFICEACTOR_BRANDING"` in `PUBLIC_ENV_KEYS` | The switch in the browser. |
+| `apps/builder/src/i18n/messages.ts` | Import and `renameChatbotX(messagesByLocale)` | "Chatbot" instead of "ChatbotX" in every language. |
+| `apps/builder/src/lib/locale.ts` | Import and the browser's language at the start of `getUserLocale` | Without a chosen language, the browser's. |
 
 ## Added files
 
@@ -155,7 +212,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/app/api/officeactor/workspaces/[id]/members/[sub]/route.ts` | Bridge: `PUT` and `DELETE` of a membership. |
 | `apps/builder/src/lib/officeactor/bridge-route.ts` | Bridge: secret check, JSON answers, error statuses. |
 | `apps/builder/__tests__/officeactor-bridge-route.test.ts` | Tests the secret check and the answers of the routes. |
-| `packages/business/src/officeactor/index.ts` | Exports of the bridge service. |
+| `packages/business/src/officeactor/index.ts` | Exports of the bridge service and the branding. |
 | `packages/business/src/officeactor/service.ts` | Bridge service: users, workspaces, memberships, deactivation, workspace deletion, locks. |
 | `packages/business/src/officeactor/schema.ts` | Validation of `sub`, workspace id and request bodies. |
 | `packages/business/src/officeactor/session-version.ts` | Per-user session version in Redis for the cookie cache. |
@@ -164,7 +221,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/auth/src/officeactor/plugin.ts` | better-auth plugin: cookie cache version, no sessions for deactivated users, login via OfficeActor. |
 | `packages/auth/src/officeactor/login.ts` | Login via OfficeActor: its settings and the generic OAuth provider. |
 | `packages/auth/__tests__/officeactor-login.test.ts` | Tests the settings and the refused sign-ins. |
-| `apps/builder/src/lib/officeactor/proxy.ts` | Sends `/auth` pages to the login via OfficeActor; leads the pages of the account deletion and the invitations to the workspace list and answers their API routes with 404. |
+| `apps/builder/src/lib/officeactor/proxy.ts` | Sends `/auth` pages to the login via OfficeActor; leads the pages of the account deletion and the invitations to the workspace list and answers their API routes with 404; leads the link of "Erstellt mit OfficeActor" to officeactor.de. |
 | `apps/builder/__tests__/officeactor-proxy.test.ts` | Tests those redirects and answers. |
 | `packages/business/src/officeactor/workspace-guard.ts` | Refuses workspaces of OfficeActor users the bridge did not create. |
 | `packages/business/__tests__/officeactor-workspace-guard.test.ts` | Tests the guard. |
@@ -172,6 +229,23 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/business/__tests__/officeactor-blocked-features.test.ts` | Tests the refusal and the account deletion. |
 | `packages/business/__tests__/officeactor-invitations.test.ts` | Tests the refused invitations. |
 | `apps/builder/__tests__/officeactor-platform-credentials-scope.test.ts` | Tests that only platform admins change the platform credentials when self-hosted. |
+| `packages/business/src/officeactor/branding.ts` | Branding: the switch, OfficeActor's name, logos and legal pages, and the label of the "Built with" entry. |
+| `packages/business/__tests__/officeactor-branding.test.ts` | Tests the switch, the platform settings and the entry, with and without the branding. |
+| `packages/mail/src/officeactor/branding.ts` | Branding: the switch and the flow email with OfficeActor's footer. |
+| `packages/mail/__tests__/officeactor-dynamic-template.test.ts` | Tests that the flow email differs from upstream's only in the footer. |
+| `apps/builder/src/lib/officeactor/branding.ts` | Branding in the builder: the switch (browser and server), the label, the webchat color, the Meta push. |
+| `apps/builder/src/lib/officeactor/branding-menu-row.tsx` | The locked "Erstellt mit OfficeActor" row of the settings forms. |
+| `apps/builder/src/lib/officeactor/metadata.ts` | OfficeActor's favicon, home-screen icon and manifest. |
+| `apps/builder/src/lib/officeactor/messages.ts` | `renameChatbotX`: "Chatbot" in every language's messages. |
+| `apps/builder/src/lib/officeactor/locale.ts` | The browser's language when none was chosen. |
+| `apps/builder/__tests__/officeactor-branding.test.ts` | Tests the texts, icons, language, webchat color, link and Meta push. |
+| `apps/builder/src/app/officeactor.theme.css` | OfficeActor's colors in light and dark mode. |
+| `apps/builder/public/brand/officeactor/logo.svg` | OfficeActor's word mark (the sidebar). |
+| `apps/builder/public/brand/officeactor/mark.svg` | The oA* mark, square and framed on its letters (the collapsed sidebar). |
+| `apps/builder/public/brand/officeactor/favicon.ico` | OfficeActor's favicon (`FE/public/favicon-v6.ico` of the OfficeActor repository). |
+| `apps/builder/public/brand/officeactor/favicon.svg` | The same as SVG (`FE/public/favicon-v5.svg`). |
+| `apps/builder/public/brand/officeactor/apple-touch-icon.png` | The home-screen icon (`FE/public/apple-touch-icon.png`). |
+| `apps/builder/public/brand/officeactor/site.webmanifest` | The web app manifest "Chatbot". |
 | `apps/builder/docker/rootfs/usr/local/bin/officeactor-start.sh` | Start on Render: builds the connection URLs, then runs the builder's own command. |
 | `apps/worker/docker/rootfs/usr/local/bin/officeactor-start.sh` | The same for the worker. |
 | `apps/realtime/docker/rootfs/usr/local/bin/officeactor-start.sh` | The same for the realtime gateway. |

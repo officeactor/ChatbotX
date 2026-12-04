@@ -14,10 +14,14 @@ import { TenantProvider } from "@/features/tenant"
 import { getTenantSettings } from "@/features/tenant/utils"
 import { getDirection } from "@/i18n/direction"
 import { getDomainFromHeader } from "@/lib/domain"
+// OfficeActor: OfficeActor's icons and manifest (OFFICEACTOR-CHANGES.md → Branding).
+import { officeActorMetadata } from "@/lib/officeactor/metadata"
 import { QueryProvider } from "@/lib/query/query-provider"
 import { getUserTimezone } from "@/lib/timezone"
 import "./globals.css"
 import "./themes.css"
+// OfficeActor: OfficeActor's colors (OFFICEACTOR-CHANGES.md → Branding).
+import "./officeactor.theme.css"
 import { DirectionProvider } from "@chatbotx.io/ui/components/ui/direction"
 
 export const viewport: Viewport = {
@@ -48,6 +52,8 @@ export async function generateMetadata(): Promise<Metadata> {
       },
     ],
     manifest: "/brand/favicon/site.webmanifest",
+    // OfficeActor: replaces the icons and manifest above while OFFICEACTOR_BRANDING is on.
+    ...officeActorMetadata(),
   }
 }
 

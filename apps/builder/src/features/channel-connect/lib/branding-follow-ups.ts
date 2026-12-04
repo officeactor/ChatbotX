@@ -15,6 +15,11 @@ import {
 } from "@/features/integration-webchat/lib"
 import { updateWorkspaceLogo } from "@/features/workspaces/actions/upload-logo"
 import { logger } from "@/lib/log"
+// OfficeActor: "Erstellt mit OfficeActor" instead of "Built with" (OFFICEACTOR-CHANGES.md → Branding).
+import {
+  isOfficeActorBrandingEnabled,
+  pushOfficeActorBranding,
+} from "@/lib/officeactor/branding"
 
 /** Shared shape every channel's `integration` export satisfies for these two calls. */
 type BrandingIntegration<TAuth extends AuthValue> = {
@@ -73,6 +78,15 @@ export async function runBrandingFollowUps<TAuth extends AuthValue>(input: {
   })
 
   const pushBrandingAndPersist = async () => {
+    // OfficeActor: the same push and store with OfficeActor's label.
+    if (isOfficeActorBrandingEnabled()) {
+      return await pushOfficeActorBranding({
+        integration,
+        ctx: brandingCtx,
+        url: brandingMenuEntry.url,
+        persist: input.persistBrandingMenu,
+      })
+    }
     await integration.runChannelHandler("bot", "addBranding", {
       ctx: brandingCtx,
       title: BRANDING_TITLE,

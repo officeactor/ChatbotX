@@ -35,6 +35,8 @@ import { toast } from "sonner"
 import { useFlowSelectOptions } from "@/features/flows/provider/flow-hook"
 import { useInvalidateInboxes } from "@/features/inboxes/provider/inbox-hook"
 import { useTenantSettings } from "@/features/tenant"
+// OfficeActor: new webchats start in OfficeActor's pink (OFFICEACTOR-CHANGES.md → Branding).
+import { officeActorWebchatDefaults } from "@/lib/officeactor/branding"
 import { createWebchatAction } from "../actions/create-webchat.action"
 import { BRANDING_TITLE, getBrandingUrl } from "../lib"
 import { createWebchatRequest } from "../schema/mutation"
@@ -103,6 +105,8 @@ export function CreateWebchatForm({ workspaceId }: { workspaceId: string }) {
             },
           ],
           brandColor: "#007bff",
+          // OfficeActor: overrides brandColor while OFFICEACTOR_BRANDING is on.
+          ...officeActorWebchatDefaults(),
           hideHeader: false,
           showLogo: true,
           hideMessageInput: false,

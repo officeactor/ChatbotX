@@ -1,4 +1,9 @@
 import { z } from "zod"
+// OfficeActor: OfficeActor's footer instead of "Built with" (OFFICEACTOR-CHANGES.md → Branding).
+import {
+  buildOfficeActorMjmlTemplate,
+  isOfficeActorBrandingEnabled,
+} from "../officeactor/branding"
 import { esc } from "./base-template"
 
 export const mailElementTypes = z.enum([
@@ -126,6 +131,10 @@ export function elementToMjml(element: MailElementSchema): string {
 }
 
 export function buildMjmlTemplate(props: DynamicEmailProps): string {
+  // OfficeActor: the same email with "Erstellt mit OfficeActor" as its last line.
+  if (isOfficeActorBrandingEnabled()) {
+    return buildOfficeActorMjmlTemplate(props, elementToMjml)
+  }
   const { elements: els } = props
   const bodyElements = els.map(elementToMjml).join("\n")
 

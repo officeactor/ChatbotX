@@ -31,6 +31,9 @@ import { useFieldArray, useFormContext, useWatch } from "react-hook-form"
 import { isCommunity } from "@/env"
 import { useFlowSelectOptions } from "@/features/flows/provider/flow-hook"
 import { useTenantSettings } from "@/features/tenant"
+// OfficeActor: OfficeActor's row for the "Built with" entry (OFFICEACTOR-CHANGES.md → Branding).
+import { isOfficeActorBrandingEnabled } from "@/lib/officeactor/branding"
+import { OfficeActorBrandingMenuRow } from "@/lib/officeactor/branding-menu-row"
 import { BRANDING_TITLE, getBrandingUrl } from "../lib"
 
 type PersistentMenuTypeOption = {
@@ -219,6 +222,10 @@ export default function PersistentMenuField({
             )
           })}
 
+          {
+            // biome-ignore format: OfficeActor: OfficeActor's own row while OFFICEACTOR_BRANDING is on; upstream lines stay as they are.
+            // biome-ignore lint/complexity/noUselessFragments: OfficeActor: the fragment holds upstream's unchanged lines.
+            isOfficeActorBrandingEnabled() ? brandingIndex !== -1 && <OfficeActorBrandingMenuRow /> : (<>
           {brandingIndex !== -1 && (
             <AccordionItem className="flex flex-col gap-6" value="branding">
               <div className="flex items-start gap-2">
@@ -245,6 +252,8 @@ export default function PersistentMenuField({
               </AccordionContent>
             </AccordionItem>
           )}
+            </>)
+          }
         </Accordion>
       </CardContent>
       <CardFooter>

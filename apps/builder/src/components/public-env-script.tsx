@@ -5,6 +5,8 @@ const PUBLIC_ENV_KEYS = [
   "NEXT_PUBLIC_INTERNAL_STORAGE_URL",
   "NEXT_PUBLIC_STORAGE_URL",
   "NEXT_PUBLIC_PANCAKE_CHAT_PAGE_ID",
+  // OfficeActor: the browser's switch for OfficeActor's look (OFFICEACTOR-CHANGES.md → Branding).
+  "OFFICEACTOR_BRANDING",
 ] as const
 
 export function PublicEnvScript() {

@@ -1,4 +1,10 @@
 import type { ChannelType } from "@chatbotx.io/database/partials"
+// OfficeActor: "Erstellt mit OfficeActor" instead of "Built with" (OFFICEACTOR-CHANGES.md → Branding).
+import {
+  ensureOfficeActorBrandingEntry,
+  isOfficeActorBrandingEnabled,
+  moveOfficeActorBrandingLast,
+} from "../officeactor/branding"
 
 /**
  * Label used for the self-promotion "Built with" persistent-menu entry. Kept as
@@ -38,6 +44,10 @@ export function moveBrandingMenuLast<T extends BrandableMenuItem>(
   menus: readonly T[],
   brandingUrl: string,
 ): T[] {
+  // OfficeActor: also renames the entry.
+  if (isOfficeActorBrandingEnabled()) {
+    return moveOfficeActorBrandingLast(menus, brandingUrl)
+  }
   const result = [...menus]
   const brandingIndex = result.findIndex(
     (menu) => menu.type === "url" && menu.url === brandingUrl,
@@ -63,6 +73,10 @@ export function ensureBrandingMenuEntry<T extends BrandableMenuItem>(
   menus: readonly T[],
   entry: { label: string; url: string },
 ): (T | BrandingMenuEntry)[] {
+  // OfficeActor: the entry reads "Erstellt mit OfficeActor".
+  if (isOfficeActorBrandingEnabled()) {
+    return ensureOfficeActorBrandingEntry(menus, entry.url)
+  }
   const hasBranding = menus.some(
     (menu) => menu.type === "url" && menu.url === entry.url,
   )

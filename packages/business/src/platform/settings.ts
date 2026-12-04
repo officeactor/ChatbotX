@@ -9,6 +9,8 @@ import { customDomainService } from "../enterprise/custom-domain/service"
 import { tenantService } from "../enterprise/tenant/service"
 import { tenantHelpItemService } from "../enterprise/tenant-help-item/service"
 import { integrationContextEnv } from "../integration-context/keys"
+// OfficeActor: OfficeActor's name, logos and links (OFFICEACTOR-CHANGES.md → Branding).
+import { officeActorBrandDefaults } from "../officeactor/branding"
 import { hasEnterpriseFeatures } from "../user/entitlements"
 import { workspaceService } from "../workspace/service"
 import { deriveUrls } from "./derive-urls"
@@ -62,6 +64,8 @@ const buildDefaults = (helpItems: TenantHelpItemModel[]): TenantSettings => {
     magicLinkEmailTemplate: null,
     accountCredentialsEmailTemplate: null,
     helpItems,
+    // OfficeActor: replaces the ChatbotX values above while OFFICEACTOR_BRANDING is on.
+    ...officeActorBrandDefaults(derived.appUrl),
   }
 }
 

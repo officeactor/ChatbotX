@@ -1,3 +1,5 @@
+// OfficeActor: ChatbotX is called "Chatbot" (OFFICEACTOR-CHANGES.md → Branding).
+import { renameChatbotX } from "@/lib/officeactor/messages"
 import ar from "../../messages/ar.json"
 import az from "../../messages/az.json"
 import da from "../../messages/da.json"
@@ -44,3 +46,6 @@ export const messagesByLocale: Record<Locale, Record<string, unknown>> = {
   "zh-CN": zhCN,
   "zh-TW": zhTW,
 }
+
+// OfficeActor: "ChatbotX" becomes "Chatbot" in every language while OFFICEACTOR_BRANDING is on.
+renameChatbotX(messagesByLocale)
