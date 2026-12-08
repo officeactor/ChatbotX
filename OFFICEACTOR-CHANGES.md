@@ -174,6 +174,19 @@ theme does not set yet, new places that name ChatbotX or "Built with", and
 hooks a merge lost. Then look at the inbox, the webchat settings and the
 webchat in both modes and in German and English.
 
+## Google Ads test accounts
+
+Google lists every test account as canceled (it has no billing), and ChatbotX
+offers only `ENABLED` accounts when a workspace connects Google Ads. So a
+connection could not be shown without a paid production account, which Google's
+OAuth verification of the Ads project needs to see.
+`integrations/google-ads/src/officeactor/test-accounts.ts` adds the accounts
+with `customer.test_account` the user can reach (directly, or as clients of a
+test manager through `login-customer-id`) to the candidates. Production accounts
+keep upstream's rules. A failed lookup is logged and skipped and never fails the
+connect. Google refuses conversion uploads to test accounts; connecting and
+reading conversion actions work.
+
 ## Start on Render
 
 OfficeActor runs the images of builder, worker and realtime on Render
@@ -222,6 +235,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/components/public-env-script.tsx` | `"OFFICEACTOR_BRANDING"` in `PUBLIC_ENV_KEYS` | The switch in the browser. |
 | `apps/builder/src/i18n/messages.ts` | Import and `renameChatbotX(messagesByLocale)` | "Chatbot" instead of "ChatbotX" in every language. |
 | `apps/builder/src/lib/locale.ts` | Import and the browser's language at the start of `getUserLocale` | Without a chosen language, the browser's. |
+| `integrations/google-ads/src/integration.ts` | Import and a call of `officeActorTestAccounts` in `listCandidates` | Offers Google test accounts when connecting ([Google Ads test accounts](#google-ads-test-accounts)). |
 
 ## Added files
 
@@ -251,6 +265,8 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/business/__tests__/officeactor-invitations.test.ts` | Tests the refused invitations. |
 | `apps/builder/__tests__/officeactor-platform-credentials-scope.test.ts` | Tests that only platform admins change the platform credentials when self-hosted. |
 | `apps/builder/__tests__/officeactor-instagram-facebook-only.test.ts` | Tests the Instagram tile, both redirects and the settings page with only the Facebook card, and upstream's behavior with an Instagram card. |
+| `integrations/google-ads/src/officeactor/test-accounts.ts` | Finds the user's Google test accounts, directly reachable ones and the clients of a test manager. |
+| `integrations/google-ads/__tests__/officeactor-test-accounts.test.ts` | Tests that lookup: test clients through their manager, production accounts left out, no duplicates, failures logged without secrets. |
 | `packages/business/src/officeactor/branding.ts` | Branding: the switch, OfficeActor's name, logos and legal pages, and the label of the "Built with" entry. |
 | `packages/business/__tests__/officeactor-branding.test.ts` | Tests the switch, the platform settings and the entry, with and without the branding. |
 | `packages/mail/src/officeactor/branding.ts` | Branding: the switch and the flow email with OfficeActor's footer. |

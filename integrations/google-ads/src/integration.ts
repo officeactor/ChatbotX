@@ -33,6 +33,8 @@ import {
   SCOPE_MISSING_MESSAGES,
   uploadMethodOf,
 } from "./lib/scopes"
+// OfficeActor: also offer Google test accounts, which Google lists as canceled.
+import { officeActorTestAccounts } from "./officeactor/test-accounts"
 import type {
   GoogleAdsActions,
   GoogleAdsAuthValue,
@@ -107,6 +109,16 @@ const config: IntegrationDefinition<
           accessToken: auth.tokens.accessToken,
           developerToken: auth.metadata.developerToken,
         })
+        // OfficeActor: also offer Google test accounts, which Google lists as canceled.
+        accounts.push(
+          ...(await officeActorTestAccounts(
+            {
+              accessToken: auth.tokens.accessToken,
+              developerToken: auth.metadata.developerToken,
+            },
+            accounts,
+          )),
+        )
         return accounts.map((account) => toCandidate(auth, account))
       } catch (err) {
         const failure = classifyGoogleAdsFailure(err)
