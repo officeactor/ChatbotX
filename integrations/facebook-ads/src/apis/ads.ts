@@ -4,6 +4,11 @@ import { rescue } from "../exception"
 import { facebookAdsGraphClient } from "../lib/http-client"
 import { META_STATUS } from "../messaging-ads/constants"
 import type { CreateAdInput, MetaAd } from "../messaging-ads/types"
+// OfficeActor: send the ad as form fields when Meta answers the JSON request without an id.
+import {
+  officeActorCreateAdAsForm,
+  officeActorHasId,
+} from "../officeactor/create-ad"
 
 const AD_FIELDS = "id,name,status,effective_status"
 
@@ -39,6 +44,15 @@ export function createAd({
         status: META_STATUS.paused,
       },
     )
+    // OfficeActor: send the ad as form fields when Meta answers the JSON request without an id.
+    if (!officeActorHasId(response)) {
+      return createResponseSchema.parse(
+        await officeActorCreateAdAsForm(
+          { accessToken, adAccountId, name, adSetId, creativeId, version },
+          response,
+        ),
+      )
+    }
     return createResponseSchema.parse(response)
   })
 }

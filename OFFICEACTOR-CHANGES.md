@@ -187,6 +187,18 @@ keep upstream's rules. A failed lookup is logged and skipped and never fails the
 connect. Google refuses conversion uploads to test accounts; connecting and
 reading conversion actions work.
 
+## Click-to-Message ads
+
+Meta answered the JSON request that creates a Click-to-Message ad
+(`POST /act_{adAccount}/ads`) without an id and created nothing (2026-12-09),
+while the same fields as plain parameters in the Graph API Explorer created the
+ad. When the answer has no id, `integrations/facebook-ads/src/officeactor/create-ad.ts`
+logs Meta's answer (without the token) and sends the same fields once more as
+form fields, as Meta's docs send every write, with the access token in the body.
+An answer with an id keeps upstream's behavior. A custom welcome message in
+upstream's format is refused by Meta with "(#1) An unknown error has occurred"
+also in the Explorer; that is not changed yet, Meta's default message works.
+
 ## Start on Render
 
 OfficeActor runs the images of builder, worker and realtime on Render
@@ -236,6 +248,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/i18n/messages.ts` | Import and `renameChatbotX(messagesByLocale)` | "Chatbot" instead of "ChatbotX" in every language. |
 | `apps/builder/src/lib/locale.ts` | Import and the browser's language at the start of `getUserLocale` | Without a chosen language, the browser's. |
 | `integrations/google-ads/src/integration.ts` | Import and a call of `officeActorTestAccounts` in `listCandidates` | Offers Google test accounts when connecting ([Google Ads test accounts](#google-ads-test-accounts)). |
+| `integrations/facebook-ads/src/apis/ads.ts` | Import and, in `createAd`, a call of `officeActorCreateAdAsForm` when Meta's answer has no id | Creates Click-to-Message ads Meta accepts ([Click-to-Message ads](#click-to-message-ads)). |
 
 ## Added files
 
@@ -267,6 +280,8 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/__tests__/officeactor-instagram-facebook-only.test.ts` | Tests the Instagram tile, both redirects and the settings page with only the Facebook card, and upstream's behavior with an Instagram card. |
 | `integrations/google-ads/src/officeactor/test-accounts.ts` | Finds the user's Google test accounts, directly reachable ones and the clients of a test manager. |
 | `integrations/google-ads/__tests__/officeactor-test-accounts.test.ts` | Tests that lookup: test clients through their manager, production accounts left out, no duplicates, failures logged without secrets. |
+| `integrations/facebook-ads/src/officeactor/create-ad.ts` | Sends a Click-to-Message ad as form fields when Meta answers the JSON request without an id. |
+| `integrations/facebook-ads/__tests__/officeactor-create-ad.test.ts` | Tests the second request, its fields, upstream's path with an id and the failure without one. |
 | `packages/business/src/officeactor/branding.ts` | Branding: the switch, OfficeActor's name, logos and legal pages, and the label of the "Built with" entry. |
 | `packages/business/__tests__/officeactor-branding.test.ts` | Tests the switch, the platform settings and the entry, with and without the branding. |
 | `packages/mail/src/officeactor/branding.ts` | Branding: the switch and the flow email with OfficeActor's footer. |
