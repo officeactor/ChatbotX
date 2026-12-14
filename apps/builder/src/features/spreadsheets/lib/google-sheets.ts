@@ -8,6 +8,8 @@ import type { GoogleSheetsAuthValue } from "@chatbotx.io/integration-google-shee
 import { integration as googleSheetsIntegration } from "@chatbotx.io/integration-google-sheets"
 import { integrations } from "@/integration"
 import { logger } from "@/lib/log"
+// OfficeActor: a spreadsheet not chosen in Google's picker (OFFICEACTOR-CHANGES.md → Google Sheets).
+import { officeActorSheetAccessMessage } from "@/lib/officeactor/google-sheet-access"
 
 const SPREADSHEET_ID_REGEX = /\/d\/([^/]+)\//
 const SPREADSHEET_HOST = "docs.google.com"
@@ -70,6 +72,11 @@ export async function resolveSpreadsheetIdFromUrl(input: {
     })
   } catch (error) {
     logger.error(error, "Unable to get data from google sheets")
+    // OfficeActor: says how to give the app access instead of "invalid URL".
+    const accessMessage = await officeActorSheetAccessMessage(error)
+    if (accessMessage) {
+      throw validationException("url", accessMessage)
+    }
     throw validationException("url", messages.invalidUrl)
   }
 

@@ -20,6 +20,8 @@ import { useRouter } from "next/navigation"
 import { useTranslations } from "next-intl"
 import { useEffect } from "react"
 import { toast } from "sonner"
+// OfficeActor: Google's picker (OFFICEACTOR-CHANGES.md → Google Sheets).
+import { OfficeActorGoogleSheetPicker } from "@/lib/officeactor/google-sheet-picker"
 import { updateSpreadsheetAction } from "./actions/update-spreadsheet-action"
 import { createSpreadsheetRequest } from "./schema/mutation"
 
@@ -97,6 +99,11 @@ export function UpdateSpreadsheetDialog({
               onSubmit={handleSubmitWithAction}
             >
               <InputField label={t("fields.name.label")} name="name" />
+
+              {/* OfficeActor: fills in the name and the URL of the chosen spreadsheet. */}
+              <OfficeActorGoogleSheetPicker
+                workspaceId={spreadsheet?.workspaceId ?? ""}
+              />
 
               <InputField label={t("fields.url.label")} name="url" />
 

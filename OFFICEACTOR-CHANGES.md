@@ -187,6 +187,32 @@ keep upstream's rules. A failed lookup is logged and skipped and never fails the
 connect. Google refuses conversion uploads to test accounts; connecting and
 reading conversion actions work.
 
+## Google Sheets
+
+Google refused the `spreadsheets` scope for OfficeActor's app on 2026-12-12: it
+opens every spreadsheet of the user. With `OFFICEACTOR_WEB_URL` set, Google
+Sheets connects with `drive.file`, which opens only files the user chose in
+Google's picker; without it the scope stays upstream's.
+
+- `integrations/google-sheets/src/officeactor/scopes.ts` swaps the scope in
+  `GOOGLE_SHEETS_SCOPES`, which both authorization URLs read.
+- The dialogs that add and edit a spreadsheet get the button "Choose from
+  Google Drive" (`apps/builder/src/lib/officeactor/google-sheet-picker.tsx`),
+  which fills in name and URL. It needs `OFFICEACTOR_GOOGLE_PICKER_API_KEY` and
+  a connected account, otherwise it stays away. The picker runs with a
+  short-lived token the browser gets from Google for the person at the screen;
+  the stored tokens never leave the server, because with them every member
+  could list the Drive of whoever connected the account.
+- A spreadsheet that was not chosen answers 404 at Google. The dialogs and
+  `POST`/`PUT /v1/spreadsheets` then say to choose it in the picker instead of
+  "URL must be valid". Once chosen, the API accepts its URL.
+- Google leaves the box for Drive on its consent page unticked and connects
+  without it, too. The same places then say to connect again and tick it
+  (Google's 403 "insufficient authentication scopes"), because choosing the
+  spreadsheet again would not help.
+- All six calls of the steps (tab names, header row, values, append, update,
+  clear) accept `drive.file`.
+
 ## Click-to-Message ads
 
 Meta answered the JSON request that creates a Click-to-Message ad
@@ -248,6 +274,10 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/i18n/messages.ts` | Import and `renameChatbotX(messagesByLocale)` | "Chatbot" instead of "ChatbotX" in every language. |
 | `apps/builder/src/lib/locale.ts` | Import and the browser's language at the start of `getUserLocale` | Without a chosen language, the browser's. |
 | `integrations/google-ads/src/integration.ts` | Import and a call of `officeActorTestAccounts` in `listCandidates` | Offers Google test accounts when connecting ([Google Ads test accounts](#google-ads-test-accounts)). |
+| `integrations/google-sheets/src/constants.ts` | Import and a call of `officeActorSheetsScopes` after the scopes | `drive.file` instead of `spreadsheets` ([Google Sheets](#google-sheets)). |
+| `apps/builder/src/features/spreadsheets/create-spreadsheet-dialog.tsx` | Import and `OfficeActorGoogleSheetPicker` before the URL | Chooses a spreadsheet in Google's picker. |
+| `apps/builder/src/features/spreadsheets/edit-spreadsheet-dialog.tsx` | The same | Chooses it again after another account was connected. |
+| `apps/builder/src/features/spreadsheets/lib/google-sheets.ts` | Import and an earlier exception in the `catch` of `resolveSpreadsheetIdFromUrl` | Says how to give the Chatbot access to a spreadsheet. |
 | `integrations/facebook-ads/src/apis/ads.ts` | Import and, in `createAd`, a call of `officeActorCreateAdAsForm` when Meta's answer has no id | Creates Click-to-Message ads Meta accepts ([Click-to-Message ads](#click-to-message-ads)). |
 
 ## Added files
@@ -280,6 +310,15 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/__tests__/officeactor-instagram-facebook-only.test.ts` | Tests the Instagram tile, both redirects and the settings page with only the Facebook card, and upstream's behavior with an Instagram card. |
 | `integrations/google-ads/src/officeactor/test-accounts.ts` | Finds the user's Google test accounts, directly reachable ones and the clients of a test manager. |
 | `integrations/google-ads/__tests__/officeactor-test-accounts.test.ts` | Tests that lookup: test clients through their manager, production accounts left out, no duplicates, failures logged without secrets. |
+| `integrations/google-sheets/src/officeactor/scopes.ts` | `drive.file` instead of the `spreadsheets` scope. |
+| `integrations/google-sheets/__tests__/officeactor-scopes.test.ts` | Tests the scopes of both authorization URLs, with and without OfficeActor. |
+| `apps/builder/src/lib/officeactor/google-sheet-picker.tsx` | The button that opens Google's picker. |
+| `apps/builder/src/lib/officeactor/google-sheet-picker.action.ts` | Hands the browser the picker's settings, without tokens. |
+| `apps/builder/src/lib/officeactor/google-picker-api.ts` | Loads Google's scripts, gets the browser's token and opens the picker. |
+| `apps/builder/src/lib/officeactor/google-sheet-access.ts` | The message for a spreadsheet Google refuses. |
+| `apps/builder/src/lib/officeactor/google-sheet-texts.ts` | The German and English texts of the picker. |
+| `apps/builder/__tests__/officeactor-google-sheets.test.ts` | Tests that no token reaches the browser, and the message. |
+| `apps/builder/__tests__/officeactor-google-picker-api.test.ts` | Tests the picker's token, its views and the cancelled and blocked cases. |
 | `integrations/facebook-ads/src/officeactor/create-ad.ts` | Sends a Click-to-Message ad as form fields when Meta answers the JSON request without an id. |
 | `integrations/facebook-ads/__tests__/officeactor-create-ad.test.ts` | Tests the second request, its fields, upstream's path with an id and the failure without one. |
 | `packages/business/src/officeactor/branding.ts` | Branding: the switch, OfficeActor's name, logos and legal pages, and the label of the "Built with" entry. |
