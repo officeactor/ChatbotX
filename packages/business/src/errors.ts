@@ -1,14 +1,25 @@
 import type {
+  ATTACHMENT_UPLOAD_INVALID_CODE,
+  AttachmentUploadInvalidReason,
   BroadcastPlanLimitData,
   BroadcastPlanLimitReason,
   CHANNEL_POST_SHARE_REFUSED_CODE,
   IMAGES_NOT_SUPPORTED_ON_CHANNEL_CODE,
   ImagesNotSupportedOnChannelReason,
+  MEDIA_LIBRARY_FILE_INVALID_CODE,
+  MediaLibraryFileInvalidReason,
   PRODUCT_MESSAGE_UNRESOLVABLE_CODE,
   ProductMessageUnresolvableReason,
+  REVIEW_UNAVAILABLE_CODE,
   RestrictedBroadcastPlanPolicy,
+  ReviewUnavailableReason,
 } from "@chatbotx.io/database/partials"
-import { SdkException } from "@chatbotx.io/sdk"
+import {
+  type ParsedError,
+  parseSdkError,
+  SdkException,
+  UNKNOWN_ERROR,
+} from "@chatbotx.io/sdk"
 import type { ChannelPostShareRefusalReason } from "@chatbotx.io/utils/channel-post"
 import { DrizzleQueryError } from "drizzle-orm"
 
@@ -218,6 +229,91 @@ export class WorkspacePurgeIncompleteError extends Error {
   }
 }
 
+/** Code of `orderMarkNotSupportedException`, declared by `conversations.markOrder` / `unmarkOrder`. */
+const ORDER_MARK_NOT_SUPPORTED_CODE = "orderMarkNotSupported"
+
+/** The order mark exists on comment conversations only; a direct or email conversation cannot carry it. */
+export const orderMarkNotSupportedException = () =>
+  new ChatbotXException(
+    "Only a comment conversation can be marked as an order created",
+    ORDER_MARK_NOT_SUPPORTED_CODE,
+    422,
+  )
+
+/** Code of `reviewActionNotSupportedException`, declared by `messages.create` and `messages.sendWhatsappTemplate`. */
+const REVIEW_ACTION_NOT_SUPPORTED_CODE = "reviewActionNotSupported"
+/** Code of `reviewReplyTargetRequiredException`, declared by `messages.create`. */
+const REVIEW_REPLY_TARGET_REQUIRED_CODE = "reviewReplyTargetRequired"
+/** Code of `reviewReplyTargetInvalidException`, declared by `messages.create`. */
+const REVIEW_REPLY_TARGET_INVALID_CODE = "reviewReplyTargetInvalid"
+/** Code of `reviewMessageNotModeratableException`, declared by `messages.delete` / `edit` / `changeAttributes`. */
+const REVIEW_MESSAGE_NOT_MODERATABLE_CODE = "reviewMessageNotModeratable"
+
+const reviewUnavailableCode: typeof REVIEW_UNAVAILABLE_CODE =
+  "reviewUnavailable"
+
+const reviewUnavailableMessages: Record<ReviewUnavailableReason, string> = {
+  deleted: "This review was removed",
+  detailsNotReceived:
+    "The review details were not received, so there is no review message to reply to",
+  inboxDisconnected: "The inbox of this review is disconnected",
+  rootNotFound: "There is no review message you can reply to",
+}
+
+/** A review conversation accepts only a public reply to a message of its thread: no flow, products, post share, private reply, quick replies, caller attributes or template. */
+export const reviewActionNotSupportedException = () =>
+  new ChatbotXException(
+    "This action is not supported in a review conversation",
+    REVIEW_ACTION_NOT_SUPPORTED_CODE,
+    422,
+  )
+
+/** A message in a review conversation must name the comment it answers, or it would go out as a direct message. */
+export const reviewReplyTargetRequiredException = () =>
+  new ChatbotXException(
+    "A reply in a review conversation must name the message it answers (replyToMessageId and replyToMessageCreatedAt)",
+    REVIEW_REPLY_TARGET_REQUIRED_CODE,
+    422,
+  )
+
+/** The named reply target is not a live comment of this review conversation. */
+export const reviewReplyTargetInvalidException = () =>
+  new ChatbotXException(
+    "The message to reply to is not a comment of this review conversation",
+    REVIEW_REPLY_TARGET_INVALID_CODE,
+    422,
+  )
+
+/** Incoming messages of a review conversation cannot be edited, deleted or have their attributes changed. */
+export const reviewMessageNotModeratableException = () =>
+  new ChatbotXException(
+    "This message of a review conversation cannot be changed",
+    REVIEW_MESSAGE_NOT_MODERATABLE_CODE,
+    422,
+  )
+
+/**
+ * A review cannot be replied to (or resolved for a reply): `reason` says why, so an
+ * API caller can branch on it. Declared by `messages.create` and `reviews.reply`.
+ */
+export const reviewUnavailableException = (reason: ReviewUnavailableReason) => {
+  const exception = new ChatbotXException(
+    reviewUnavailableMessages[reason],
+    reviewUnavailableCode,
+    409,
+  )
+  exception.data = { reason }
+  return exception
+}
+
+/** The conversation's contact inbox is not the inbox the review belongs to. */
+export const reviewInboxMismatchException = () =>
+  new ChatbotXException(
+    "The inbox does not match the inbox of this review",
+    "reviewInboxMismatch",
+    422,
+  )
+
 export const workspaceDeletionStartedException = () =>
   new ChatbotXException(
     "Workspace deletion is already in progress",
@@ -272,6 +368,49 @@ export class BroadcastValidationException extends ChatbotXException {
   constructor(message: string, field: BroadcastValidationField) {
     super(message, "validation", 422)
     this.field = field
+  }
+}
+
+/**
+ * A caller who may not view email, phone or WhatsApp ID tried to send, copy or
+ * change an audience filter that uses them. Its own code, so the app layer can
+ * show a translated message instead of this English text.
+ */
+export class BroadcastRestrictedFilterException extends ChatbotXException {
+  constructor() {
+    super(
+      "This audience filter uses fields you cannot view, so it cannot be sent, copied or changed from your account.",
+      "broadcastRestrictedFilter",
+      403,
+    )
+  }
+}
+
+/** One destination a caller can name: what the error lists so it can choose. */
+export type DestinationChoice = { channel: string; id: string; name: string }
+
+/**
+ * A 422 about which destinations a call is for (an unknown name, a name two
+ * pages share, none ready). The choices are structured, not text: the API
+ * answers `data: { fix, options, url? }` (see `toKnownOrpcError`), so an
+ * agent reads ids and names without parsing a message.
+ */
+export class DestinationChoiceError extends ChatbotXException {
+  readonly fix: string
+  readonly options: DestinationChoice[]
+  readonly url?: string
+
+  constructor(props: {
+    code: string
+    fix: string
+    message: string
+    options: DestinationChoice[]
+    url?: string
+  }) {
+    super(props.message, props.code, 422)
+    this.fix = props.fix
+    this.options = props.options
+    this.url = props.url
   }
 }
 
@@ -368,6 +507,14 @@ export const channelDuplicatedException = () =>
 export const credentialMissingException = (message: string) =>
   new ChatbotXException(message, "credentialMissing")
 
+/** The connect link was revoked, expired, already used, or bound to another session. */
+export const connectLinkUnavailableException = () =>
+  new ChatbotXException(
+    "This connect link is no longer valid.",
+    "connectLinkUnavailable",
+    410,
+  )
+
 /**
  * A connect flow's session (the `ConnectSession` row for Messenger/Instagram,
  * or a WhatsApp signup session) is missing, expired, or otherwise unusable —
@@ -416,6 +563,40 @@ export const notWorkspaceMemberException = () =>
     "notWorkspaceMember",
     403,
   )
+
+/**
+ * A member without the `emailAndPhone` permission tried to write a contact's
+ * email or phone: they cannot read those values either, so they cannot set them.
+ */
+export const contactEmailAndPhoneForbiddenException = () =>
+  new ChatbotXException(
+    "You do not have permission to edit contact emails and phone numbers.",
+    "emailAndPhoneForbidden",
+    403,
+  )
+
+/**
+ * The enterprise license's deployment-wide pool is exhausted (as opposed to a
+ * per-plan limit). The UI points at "buy more / contact sales".
+ */
+const licenseLimitReachedException = (metric: string) =>
+  new ChatbotXException(
+    `License limit reached for ${metric}. Buy more capacity or contact sales.`,
+    "LICENSE_LIMIT_REACHED",
+  )
+
+/**
+ * The exception for a refused quota consume: the license pool's when the
+ * deployment level refused, else the plan's own `planException`.
+ */
+export const limitReachedFor = (
+  level: string | undefined,
+  metric: string,
+  planException: () => ChatbotXException,
+): ChatbotXException =>
+  level === "deployment"
+    ? licenseLimitReachedException(metric)
+    : planException()
 
 export const channelLimitReachedException = () =>
   new ChatbotXException(
@@ -548,6 +729,14 @@ export const connectionProviderUnavailableException = (
     httpStatusCode,
   )
 
+/** An Instagram connect asked for a login (`config.loginType`) the platform credential does not offer. */
+export const instagramLoginUnavailableException = (loginType: string) =>
+  new ChatbotXException(
+    `Instagram login "${loginType}" is not configured on this platform.`,
+    "instagramLoginUnavailable",
+    400,
+  )
+
 /** `startSession`/`completeAuthorization` called against a provider with no `authorizeUrl`/`exchangeCode` handler — not an OAuth-strategy provider. */
 export const connectionNotOAuthException = (provider: string) =>
   new ChatbotXException(
@@ -648,6 +837,107 @@ export class ChannelPostShareRefusedError extends ChatbotXException {
   }
 }
 
+/**
+ * The template cannot be sent from the contact's page or number: it is not
+ * approved there, was deleted, or the page is no longer connected. Meta approves
+ * a template for one Messenger Page or one WhatsApp Business account, so a flow,
+ * sequence or broadcast that pins one reaches only contacts there. Permanent for
+ * this send: the template, the connection or the audience has to change.
+ */
+export class MessageTemplateUnavailableError extends ChatbotXException {
+  constructor(templateId: string) {
+    super(
+      `Template ${templateId} is not available on this contact's page or number.`,
+      "messageTemplateUnavailable",
+      422,
+    )
+  }
+}
+
+/**
+ * The `ParsedError` a failed send records: the `message:failed` `errorData` and
+ * a broadcast or sequence run's `errorContent`. A channel error keeps its parsed
+ * provider fields. A `ChatbotXException` is a refusal we raise on purpose, so it
+ * keeps its code and public message, and a new one reads correctly without
+ * touching this function. Anything else stays `UNKNOWN_ERROR`: an unexpected
+ * error's message can carry internals.
+ */
+export const parseSendError = async (error: unknown): Promise<ParsedError> => {
+  if (error instanceof ChatbotXException) {
+    return {
+      message: toPublicErrorMessage(error, UNKNOWN_ERROR.message),
+      code: error.code,
+      statusCode: error.httpStatusCode,
+      subcode: UNKNOWN_ERROR.subcode,
+    }
+  }
+  return await parseSdkError(error)
+}
+
+const attachmentUploadInvalidCode: typeof ATTACHMENT_UPLOAD_INVALID_CODE =
+  "attachmentUploadInvalid"
+
+const ATTACHMENT_UPLOAD_INVALID_MESSAGES: Record<
+  AttachmentUploadInvalidReason,
+  string
+> = {
+  notFound: "No such attachment upload",
+  notUploaded:
+    "The attachment was not uploaded, or its upload expired: create the upload again",
+  empty: "The uploaded attachment is empty",
+  tooLarge: "The uploaded attachment is over the size limit",
+  contentTypeMismatch: "The uploaded attachment is not the declared type",
+  alreadyUsed:
+    "A message already used this attachment upload; it may have been sent",
+}
+
+/** An `attachments[].uploadId` that cannot be sent, with the `reason` an API caller can branch on. */
+export class AttachmentUploadInvalidError extends ChatbotXException {
+  readonly uploadId: string
+  readonly reason: AttachmentUploadInvalidReason
+
+  constructor(props: {
+    uploadId: string
+    reason: AttachmentUploadInvalidReason
+  }) {
+    super(
+      ATTACHMENT_UPLOAD_INVALID_MESSAGES[props.reason],
+      attachmentUploadInvalidCode,
+      422,
+    )
+    this.uploadId = props.uploadId
+    this.reason = props.reason
+    this.data = { uploadId: props.uploadId, reason: props.reason }
+  }
+}
+
+const mediaLibraryFileInvalidCode: typeof MEDIA_LIBRARY_FILE_INVALID_CODE =
+  "mediaLibraryFileInvalid"
+
+const MEDIA_LIBRARY_FILE_INVALID_MESSAGES: Record<
+  MediaLibraryFileInvalidReason,
+  string
+> = {
+  notUploaded: "The file was not uploaded to this path",
+  empty: "The uploaded file is empty",
+  tooLarge: "The uploaded file is over the 50 MB limit",
+}
+
+/** A file registered in the Media Library that is missing, empty or over the limit. */
+export class MediaLibraryFileInvalidError extends ChatbotXException {
+  readonly reason: MediaLibraryFileInvalidReason
+
+  constructor(props: { reason: MediaLibraryFileInvalidReason }) {
+    super(
+      MEDIA_LIBRARY_FILE_INVALID_MESSAGES[props.reason],
+      mediaLibraryFileInvalidCode,
+      422,
+    )
+    this.reason = props.reason
+    this.data = { reason: props.reason }
+  }
+}
+
 const imagesNotSupportedOnChannelCode: typeof IMAGES_NOT_SUPPORTED_ON_CHANNEL_CODE =
   "imagesNotSupportedOnChannel"
 
@@ -677,5 +967,47 @@ export class ImagesNotSupportedOnChannelError extends ChatbotXException {
       channel: props.channel,
       max: props.max,
     }
+  }
+}
+
+/**
+ * A manual (Inbox) or API send into a Voice conversation: a phone call carries
+ * no typed messages. Bot/automation sends are never refused.
+ */
+export class VoiceSendNotSupportedError extends ChatbotXException {
+  constructor() {
+    super(
+      "Messages can't be sent into a voice call",
+      "VOICE_SEND_NOT_SUPPORTED",
+      422,
+    )
+  }
+}
+
+/**
+ * A manual (Inbox) or API send to an SMS contact who has not opted in
+ * (`Contact.smsOptIn`). Bot sends are gated by the worker instead.
+ */
+/**
+ * Manual sends (Inbox, API) are refused before anything is queued, a "send
+ * flow" included, so the fix it names is an automation, never a manual send.
+ */
+export const SMS_OPT_IN_REQUIRED_MESSAGE =
+  "This contact has not opted in to SMS. Messages and flows can't be sent to them from the Inbox or the API until an automation opts them in, such as a flow with the Set SMS Opt-In step triggered by their own text or run on another channel."
+
+export class SmsOptInRequiredError extends ChatbotXException {
+  constructor() {
+    super(SMS_OPT_IN_REQUIRED_MESSAGE, "SMS_OPT_IN_REQUIRED", 422)
+  }
+}
+
+/** A manual or API send with an attachment into an SMS conversation: SMS carries text only. */
+export class SmsAttachmentsNotSupportedError extends ChatbotXException {
+  constructor() {
+    super(
+      "SMS can only send text. Remove the attachment and send the text alone.",
+      "SMS_ATTACHMENTS_NOT_SUPPORTED",
+      422,
+    )
   }
 }

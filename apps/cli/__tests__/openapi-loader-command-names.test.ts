@@ -310,6 +310,163 @@ describe("pathAndMethodToCommandName — products imports collection", () => {
   })
 })
 
+describe("pathAndMethodToCommandName — conversions", () => {
+  const routes: [string, string, string][] = [
+    ["/v1/conversions/overview", "GET", "conversions:overview"],
+    ["/v1/conversion-destinations", "GET", "conversion-destinations:list"],
+    [
+      "/v1/conversion-destinations/{destinationKey}",
+      "GET",
+      "conversion-destinations:get",
+    ],
+    ["/v1/conversions/settings", "GET", "conversions:settings:get"],
+    ["/v1/conversions/settings", "PATCH", "conversions:settings:update"],
+    ["/v1/google-ads/order-settings", "GET", "google-ads:order-settings:get"],
+    [
+      "/v1/google-ads/order-settings",
+      "PATCH",
+      "google-ads:order-settings:update",
+    ],
+    [
+      "/v1/zalo-channels/{id}/zns-templates",
+      "GET",
+      "zalo-channels:zns-templates:list",
+    ],
+    [
+      "/v1/zalo-channels/{id}/zns-templates/{templateId}",
+      "GET",
+      "zalo-channels:zns-template:get",
+    ],
+    [
+      "/v1/ecommerce/order-message-templates",
+      "GET",
+      "ecommerce:order-message-templates:get",
+    ],
+    [
+      "/v1/ecommerce/order-message-templates",
+      "PUT",
+      "ecommerce:order-message-templates:update",
+    ],
+    ["/v1/tiktok-events/connection", "GET", "tiktok-events:connection:get"],
+    ["/v1/tiktok-events/connection", "POST", "tiktok-events:connection:create"],
+    [
+      "/v1/tiktok-events/connection",
+      "PATCH",
+      "tiktok-events:connection:update",
+    ],
+    [
+      "/v1/tiktok-events/connection",
+      "DELETE",
+      "tiktok-events:connection:delete",
+    ],
+    ["/v1/tiktok-events/test-event", "POST", "tiktok-events:test-event"],
+    ["/v1/tiktok-events/events", "GET", "tiktok-events:events"],
+    ["/v1/conversion-events", "GET", "conversion-events:list"],
+    ["/v1/conversion-events", "POST", "conversion-events:create"],
+    ["/v1/conversion-events/{id}", "GET", "conversion-events:get"],
+    ["/v1/conversion-events/{id}/retry", "POST", "conversion-events:retry"],
+    ["/v1/conversion-events/{id}/resend", "POST", "conversion-events:resend"],
+    [
+      "/v1/conversion-events/import-template",
+      "GET",
+      "conversion-events:import-template",
+    ],
+    [
+      "/v1/conversion-events/imports/upload-url",
+      "POST",
+      "conversion-events:imports-upload-url",
+    ],
+    [
+      "/v1/conversion-events/imports/files/{fileId}/headers",
+      "GET",
+      "conversion-events:imports-files-headers",
+    ],
+    ["/v1/conversion-events/imports", "GET", "conversion-events:imports:list"],
+    [
+      "/v1/conversion-events/imports",
+      "POST",
+      "conversion-events:imports:create",
+    ],
+    [
+      "/v1/conversion-events/imports/{id}",
+      "GET",
+      "conversion-events:find-by-imports",
+    ],
+    [
+      "/v1/conversion-events/imports/{id}/cancel",
+      "POST",
+      "conversion-events:imports-cancel",
+    ],
+    [
+      "/v1/conversion-events/imports/test-row",
+      "POST",
+      "conversion-events:imports-test-row",
+    ],
+  ]
+
+  test.each(routes)("%s %s is %s", (path, method, name) => {
+    expect(pathAndMethodToCommandName(path, method)).toBe(name)
+  })
+
+  test("no two conversions operations share a command", () => {
+    const names = routes.map(([path, method]) =>
+      pathAndMethodToCommandName(path, method),
+    )
+    expect(new Set(names).size).toBe(names.length)
+  })
+})
+
+describe("pathAndMethodToCommandName — conversions on existing routes", () => {
+  const routes: [string, string, string][] = [
+    [
+      "/v1/ads/conversion-rules/suggestions",
+      "GET",
+      "ads:conversion-rules-suggestions",
+    ],
+    ["/v1/ads/conversion-rules/stats", "GET", "ads:conversion-rules-stats"],
+    ["/v1/ads/conversion-rules/batch", "POST", "ads:conversion-rules-batch"],
+    ["/v1/ads/conversion-rules/{id}/test", "POST", "ads:conversion-rules-test"],
+    ["/v1/ads/conversion-rules/{id}", "PATCH", "ads:update-conversion-rule"],
+    [
+      "/v1/whatsapp-channels/{id}/capi/custom-connection",
+      "PUT",
+      "whatsapp-channels:custom-connection:update",
+    ],
+    [
+      "/v1/messenger-channels/{id}/capi/custom-connection",
+      "PUT",
+      "messenger-channels:custom-connection:update",
+    ],
+    [
+      "/v1/instagram-channels/{id}/capi/custom-connection",
+      "PUT",
+      "instagram-channels:custom-connection:update",
+    ],
+    // Extended in place: their commands must not move.
+    [
+      "/v1/messenger-channels/{id}/capi/test-event",
+      "POST",
+      "messenger-channels:test-event:add",
+    ],
+    [
+      "/v1/contacts/{identifier}/meta-capi-events",
+      "POST",
+      "contacts:meta-capi-event:add",
+    ],
+  ]
+
+  test.each(routes)("%s %s is %s", (path, method, name) => {
+    expect(pathAndMethodToCommandName(path, method)).toBe(name)
+  })
+
+  test("no two of them share a command", () => {
+    const names = routes.map(([path, method]) =>
+      pathAndMethodToCommandName(path, method),
+    )
+    expect(new Set(names).size).toBe(names.length)
+  })
+})
+
 describe("pathAndMethodToCommandName — AI Router", () => {
   test("each connection and profile operation keeps a distinct CLI command", () => {
     const names = [
@@ -428,6 +585,9 @@ describe("pathAndMethodToCommandName — ecommerce", () => {
       pathAndMethodToCommandName("/v1/orders/{id}/conclude", "POST"),
       pathAndMethodToCommandName("/v1/orders/{id}/cancel", "POST"),
       pathAndMethodToCommandName("/v1/orders/{id}", "DELETE"),
+      pathAndMethodToCommandName("/v1/orders/{id}", "PATCH"),
+      pathAndMethodToCommandName("/v1/orders/{id}/mark-paid", "POST"),
+      pathAndMethodToCommandName("/v1/orders/quote", "POST"),
       pathAndMethodToCommandName("/v1/open-hours", "GET"),
       pathAndMethodToCommandName("/v1/open-hours", "POST"),
       pathAndMethodToCommandName("/v1/open-hours/{id}", "PATCH"),
@@ -463,6 +623,9 @@ describe("pathAndMethodToCommandName — ecommerce", () => {
       "orders:conclude",
       "orders:cancel",
       "orders:delete",
+      "orders:update",
+      "orders:mark-paid",
+      "orders:quote",
       "open-hours:list",
       "open-hours:create",
       "open-hours:update",
@@ -658,6 +821,22 @@ describe("pathAndMethodToCommandName — Inbox participants", () => {
   })
 })
 
+describe("pathAndMethodToCommandName — conversation website sources", () => {
+  test("listing website sources does not collide with the conversation commands", () => {
+    const names = [
+      ["/v1/conversations", "GET"],
+      ["/v1/conversations/{id}", "GET"],
+      ["/v1/conversations/website-sources", "GET"],
+    ].map(([path, method]) => pathAndMethodToCommandName(path, method))
+    expect(names).toEqual([
+      "conversations:list",
+      "conversations:get",
+      "conversations:website-sources",
+    ])
+    expect(new Set(names)).toHaveLength(names.length)
+  })
+})
+
 describe("pathAndMethodToCommandName — managed channel posts", () => {
   test("every managed-post operation gets its own command name", () => {
     const names = [
@@ -728,6 +907,88 @@ describe("pathAndMethodToCommandName — managed channel posts", () => {
     expect(pathAndMethodToCommandName("/v1/posts/ai/generate", "POST")).toBe(
       "social-posts:write-with-ai",
     )
+    for (const [path, method, name] of [
+      ["/v1/posts/ai/ideas", "POST", "social-posts:suggest-ideas"],
+      ["/v1/posts/ai/openings", "POST", "social-posts:suggest-openings"],
+      ["/v1/posts/ai/research", "POST", "social-posts:research"],
+      ["/v1/posts/ai/assistant", "POST", "social-posts:ask-assistant"],
+      ["/v1/post-snippets/default", "PUT", "post-snippets:set-default"],
+      ["/v1/posts/ai/draft", "POST", "social-posts:draft-from-idea"],
+      ["/v1/posts/ai/time-suggestions", "GET", "social-posts:suggest-times"],
+      ["/v1/posts/ai/review", "POST", "social-posts:review-draft"],
+      ["/v1/posts/ai/auto-draft", "POST", "social-posts:auto-draft"],
+      ["/v1/posts/ai/draft-post", "POST", "social-posts:create-draft-post"],
+      ["/v1/posts/ai/status", "GET", "social-posts:ai-status"],
+      ["/v1/posts/ai/choices", "GET", "social-posts:get-ai-choices"],
+      ["/v1/posts/ai/choices", "PUT", "social-posts:update-ai-choices"],
+      ["/v1/posts/ai/occasions", "GET", "social-posts:list-occasions"],
+      ["/v1/posts/ai/occasions", "POST", "social-posts:save-occasion"],
+      ["/v1/posts/ai/occasions/{id}", "DELETE", "social-posts:delete-occasion"],
+      ["/v1/posts/ai/plans", "POST", "social-posts:create-plan"],
+      ["/v1/posts/ai/plans", "GET", "social-posts:list-plans"],
+      ["/v1/posts/ai/plans/{id}", "GET", "social-posts:get-plan"],
+      [
+        "/v1/posts/ai/plans/{id}/items/{itemId}/skip",
+        "POST",
+        "social-posts:skip-plan-item",
+      ],
+      [
+        "/v1/posts/ai/plans/{id}/items/{itemId}/restore",
+        "POST",
+        "social-posts:restore-plan-item",
+      ],
+      [
+        "/v1/posts/ai/plans/{id}/items/{itemId}/replace",
+        "POST",
+        "social-posts:replace-plan-item",
+      ],
+      [
+        "/v1/posts/ai/plans/{id}/drafts",
+        "POST",
+        "social-posts:start-plan-drafts",
+      ],
+      ["/v1/posts/ai/series", "POST", "social-posts:create-ai-series"],
+      ["/v1/posts/ai/series", "GET", "social-posts:list-ai-series"],
+      ["/v1/posts/ai/series/{id}", "GET", "social-posts:get-ai-series"],
+      ["/v1/posts/ai/series/{id}", "PATCH", "social-posts:update-ai-series"],
+      ["/v1/posts/ai/series/{id}", "DELETE", "social-posts:end-ai-series"],
+      [
+        "/v1/posts/ai/series/{id}/pause",
+        "POST",
+        "social-posts:pause-ai-series",
+      ],
+      [
+        "/v1/posts/ai/series/{id}/resume",
+        "POST",
+        "social-posts:resume-ai-series",
+      ],
+      [
+        "/v1/posts/ai/series/{id}/runs",
+        "GET",
+        "social-posts:list-ai-series-runs",
+      ],
+      ["/v1/posts/ai/waiting", "GET", "social-posts:list-awaiting-approval"],
+    ] as const) {
+      expect(pathAndMethodToCommandName(path, method)).toBe(name)
+    }
+    expect(pathAndMethodToCommandName("/v1/posts/ai/media", "POST")).toBe(
+      "social-posts:create-media",
+    )
+    expect(pathAndMethodToCommandName("/v1/posts/ai/media/{id}", "GET")).toBe(
+      "social-posts:get-media",
+    )
+    expect(
+      pathAndMethodToCommandName("/v1/posts/ai/media/{id}/cancel", "POST"),
+    ).toBe("social-posts:cancel-media")
+    expect(pathAndMethodToCommandName("/v1/posts/ai/page-profile", "GET")).toBe(
+      "social-posts:get-page-profile",
+    )
+    expect(
+      pathAndMethodToCommandName("/v1/posts/ai/page-profile", "PATCH"),
+    ).toBe("social-posts:update-page-profile")
+    expect(
+      pathAndMethodToCommandName("/v1/posts/ai/page-profile/rebuild", "POST"),
+    ).toBe("social-posts:rebuild-page-profile")
     expect(pathAndMethodToCommandName("/v1/posts/counts", "GET")).toBe(
       "social-posts:counts",
     )
@@ -814,5 +1075,66 @@ describe("pathAndMethodToCommandName — post analytics", () => {
       "channel-posts:get-metrics",
     ])
     expect(names[6]).toBe("social-posts:get-metrics")
+  })
+})
+
+describe("pathAndMethodToCommandName — reviews", () => {
+  test("list, get and reply are three distinct commands, reply is a verb of one review", () => {
+    expect([
+      pathAndMethodToCommandName("/v1/reviews", "GET"),
+      pathAndMethodToCommandName("/v1/reviews/{id}", "GET"),
+      pathAndMethodToCommandName("/v1/reviews/{id}/reply", "POST"),
+    ]).toEqual(["reviews:list", "reviews:get", "reviews:reply"])
+  })
+})
+
+describe("pathAndMethodToCommandName — ads reporting", () => {
+  test("the all-accounts read does not collide with the per-channel ad-accounts group", () => {
+    const names = [
+      ["/v1/ads/ad-accounts", "GET"],
+      ["/v1/ads/{channel}/ad-accounts", "GET"],
+      ["/v1/ads/reports/ad-performance", "GET"],
+      ["/v1/ads/reports/daily-performance", "GET"],
+      ["/v1/ads/reports/conversations", "GET"],
+      ["/v1/ads/connection-statuses", "GET"],
+      ["/v1/ads/reporting-connections/workspace", "DELETE"],
+    ].map(([path, method]) => pathAndMethodToCommandName(path, method))
+
+    expect(names).toEqual([
+      "ads:reporting-ad-accounts",
+      "ads:ad-accounts:list",
+      "ads:reports-ad-performance",
+      "ads:reports-daily-performance",
+      "ads:reports-conversations",
+      "ads:connection-statuses",
+      "ads:disconnect-reporting-connection",
+    ])
+  })
+})
+
+describe("pathAndMethodToCommandName — ecommerce ad signals", () => {
+  test("reading and changing the ad signals are two commands", () => {
+    expect(pathAndMethodToCommandName("/v1/ecommerce/ad-signals", "GET")).toBe(
+      "ecommerce:ad-signals:get",
+    )
+    expect(
+      pathAndMethodToCommandName("/v1/ecommerce/ad-signals", "PATCH"),
+    ).toBe("ecommerce:ad-signals:update")
+  })
+})
+
+describe("pathAndMethodToCommandName — message attachment uploads", () => {
+  test("creating an upload has its own command, apart from the conversation messages", () => {
+    const upload = pathAndMethodToCommandName(
+      "/v1/messages/attachment-uploads",
+      "POST",
+    )
+    const send = pathAndMethodToCommandName(
+      "/v1/conversations/{conversationId}/messages",
+      "POST",
+    )
+
+    expect(upload).toBe("messages:attachment-upload:create")
+    expect(send).not.toBe(upload)
   })
 })

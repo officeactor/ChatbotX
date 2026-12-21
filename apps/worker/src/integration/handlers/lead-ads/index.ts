@@ -175,11 +175,16 @@ async function applyField(props: {
       return
     }
     if (isRichSystemContactField(target)) {
+      // A blank imported phone is absent data, never a clear.
+      if ((target === "phone" || target === "phone_number") && !value.trim()) {
+        return
+      }
       await contactService.setRichSystemFieldByKey({
         workspaceId,
         contactId,
         fieldName: target,
         value,
+        provenance: "customerProvided",
       })
       return
     }

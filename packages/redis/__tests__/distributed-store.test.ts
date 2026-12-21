@@ -47,7 +47,8 @@ describe("distributedStoreFactory.incrWithWindow", () => {
    * `defineCommand` registers a Lua script and ioredis exposes it as a
    * method on the client — vitest can't run real Lua, so this fake
    * reproduces `INCR_WITH_WINDOW_LUA`'s exact semantics (increment; set TTL
-   * only when the result is 1, i.e. the key was just created) in JS,
+   * only when the result equals the increment, i.e. the key was just
+   * created) in JS,
    * against an in-memory counter map, to verify the store method wires the
    * script call correctly.
    */
@@ -57,10 +58,10 @@ describe("distributedStoreFactory.incrWithWindow", () => {
 
     const client = {
       defineCommand: vi.fn(),
-      incrWithWindow: vi.fn((key: string, ttlSeconds: string) => {
-        const next = (counters.get(key) ?? 0) + 1
+      incrWithWindow: vi.fn((key: string, ttlSeconds: string, by: string) => {
+        const next = (counters.get(key) ?? 0) + Number(by)
         counters.set(key, next)
-        if (next === 1) {
+        if (next === Number(by)) {
           expireCalls.push({ key, ttl: Number(ttlSeconds) })
         }
         return Promise.resolve(next)
@@ -87,6 +88,16 @@ describe("distributedStoreFactory.incrWithWindow", () => {
     await expect(store.incrWithWindow("rl:ws-1:0", 10)).resolves.toBe(3)
 
     expect(expireCalls).toHaveLength(1)
+  })
+
+  test("charges several units at once and expires only the creating call", async () => {
+    const { client, expireCalls } = makeFakeRedisWithLuaCounter()
+    const store = distributedStoreFactory(async () => client)
+
+    await expect(store.incrWithWindow("rl:ws-1:0", 10, 3)).resolves.toBe(3)
+    await expect(store.incrWithWindow("rl:ws-1:0", 10, 2)).resolves.toBe(5)
+
+    expect(expireCalls).toEqual([{ key: "rl:ws-1:0", ttl: 10 }])
   })
 
   test("registers the Lua command only once per client (defineCommand called once)", async () => {
@@ -301,5 +312,46 @@ describe("distributedStoreFactory owner-tagged markers", () => {
       "k",
       "me",
     ])
+  })
+})
+
+describe("distributedStoreFactory.lremEach", () => {
+  test("removes one stored occurrence of each value in one pipeline", async () => {
+    const lrem = vi.fn()
+    const exec = vi.fn(async () => [
+      [null, 1],
+      [null, 0],
+    ])
+    const pipeline = { exec, lrem }
+    const store = distributedStoreFactory(
+      async () => ({ pipeline: () => pipeline }) as unknown as Redis,
+    )
+
+    await store.lremEach("queue", ["101", { id: "201", createdAt: "t" }])
+
+    expect(lrem).toHaveBeenNthCalledWith(1, "queue", 1, '"101"')
+    expect(lrem).toHaveBeenNthCalledWith(
+      2,
+      "queue",
+      1,
+      '{"id":"201","createdAt":"t"}',
+    )
+    expect(exec).toHaveBeenCalledTimes(1)
+  })
+
+  test("throws when a command of the pipeline failed", async () => {
+    const failure = new Error("READONLY")
+    const pipeline = {
+      exec: vi.fn(async () => [
+        [null, 1],
+        [failure, null],
+      ]),
+      lrem: vi.fn(),
+    }
+    const store = distributedStoreFactory(
+      async () => ({ pipeline: () => pipeline }) as unknown as Redis,
+    )
+
+    await expect(store.lremEach("queue", ["101", "102"])).rejects.toBe(failure)
   })
 })

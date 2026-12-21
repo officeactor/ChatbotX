@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto"
-import { withBlockedOwnerGuard } from "@chatbotx.io/business"
+import {
+  deliverTiktokConversionEvent,
+  withBlockedOwnerGuard,
+} from "@chatbotx.io/business"
 import { channelTypes } from "@chatbotx.io/database/partials"
 import {
   AIJobAction,
@@ -21,16 +24,20 @@ import { recordLiveVideoStatusChange } from "../channel-post-sync/record-live-vi
 import { env } from "../env"
 import { createQueueWorker } from "../lib/create-queue-worker"
 import { isBlockedWorkspace } from "../lib/is-blocked-workspace"
-import { hasExhaustedAttempts } from "../lib/job-attempts"
+import { hasExhaustedAttempts, isFinalAttempt } from "../lib/job-attempts"
+import { jobScheduledAt } from "../lib/job-scheduled-at"
 import { deferOnLockContention } from "../lib/lock-contention-deferral"
 import { logger } from "../lib/logger"
 import { resolveWorkspaceId } from "../lib/resolve-workspace-id"
 import { runJobWithAuditContext } from "../lib/run-job-with-audit-context"
 import { onShutdown, runWorker } from "../lib/shutdown"
+import { runMetaReplyWatch } from "../meta-business-agent/reply-watch-job"
+import { runMetaReplyWatchReplay } from "../meta-business-agent/reply-watch-replay-job"
 import { integrationService } from "../services/integrations"
 import { mintRandomFlowExecutionKey } from "./flow-execution-key"
 import { handleAdsAutomaticEvent } from "./handlers/ads-automatic-event"
 import { dispatchAdsConversionJob } from "./handlers/ads-conversion/registry"
+import { handleSendConversionEvent } from "./handlers/ads-conversion/send-conversion-event"
 import { runAiHandoverBulkToggle } from "./handlers/ai-handover-bulk-toggle"
 import { runAiHandoverTakeBack } from "./handlers/ai-handover-take-back"
 import { runChallenge } from "./handlers/challenge"
@@ -72,6 +79,7 @@ import {
   deleteIncomingComment,
   processMessageReaction,
   receiveComment,
+  receiveReview,
   updateIncomingComment,
 } from "./handlers/received-message"
 import { runRef } from "./handlers/ref"
@@ -91,6 +99,7 @@ import {
   releaseOwnedThread,
 } from "./handlers/thread-control"
 import { receiveTiktokHighIntentComment } from "./handlers/tiktok-high-intent-comment"
+import { processVoiceCallStarted } from "./handlers/voice-call-started"
 import { runWaitResume } from "./handlers/wait-resume"
 import { handleWhatsappCallEvent } from "./handlers/whatsapp-call"
 import { handleWhatsappCallNativeRecordingFetch } from "./handlers/whatsapp-call-native-recording"
@@ -277,12 +286,20 @@ function startIntegrationWorker() {
               await processIncomingMessage(job.data.data)
               return
             }
+            case IntegrationJobAction.voiceCallStarted: {
+              await processVoiceCallStarted(job.data.data)
+              return
+            }
             case IntegrationJobAction.liveVideoStatusChange: {
               await recordLiveVideoStatusChange(job.data.data)
               return
             }
             case IntegrationJobAction.incomingComment: {
               await receiveComment(job.data.data)
+              return
+            }
+            case IntegrationJobAction.incomingReview: {
+              await receiveReview(job.data.data)
               return
             }
             case IntegrationJobAction.updateIncomingComment: {
@@ -313,6 +330,7 @@ function startIntegrationWorker() {
               await runFlowNode(job.data.data, {
                 flowExecutionKey:
                   job.data.data.flowExecutionKey ?? getFlowExecutionKey(job),
+                scheduledAt: jobScheduledAt(job),
               })
               return
             }
@@ -327,12 +345,14 @@ function startIntegrationWorker() {
             case IntegrationJobAction.runFlowPostback: {
               await runFlowPostback(job.data.data, {
                 flowExecutionKey: getFlowExecutionKey(job),
+                scheduledAt: jobScheduledAt(job),
               })
               return
             }
             case IntegrationJobAction.runFlowQuickReply: {
               await runFlowQuickReply(job.data.data, {
                 flowExecutionKey: getFlowExecutionKey(job),
+                scheduledAt: jobScheduledAt(job),
               })
               return
             }
@@ -453,15 +473,29 @@ function startIntegrationWorker() {
               await handleWhatsappCallNativeTranscriptFetch(job.data.data)
               return
             }
+            case IntegrationJobAction.sendConversionEvent: {
+              // A send has nothing left to retry into on the job's last attempt.
+              await handleSendConversionEvent(
+                job.data.data,
+                isFinalAttempt(job),
+              )
+              return
+            }
             case IntegrationJobAction.evaluateTemplateSent:
             case IntegrationJobAction.evaluateConversionTrigger:
-            case IntegrationJobAction.sendConversionEvent:
             case IntegrationJobAction.syncRetargetAudience: {
               await dispatchAdsConversionJob(job.data)
               return
             }
             case IntegrationJobAction.sendMetaCapiEvent: {
               await handleSendMetaCapiEvent(job.data.data, job)
+              return
+            }
+            case IntegrationJobAction.sendTiktokConversionEvent: {
+              await deliverTiktokConversionEvent(job.data.data, {
+                attempt: job.attemptsMade + 1,
+                isFinalAttempt: isFinalAttempt(job),
+              })
               return
             }
             case IntegrationJobAction.sendGoogleAdsConversion: {
@@ -588,7 +622,24 @@ function startIntegrationWorker() {
               return
             }
             case IntegrationJobAction.aiHandoverTakeBack: {
-              await runAiHandoverTakeBack(job.data.data)
+              await runAiHandoverTakeBack(job.data.data, (data) =>
+                job.updateData({
+                  type: IntegrationJobAction.aiHandoverTakeBack,
+                  data,
+                }),
+              )
+              return
+            }
+            case IntegrationJobAction.metaReplyWatch: {
+              await runMetaReplyWatch(job.data.data, {
+                isFinalAttempt: isFinalAttempt(job),
+              })
+              return
+            }
+            case IntegrationJobAction.metaReplyWatchReplay: {
+              await runMetaReplyWatchReplay(job.data.data, {
+                isFinalAttempt: isFinalAttempt(job),
+              })
               return
             }
             case IntegrationJobAction.createMessage: {

@@ -1,9 +1,19 @@
-import { hasEnterpriseFeatures, isSuperAdmin } from "@chatbotx.io/business"
+import {
+  getLicenseEntitlements,
+  isBillingEnabled,
+  isSuperAdmin,
+} from "@chatbotx.io/business"
 import { notFound } from "next/navigation"
+import { LicenseNoticeBanner } from "@/enterprise/features/platform-license/license-notice-banner"
+import { getLicenseNoticesForAdmin } from "@/enterprise/features/platform-license/queries"
 import { AdminSidebar } from "@/features/admin/components/admin-sidebar"
 import { ManageLayout } from "@/features/manage/manage-layout"
 import { enforcePasswordCurrent } from "@/lib/auth/require-password-current"
 import { getCurrentUser } from "@/lib/auth/utils"
+import { logger } from "@/lib/log"
+import { portalInternalUrl } from "@/lib/portal-rewrites"
+
+let portalUrlWarned = false
 
 /**
  * Platform-operator console. Gated to the persisted platform admin row.
@@ -19,12 +29,33 @@ export default async function AdminLayout({
   }
 
   enforcePasswordCurrent(user)
-  const showEnterpriseItems = await hasEnterpriseFeatures()
+  const [entitlements, licenseNotices, billingEnabled] = await Promise.all([
+    getLicenseEntitlements(),
+    getLicenseNoticesForAdmin(),
+    isBillingEnabled(),
+  ])
+
+  if (billingEnabled && !portalUrlWarned && !portalInternalUrl()) {
+    portalUrlWarned = true
+    logger.error(
+      "Billing is on but PORTAL_INTERNAL_URL is unset or malformed; /pricing, /checkout and /portal will not be forwarded",
+    )
+  }
 
   return (
     <ManageLayout
-      sidebar={<AdminSidebar showEnterpriseItems={showEnterpriseItems} />}
+      sidebar={
+        <AdminSidebar
+          billingEnabled={billingEnabled}
+          licenseFeatures={{
+            auditLog: entitlements.has("auditLog"),
+            customBranding: entitlements.has("customBranding"),
+          }}
+          showEnterpriseItems={entitlements.enterprise}
+        />
+      }
     >
+      <LicenseNoticeBanner notices={licenseNotices} />
       {children}
     </ManageLayout>
   )

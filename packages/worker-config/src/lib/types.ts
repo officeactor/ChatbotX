@@ -23,6 +23,9 @@ export const queueNames = z.enum([
   "contactInfoCapture",
   "postPublish",
   "channelPostExport",
+  "temporaryFileDelivery",
+  "postStudio",
+  "mediaNormalize",
 ])
 
 export type QueueName = z.infer<typeof queueNames>

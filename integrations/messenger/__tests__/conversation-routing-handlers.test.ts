@@ -333,7 +333,13 @@ describe("receiveThreadControlEvent", () => {
 
     expect(result).toMatchObject({
       kind: "handover",
-      event: { event: "controlPassed" },
+      // The named app is not the AI: no AI role rides along, so the writer
+      // never classifies this hand-back as "AI handed over" from a stored label.
+      event: {
+        event: "controlPassed",
+        previousOwnerAppId: PARTNER_APP,
+        previousOwnerRole: null,
+      },
     })
     // Any partner handing control back to us (the primary receiver) resumes.
     expect(result?.kind === "handover" && result.event.resumeEligible).toBe(
@@ -476,7 +482,7 @@ describe("receiveThreadControlEvent", () => {
     expect(await receive("standbyMessage", body)).toEqual({
       kind: "standbyMessage",
       receivePayload: body,
-      aiAgentAppId: BOT_APP,
+      aiAgentIdentity: { kind: "appId", appId: BOT_APP },
       ownerReplayPayload: {
         object: "page",
         entry: [
@@ -595,7 +601,7 @@ describe("standby message owner replay", () => {
     const result = await resolve({ postback: { mid: "m-3" } })
     expect(result).toMatchObject({ kind: "standbyMessage" })
     expect(result).not.toHaveProperty("ownerReplayPayload")
-    expect(result).not.toHaveProperty("aiAgentAppId")
+    expect(result).not.toHaveProperty("aiAgentIdentity")
   })
 })
 

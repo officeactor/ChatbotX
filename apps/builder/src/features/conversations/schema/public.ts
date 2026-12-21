@@ -4,6 +4,7 @@ import {
   threadControlStates,
 } from "@chatbotx.io/database/partials"
 import { zodBigintAsString, zodBigintIdAsString } from "@chatbotx.io/utils"
+import { botPauseDurationSchema } from "@chatbotx.io/utils/conversation"
 import z from "zod"
 import { findConversationResponse } from "./resource"
 import {
@@ -29,6 +30,19 @@ export const conversationIdPathParam = z.object({
   id: zodBigintAsString().describe(
     "Conversation id. Get it from `conversations.list`.",
   ),
+})
+
+export const disableBotPublicRequest = z.object({
+  botPauseDuration: botPauseDurationSchema.optional(),
+})
+
+export const orderMarkResponse = z.object({
+  orderMarkedAt: z
+    .date()
+    .nullable()
+    .describe(
+      "When the conversation was marked as an order created; null when it is not marked. Marking a marked conversation (or unmarking an unmarked one) changes nothing and returns the current state.",
+    ),
 })
 
 export const listConversationParticipantsRequest =
@@ -108,4 +122,20 @@ export const threadControlPublicResponse = z.object({
   snapshot: threadControlSnapshotResource
     .optional()
     .describe("The routing state after the action; absent when refused."),
+})
+
+export const syncConversationMessagesPublicRequest =
+  conversationIdPathParam.extend({
+    contactInboxId: zodBigintAsString()
+      .optional()
+      .describe(
+        "Sync only this Messenger/Instagram contact inbox of the conversation's contact. Get it from `conversations.get` (`contactInboxes[].id`). Omit to sync all of them.",
+      ),
+  })
+
+export const syncConversationMessagesPublicResponse = z.object({
+  importedMessages: z
+    .number()
+    .int()
+    .describe("Messages that were missing and are now stored."),
 })

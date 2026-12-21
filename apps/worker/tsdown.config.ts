@@ -11,6 +11,8 @@ export default defineConfig({
     "src/integration/worker.ts",
     "src/ai-agent/worker.ts",
     "src/heavy/worker.ts",
+    "src/media-normalize/worker.ts",
+    "src/post-studio/worker.ts",
     "src/default/worker.ts",
     "src/trigger/worker.ts",
     "src/webhook/worker.ts",
@@ -23,6 +25,8 @@ export default defineConfig({
     "src/low/worker.ts",
     "src/marketing-message/worker.ts",
   ],
+  // Inline NODE_ENV so the license dev key is dropped from the bundle.
+  define: { "process.env.NODE_ENV": JSON.stringify("production") },
   dts: false,
   shims: true,
   deps: {

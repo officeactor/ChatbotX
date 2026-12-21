@@ -1,3 +1,4 @@
+import { and, db, eq } from "@chatbotx.io/database/client"
 import type { IntegrationType } from "@chatbotx.io/database/partials"
 import {
   integrationActiveCampaignModel,
@@ -5,6 +6,7 @@ import {
   integrationClaudeModel,
   integrationDeepseekModel,
   integrationDripModel,
+  integrationElevenLabsModel,
   integrationFacebookAdsModel,
   integrationGeminiModel,
   integrationGetResponseModel,
@@ -22,19 +24,27 @@ import {
   integrationOpenaiCompatibleModel,
   integrationOpenaiModel,
   integrationOpenrouterModel,
+  integrationSeedanceModel,
   integrationSendGridModel,
+  integrationSmsModel,
+  integrationSmsServiceModel,
   integrationSmtpModel,
   integrationTelegramModel,
   integrationThreadsModel,
   integrationTiktokModel,
+  integrationVoiceModel,
   integrationWebchatModel,
   integrationWhatsappModel,
   integrationZaloModel,
+  integrationZaloPersonalModel,
 } from "@chatbotx.io/database/schema"
+import { encryptUtils } from "@chatbotx.io/encryption"
+import { decryptFacebookAdsAuth } from "../integration-facebook-ads/connection-handle"
 import type {
   ConnectionStoreBinding,
   makeChannelBinding,
   makeWorkspaceIntegrationBinding,
+  WorkspaceAuthCodec,
 } from "./store-bindings"
 
 // Type-only aliases of the two binding factories — `buildConnectionStoreBindings`
@@ -43,6 +53,47 @@ import type {
 // value import running the other way would make the two files circular.
 type MakeChannelBinding = typeof makeChannelBinding
 type MakeWorkspaceIntegrationBinding = typeof makeWorkspaceIntegrationBinding
+
+/** `integrationFacebookAdsService.upsert` stores this auth encrypted; without the codec the engine cannot load it, so a disconnect skips its teardown. */
+const facebookAdsAuthCodec: WorkspaceAuthCodec = {
+  encode: (auth) => encryptUtils.encryptObject(auth),
+  decode: decryptFacebookAdsAuth,
+}
+
+/**
+ * An SMS number row's `auth` is only a pointer (`{ authType, provider,
+ * serviceId }`); the Twilio Account SID and encrypted Auth Token live on the
+ * shared `IntegrationSmsService` row. Loads merge them in (as the channel
+ * registry's `findSmsIntegrationRow` does) so `connections.verify` probes the
+ * real credentials instead of failing on a pointer. SMS has no `refreshAuth`,
+ * so a merged value is never saved back onto the number row.
+ */
+const withSmsServiceCredentials = (
+  binding: ConnectionStoreBinding,
+): ConnectionStoreBinding => ({
+  ...binding,
+  loadAuthByForeignKey: async (inboxId, workspaceId, tx = db) => {
+    const pointer = await binding.loadAuthByForeignKey(inboxId, workspaceId, tx)
+    const serviceId = (pointer as { serviceId?: unknown }).serviceId
+    if (typeof serviceId !== "string") {
+      return pointer
+    }
+    const [service] = await tx
+      .select({ auth: integrationSmsServiceModel.auth })
+      .from(integrationSmsServiceModel)
+      .where(
+        and(
+          eq(integrationSmsServiceModel.id, serviceId),
+          eq(integrationSmsServiceModel.workspaceId, workspaceId),
+        ),
+      )
+      .limit(1)
+    if (!service) {
+      return pointer
+    }
+    return { ...service.auth, ...pointer } as typeof pointer
+  },
+})
 
 /**
  * `model`/`maxOutputTokens` NOT NULL defaults for the five AI-key providers
@@ -160,6 +211,7 @@ export const buildConnectionStoreBindings = (
     tableName: "IntegrationFacebookAds",
     integrationType: "facebookAds",
     duplicateConstraint: "IntegrationFacebookAds_workspaceId_key",
+    authCodec: facebookAdsAuthCodec,
   }),
   gemini: makeWorkspaceIntegrationBinding({
     table: integrationGeminiModel,
@@ -261,6 +313,19 @@ export const buildConnectionStoreBindings = (
     configColumns: AI_KEY_PROVIDER_CONFIG_COLUMNS,
     defaultConfigValues: () => AI_KEY_PROVIDER_DEFAULTS.muse,
   }),
+  // A new key needs no cache drop here: the voice list is cached per key.
+  elevenlabs: makeWorkspaceIntegrationBinding({
+    table: integrationElevenLabsModel,
+    tableName: "IntegrationElevenLabs",
+    integrationType: "elevenlabs",
+    duplicateConstraint: "IntegrationElevenLabs_workspaceId_key",
+  }),
+  seedance: makeWorkspaceIntegrationBinding({
+    table: integrationSeedanceModel,
+    tableName: "IntegrationSeedance",
+    integrationType: "seedance",
+    duplicateConstraint: "IntegrationSeedance_workspaceId_key",
+  }),
   openai: makeWorkspaceIntegrationBinding({
     table: integrationOpenaiModel,
     tableName: "IntegrationOpenai",
@@ -345,6 +410,15 @@ export const buildConnectionStoreBindings = (
       }
     },
   }),
+  // Connected only by the QR scan (`integrationZaloPersonalService`); the
+  // account uid comes from the validated auth, never from client config.
+  zaloPersonal: makeChannelBinding({
+    table: integrationZaloPersonalModel,
+    tableName: "IntegrationZaloPersonal",
+    identityColumn: "zaloUserId",
+    onDisconnect: "keep_row",
+    duplicateConstraint: "IntegrationZaloPersonal_zaloUserId_key",
+  }),
   telegram: makeChannelBinding({
     table: integrationTelegramModel,
     tableName: "IntegrationTelegram",
@@ -373,6 +447,28 @@ export const buildConnectionStoreBindings = (
     // A reconnect's `extraConfig` clears a stale refresh-cron error through
     // `saveAuthByForeignKey`, as the threads binding does.
     configColumns: ["tokenRefreshError"],
+  }),
+  sms: withSmsServiceCredentials(
+    makeChannelBinding({
+      table: integrationSmsModel,
+      tableName: "IntegrationSms",
+      identityColumn: "phoneNumber",
+      onDisconnect: "keep_row",
+      duplicateConstraint: "IntegrationSms_phoneNumber_key",
+      // NOT NULL `serviceId` and the Twilio number sid come from the connect
+      // call's `extraConfig`, never from the generic credentials path.
+      configColumns: ["serviceId", "providerNumberId"],
+    }),
+  ),
+  voice: makeChannelBinding({
+    table: integrationVoiceModel,
+    tableName: "IntegrationVoice",
+    identityColumn: "phoneNumber",
+    onDisconnect: "keep_row",
+    duplicateConstraint: "IntegrationVoice_phoneNumber_key",
+    // NOT NULL `provider` and the Twilio restore data come from the
+    // connect call's `extraConfig`, never from the generic credentials path.
+    configColumns: ["provider", "providerNumberId", "previousVoiceConfig"],
   }),
   webchat: makeChannelBinding({
     table: integrationWebchatModel,

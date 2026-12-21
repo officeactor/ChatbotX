@@ -2,6 +2,7 @@ import {
   buildContext,
   type IntegrationContext,
   inboxService,
+  integrationSmsService,
   integrationThreadsService,
   workspaceService,
 } from "@chatbotx.io/business"
@@ -32,13 +33,16 @@ import { integration as integrationMailerLite } from "@chatbotx.io/integration-m
 import { integration as integrationMessenger } from "@chatbotx.io/integration-messenger"
 import { integration as integrationMoosend } from "@chatbotx.io/integration-moosend"
 import { integration as integrationSendGrid } from "@chatbotx.io/integration-sendgrid"
+import { integration as integrationSms } from "@chatbotx.io/integration-sms"
 import { integration as integrationSmtp } from "@chatbotx.io/integration-smtp"
 import { integration as integrationTelegram } from "@chatbotx.io/integration-telegram"
 import { integration as integrationThreads } from "@chatbotx.io/integration-threads"
 import { integration as integrationTiktok } from "@chatbotx.io/integration-tiktok"
+import { integration as integrationVoice } from "@chatbotx.io/integration-voice"
 import { integration as integrationWebchat } from "@chatbotx.io/integration-webchat"
 import { integration as integrationWhatsapp } from "@chatbotx.io/integration-whatsapp"
 import { integration as integrationZalo } from "@chatbotx.io/integration-zalo"
+import { integration as integrationZaloPersonal } from "@chatbotx.io/integration-zalo-personal"
 import {
   type AuthValue,
   type BaseConfig,
@@ -74,13 +78,16 @@ export const integrations = {
   messenger: integrationMessenger,
   moosend: integrationMoosend,
   sendGrid: integrationSendGrid,
+  sms: integrationSms,
   smtp: integrationSmtp,
   telegram: integrationTelegram,
   threads: integrationThreads,
   tiktok: integrationTiktok,
+  voice: integrationVoice,
   webchat: integrationWebchat,
   whatsapp: integrationWhatsapp,
   zalo: integrationZalo,
+  zaloPersonal: integrationZaloPersonal,
 } as const
 
 export type IntegrationKey = keyof typeof integrations
@@ -115,6 +122,31 @@ export type IntegrationRow = {
 
 export function isInstagramViaFacebook(row: IntegrationRow): boolean {
   return row.type === "facebook"
+}
+
+/**
+ * An SMS inbox's integration row with the Twilio secret merged into `auth`:
+ * the number row holds only a non-secret pointer, the Auth Token lives on the
+ * shared service row.
+ */
+async function findSmsIntegrationRow(
+  inboxId: string,
+): Promise<(IntegrationRow & { workspaceId: string }) | null> {
+  const row = await integrationSmsService.findByInboxIdWithService({ inboxId })
+  if (!row) {
+    return null
+  }
+  const { service, ...rest } = row
+  return {
+    ...rest,
+    auth: {
+      ...service.auth,
+      serviceId: row.serviceId,
+      messagingServiceSid: service.messagingServiceSid,
+      phoneNumber: row.phoneNumber,
+      providerNumberId: row.providerNumberId,
+    } as AuthValue,
+  }
 }
 
 export const integrationService = {
@@ -161,6 +193,32 @@ export const integrationService = {
       }
     }
 
+    if (integrationType === "sms") {
+      // The identifier is the inbox id; the secret lives on the service row.
+      const integrationRow = await findSmsIntegrationRow(integrationIdentifier)
+
+      if (!integrationRow) {
+        throw new IntegrationNotFoundError(
+          integrationType,
+          integrationIdentifier,
+        )
+      }
+
+      const [workspace, inbox] = await Promise.all([
+        workspaceService.findById({ id: integrationRow.workspaceId }),
+        inboxService.find({ where: { id: integrationRow.inboxId } }),
+      ])
+
+      if (!inbox) {
+        throw new IntegrationNotFoundError(
+          integrationType,
+          integrationIdentifier,
+        )
+      }
+
+      return { integrationRow, workspace, inbox }
+    }
+
     let modelName: string
     let columnName: string
 
@@ -190,6 +248,11 @@ export const integrationService = {
         columnName = "oaId"
         break
       }
+      case "zaloPersonal": {
+        modelName = "IntegrationZaloPersonal"
+        columnName = "zaloUserId"
+        break
+      }
       case "instagram":
       case "instagramFacebook": {
         modelName = "IntegrationInstagram"
@@ -213,6 +276,11 @@ export const integrationService = {
       }
       case "api": {
         modelName = "IntegrationApi"
+        columnName = "inboxId"
+        break
+      }
+      case "voice": {
+        modelName = "IntegrationVoice"
         columnName = "inboxId"
         break
       }
@@ -265,6 +333,20 @@ export const integrationService = {
       }
     }
 
+    if (contactInbox.channel === "sms") {
+      const integrationRow = await findSmsIntegrationRow(contactInbox.inboxId)
+
+      if (!integrationRow) {
+        throw new ChannelError(
+          `Unable to find integration auth for channel: ${contactInbox.channel}`,
+          ChannelErrorCategory.AUTH_FAILED,
+          { code: INTEGRATION_AUTH_MISSING_CODE },
+        )
+      }
+
+      return integrationRow
+    }
+
     const integrationTableByChannel: Partial<Record<string, string>> = {
       api: "IntegrationApi",
       instagram: "IntegrationInstagram",
@@ -273,9 +355,11 @@ export const integrationService = {
       smtp: "IntegrationSmtp",
       telegram: "IntegrationTelegram",
       tiktok: "IntegrationTiktok",
+      voice: "IntegrationVoice",
       webchat: "IntegrationWebchat",
       whatsapp: "IntegrationWhatsapp",
       zalo: "IntegrationZalo",
+      zaloPersonal: "IntegrationZaloPersonal",
     }
     const integrationTable = integrationTableByChannel[contactInbox.channel]
     if (!integrationTable) {

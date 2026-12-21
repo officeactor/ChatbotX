@@ -3,6 +3,10 @@ import {
   failure,
   invalidPayload,
 } from "@chatbotx.io/utils/meta-graph-errors"
+import {
+  collaboratorUsernames,
+  PAID_PARTNERSHIP_OPTION_KEY,
+} from "@chatbotx.io/utils/post-publishing"
 import { parsePublishingLimit } from "@chatbotx.io/utils/publish-limits"
 import type {
   PublisherKey,
@@ -11,6 +15,7 @@ import type {
   SocialPublisher,
   SocialPublishFailed,
   SocialPublishMedia,
+  SocialPublishPartRequest,
   SocialPublishRequest,
   SocialPublishResult,
   SocialPublishStatusRequest,
@@ -85,6 +90,60 @@ const CHILDREN_KEY = "childIds"
 const PHASE_KEY = "phase"
 const CHILDREN_PHASE = "children"
 const CHILD_ID_SEPARATOR = ","
+/** Continuation key: the carousel's parent container must carry the AI label (children cannot). */
+const AI_GENERATED_KEY = "aiGenerated"
+const AI_GENERATED_PARAM = "is_ai_generated"
+
+/**
+ * `collaborators`: "A list of up to 3 instagram usernames", "For Feed image,
+ * Reels and Carousels only" (sample `collaborators=['username1','username2']`,
+ * sent as a JSON array). Set on the image, reel or carousel container, never on
+ * a carousel item or a story. The setting is validated by the registry.
+ * https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+ */
+const collaboratorsOf = (
+  options: SocialPublishRequest["options"],
+): Record<string, string> => {
+  const names = collaboratorUsernames(options.collaborators)
+  return names.length > 0 ? { collaborators: JSON.stringify(names) } : {}
+}
+
+/** The "Paid partnership" label; on a carousel only the parent carries it. */
+const paidPartnershipOf = (
+  options: SocialPublishRequest["options"],
+): Record<string, string> =>
+  options[PAID_PARTNERSHIP_OPTION_KEY] === true
+    ? { is_paid_partnership: "true" }
+    : {}
+
+/**
+ * A refusal of a post with the "Paid partnership" label. Instagram answers a
+ * permission error when branded content tools are off on the account ("Creator
+ * is not eligible for branded content"). That is about this post: passed on as
+ * `permissionDenied` it would mark the whole account as unable to publish.
+ */
+const paidPartnershipRefusal = (
+  options: SocialPublishRequest["options"],
+  result: SocialPublishResult,
+): SocialPublishResult =>
+  options[PAID_PARTNERSHIP_OPTION_KEY] === true &&
+  result.status === "failed" &&
+  result.category === "permissionDenied"
+    ? { ...result, category: "payloadInvalid" }
+    : result
+
+/**
+ * Who sees a reel: `trial_params` (a JSON object) for a trial reel, else
+ * `share_to_feed`, which a trial reel does not carry.
+ */
+const reelAudienceOf = (
+  options: SocialPublishRequest["options"],
+): Record<string, string> => {
+  const strategy = options.trialReel
+  return typeof strategy === "string" && strategy !== "off"
+    ? { trial_params: JSON.stringify({ graduation_strategy: strategy }) }
+    : { share_to_feed: String(options.shareToFeed ?? true) }
+}
 
 const isVideo = (media: SocialPublishMedia): boolean =>
   media.mimeType.startsWith("video/")
@@ -203,6 +262,23 @@ export const createInstagramPublisher = (
     return caption.length > 0 ? { ...params, caption } : params
   }
 
+  /**
+   * The AI self-disclosure of a container, when a file of the post was made by
+   * an AI. Sent on both logins (Instagram Login and Facebook Login), on every
+   * API version, never decided at run time (no try-and-resend). Evidence
+   * (2026-12-05): the content publishing guide ("AI Content") says "This
+   * parameter is available to both Instagram API with Facebook Login and
+   * Instagram Login" and that only the carousel container carries it (a child
+   * errors); the changelog entry "AI Info Label" (2026-06-22) says all API
+   * versions. Stories are not listed, so none is sent.
+   */
+  const aiFlagOf = (
+    media: readonly SocialPublishMedia[],
+  ): Record<string, string> =>
+    media.some((file) => file.aiGenerated === true)
+      ? { [AI_GENERATED_PARAM]: "true" }
+      : {}
+
   type ParamsOutcome =
     | { ok: true; params: Record<string, string> }
     | { failure: SocialPublishFailed; ok: false }
@@ -223,19 +299,46 @@ export const createInstagramPublisher = (
         if (file.altText) {
           params.alt_text = file.altText
         }
-        return { ok: true, params: withCaption(params, request.text) }
+        return {
+          ok: true,
+          params: withCaption(
+            {
+              ...params,
+              ...aiFlagOf(request.media),
+              ...collaboratorsOf(request.options),
+              ...paidPartnershipOf(request.options),
+            },
+            request.text,
+          ),
+        }
       }
       case "reel": {
         const params: Record<string, string> = {
           media_type: "REELS",
-          share_to_feed: String(request.options.shareToFeed ?? true),
+          ...reelAudienceOf(request.options),
           video_url: file.url,
         }
         const thumbOffset = request.options.thumbOffsetMs
-        if (typeof thumbOffset === "number") {
+        if (request.coverUrl) {
+          // Docs (IG User Media, `cover_url`): "The path to an image to use as the
+          // cover image for the Reels tab. ... If you specify both `cover_url` and
+          // `thumb_offset`, we use `cover_url` and ignore `thumb_offset`."
+          params.cover_url = request.coverUrl
+        } else if (typeof thumbOffset === "number") {
           params.thumb_offset = String(Math.trunc(thumbOffset))
         }
-        return { ok: true, params: withCaption(params, request.text) }
+        return {
+          ok: true,
+          params: withCaption(
+            {
+              ...params,
+              ...aiFlagOf(request.media),
+              ...collaboratorsOf(request.options),
+              ...paidPartnershipOf(request.options),
+            },
+            request.text,
+          ),
+        }
       }
       case "story":
         // The reference documents no caption for stories: none is sent.
@@ -292,6 +395,10 @@ export const createInstagramPublisher = (
         [CHILDREN_KEY]: childIds.join(CHILD_ID_SEPARATOR),
         [PHASE_KEY]: CHILDREN_PHASE,
         [VIA_KEY]: via,
+        // The parent is created in a later call, which only has this.
+        ...(aiFlagOf(request.media)[AI_GENERATED_PARAM]
+          ? { [AI_GENERATED_KEY]: "true" }
+          : {}),
         ...pollClockOf(Date.now()),
       },
       retryAfterMs: FIRST_STATUS_CHECK_MS,
@@ -302,6 +409,16 @@ export const createInstagramPublisher = (
   const publish = async (
     request: SocialPublishRequest,
   ): Promise<SocialPublishResult> => {
+    // Never published without the label the seller asked for: the account may
+    // have been reconnected through Instagram Login after the post was written.
+    if (
+      via === "instagram" &&
+      request.options[PAID_PARTNERSHIP_OPTION_KEY] === true
+    ) {
+      return invalidPayload(
+        "The paid partnership label needs an Instagram account connected through a Facebook Page.",
+      )
+    }
     if (request.contentType === "carousel") {
       return await publishCarousel(request)
     }
@@ -374,6 +491,11 @@ export const createInstagramPublisher = (
         {
           children: childIds.join(CHILD_ID_SEPARATOR),
           media_type: "CAROUSEL",
+          ...(request.continuation[AI_GENERATED_KEY] === "true"
+            ? { [AI_GENERATED_PARAM]: "true" }
+            : {}),
+          ...collaboratorsOf(request.options),
+          ...paidPartnershipOf(request.options),
         },
         request.text,
       ),
@@ -612,10 +734,51 @@ export const createInstagramPublisher = (
     return outcome.ok ? parsePublishingLimit(outcome.data) : null
   }
 
+  /**
+   * The first comment under the published media (`message`, answers `{id}`),
+   * documented for both logins:
+   * https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-media/comments
+   * A direct call with no provider-side identity to query: an ambiguous
+   * failure is never `provablyNotCreated`.
+   */
+  const publishPart = async (
+    request: SocialPublishPartRequest,
+  ): Promise<SocialPublishResult> => {
+    const text = request.text.trim()
+    if (request.kind !== "firstComment") {
+      return invalidPayload("Instagram publishes a first comment only.")
+    }
+    if (text.length === 0) {
+      return invalidPayload("An Instagram comment needs text.")
+    }
+    const outcome = await callGraph({
+      accessToken: request.accessToken,
+      method: "POST",
+      params: { message: text },
+      path: `${request.replyToExternalPostId}/comments`,
+    })
+    if (!outcome.ok) {
+      return outcome.failure
+    }
+    const commentId = idOf(outcome.data.id)
+    if (commentId === undefined) {
+      return failure(
+        "unknown",
+        "invalid_response",
+        "Instagram accepted the comment but returned no id; it may exist.",
+        false,
+      )
+    }
+    return { externalPostId: commentId, permalink: null, status: "published" }
+  }
+
   return {
-    checkStatus,
+    checkStatus: async (request) =>
+      paidPartnershipRefusal(request.options, await checkStatus(request)),
     delete: deletePost,
     getPublishingLimit,
-    publish,
+    publish: async (request) =>
+      paidPartnershipRefusal(request.options, await publish(request)),
+    publishPart,
   }
 }

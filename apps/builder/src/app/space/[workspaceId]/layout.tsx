@@ -2,6 +2,7 @@ import {
   canUseOwnCredentials,
   inboxService,
   integrationService,
+  isBillingEnabled,
   isSuperAdmin,
   isSupportConsentRequired,
   isWorkspaceScheduledForDeletion,
@@ -34,6 +35,8 @@ import { isCloud } from "@/env"
 import { AnalyticsApiProvider } from "@/features/analytics/components/analytics-api-provider"
 import { CouponTopicStoreProvider } from "@/features/coupons/provider/coupon-topic-store-context"
 import { getTenantSettings } from "@/features/tenant/utils"
+import { WorkspaceDisplaySettingsProvider } from "@/features/workspaces/provider/workspace-display-settings-provider"
+import { WorkspaceSettingsAccessProvider } from "@/features/workspaces/provider/workspace-settings-access-provider"
 import { hasWorkspacePermission } from "@/lib/auth/permission-routes"
 import { enforcePasswordCurrent } from "@/lib/auth/require-password-current"
 import {
@@ -42,6 +45,7 @@ import {
 } from "@/lib/auth/utils"
 import { buildWorkspaceQuotaMetrics } from "@/lib/quota-metrics"
 import { enforceWorkspaceNotScheduledForDeletionFromRequest } from "@/lib/workspace/require-not-scheduled-for-deletion"
+import { resolveHiddenFeatures } from "@/lib/workspace/resolve-hidden-features"
 import { resolveWorkspaceRealtimeGates } from "@/lib/workspace/resolve-workspace-realtime-gates"
 import { getWorkspaceBlockStateForRender } from "@/lib/workspace-quota"
 
@@ -76,17 +80,24 @@ export default async function WorkspaceLayout({
     allWorkspaces: memberWorkspaces,
   } = userAndWorkspace
 
-  // Plan + usage limits only apply to the hosted cloud edition. Self-hosted
-  // community/enterprise installs use every feature freely — no quota gating.
+  // Plan + usage limits apply only where the deployment bills its users (cloud,
+  // or a licensed Enterprise). The reseller surfaces stay cloud-only.
   const cloud = isCloud()
+  const billing = await isBillingEnabled()
 
-  const [{ storageUrl }, canAccessManage, superAdmin, consentRequired] =
-    await Promise.all([
-      getTenantSettings(),
-      cloud ? canUseOwnCredentials(user.id) : false,
-      isSuperAdmin(user),
-      isSupportConsentRequired(),
-    ])
+  const [
+    { storageUrl },
+    canAccessManage,
+    superAdmin,
+    consentRequired,
+    hiddenFeatures,
+  ] = await Promise.all([
+    getTenantSettings(),
+    cloud ? canUseOwnCredentials(user.id) : false,
+    isSuperAdmin(user),
+    isSupportConsentRequired(),
+    resolveHiddenFeatures(workspaceId),
+  ])
 
   const [
     { blocked, blockReason, quota, trialEndsAt },
@@ -95,7 +106,7 @@ export default async function WorkspaceLayout({
     hasCallCapableChannel,
   ] = await Promise.all([
     getWorkspaceBlockStateForRender(targetWorkspace.ownerId),
-    cloud
+    billing
       ? quotaEnforcementService.getWorkspaceUsageSummary({
           userId: targetWorkspace.ownerId,
           workspaceId,
@@ -111,9 +122,13 @@ export default async function WorkspaceLayout({
     }),
   ])
 
+  const canManageSettings = hasWorkspacePermission(
+    targetWorkspaceMember.permissions,
+    "superAdmin",
+  )
   await enforceWorkspaceNotScheduledForDeletionFromRequest(
     targetWorkspace,
-    hasWorkspacePermission(targetWorkspaceMember.permissions, "superAdmin"),
+    canManageSettings,
   )
 
   // A support session's workspace has no real membership row, so it is never
@@ -147,7 +162,6 @@ export default async function WorkspaceLayout({
     permissions: targetWorkspaceMember.permissions,
     isSupportSession,
     scheduledForDeletion,
-    cloud,
     blocked,
     hasCallCapableChannel,
   })
@@ -169,6 +183,7 @@ export default async function WorkspaceLayout({
           allWorkspaces={allWorkspaces}
           callHistoryNavVisible={realtimeGates.callHistoryNavVisible}
           canAccessManage={canAccessManage}
+          hiddenFeatures={hiddenFeatures}
           isSuperAdmin={superAdmin}
           permissions={targetWorkspaceMember.permissions}
           quota={quotaSummary}
@@ -196,7 +211,7 @@ export default async function WorkspaceLayout({
             {!scheduledForDeletion && (
               <RefreshOnNavigation workspaceId={workspaceId} />
             )}
-            <ExpiredBanner blocked={cloud && blocked} reason={blockReason} />
+            <ExpiredBanner blocked={blocked} reason={blockReason} />
             <TokenRefreshErrorDialog
               errors={tokenRefreshErrors}
               workspaceId={workspaceId}
@@ -211,9 +226,17 @@ export default async function WorkspaceLayout({
                   callingEnabled={realtimeGates.callingEnabled}
                   realtimeEnabled={realtimeGates.realtimeEnabled}
                 >
-                  <NavigationPendingBoundary>
-                    {children}
-                  </NavigationPendingBoundary>
+                  <WorkspaceDisplaySettingsProvider
+                    timeDisplayFormat={targetWorkspace.timeDisplayFormat}
+                  >
+                    <WorkspaceSettingsAccessProvider
+                      canManageSettings={canManageSettings}
+                    >
+                      <NavigationPendingBoundary>
+                        {children}
+                      </NavigationPendingBoundary>
+                    </WorkspaceSettingsAccessProvider>
+                  </WorkspaceDisplaySettingsProvider>
                 </WorkspaceRealtimeShell>
               </CouponTopicStoreProvider>
             </AnalyticsApiProvider>

@@ -9,7 +9,15 @@ import type {
 import { encodeButtonPayload, stepTypes } from "@chatbotx.io/flow-config"
 import { SdkException } from "@chatbotx.io/sdk"
 import type { IntegrationJobRunFlowNode } from "@chatbotx.io/worker-config"
-import { beforeEach, describe, expect, type Mock, test, vi } from "vitest"
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  type Mock,
+  test,
+  vi,
+} from "vitest"
 
 // --- mocks ---
 
@@ -23,8 +31,13 @@ const resetContactForResume = vi.fn()
 const applyWhatsappFlowResponseSideEffects = vi.fn(async () => undefined)
 
 const recordContactActivity = vi.fn(async (..._args: unknown[]) => true)
+const resolveSmsDeliveryTarget = vi.fn(
+  async (..._args: unknown[]) => undefined as unknown,
+)
 
 vi.mock("@chatbotx.io/business", () => ({
+  resolveSmsDeliveryTarget: (...args: unknown[]) =>
+    resolveSmsDeliveryTarget(...args),
   contactActivityService: {
     record: (...args: unknown[]) => recordContactActivity(...args),
   },
@@ -94,6 +107,9 @@ const clearQuickReplyPendingOnFlowEntry = vi.fn(
 const clearQuickReplyChallengeOnTap = vi.fn(
   async (..._args: unknown[]) => undefined,
 )
+const clearVoiceStepChallengeOnTap = vi.fn(
+  async (..._args: unknown[]) => undefined,
+)
 vi.mock("../src/integration/handlers/whatsapp-flow-response", () => ({
   applyWhatsappFlowResponseSideEffects: (...args: unknown[]) =>
     applyWhatsappFlowResponseSideEffects(...args),
@@ -105,6 +121,8 @@ vi.mock("../src/integration/handlers/quick-reply-settings", () => ({
     clearQuickReplyPendingOnFlowEntry(...args),
   clearQuickReplyChallengeOnTap: (...args: unknown[]) =>
     clearQuickReplyChallengeOnTap(...args),
+  clearVoiceStepChallengeOnTap: (...args: unknown[]) =>
+    clearVoiceStepChallengeOnTap(...args),
 }))
 vi.mock("../src/lib/logger", () => ({
   logger: { debug: vi.fn(), error: vi.fn(), warn: vi.fn() },
@@ -521,6 +539,10 @@ describe("flow action target resolution", () => {
     } as never)
 
     expect(clearQuickReplyChallengeOnTap).toHaveBeenCalledOnce()
+    // On a call the same tap also abandons a pending question (T4).
+    expect(clearVoiceStepChallengeOnTap).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: expect.any(String) }),
+    )
   })
 
   test("runFlowPostback advances the flow for a node quick reply", async () => {
@@ -1217,6 +1239,234 @@ describe("runStepsAndQuickReplies — default edge enqueues a new job (Part 1)",
       { data: { sentByUserId?: string } },
     ]
     expect(job.data.sentByUserId).toBe("user-1")
+  })
+})
+
+describe("runStepsAndQuickReplies — typing step holds the flow", () => {
+  const HOLD_MS = 3000
+  const nextNodeEdges: EdgeSchema[] = [
+    {
+      id: "e1",
+      source: "node-1",
+      sourceHandle: "node-1",
+      target: "node-2",
+      targetHandle: "input",
+    },
+  ]
+  const nextNode: FlowNode = {
+    id: "node-2",
+    position: { x: 0, y: 0 },
+    measured: { width: 100, height: 100 },
+    data: { name: "Next", isStartNode: false, details: { steps: [] } },
+  }
+  const typingStep = {
+    id: "typing-1",
+    stepType: "typing",
+    seconds: 3,
+  } as unknown as BaseStepSchema
+  const textStep = {
+    id: "text-1",
+    stepType: "sendText",
+    text: "hi",
+  } as unknown as BaseStepSchema
+
+  let typingSpy: Mock
+
+  beforeEach(async () => {
+    integrationQueueAdd.mockClear()
+    const { flowStepHandlers } = await import(
+      "../src/integration/handlers/step"
+    )
+    typingSpy = mockSpy(flowStepHandlers, "typing").mockResolvedValue({
+      status: "success",
+      result: null,
+      delayNextMs: HOLD_MS,
+    })
+  })
+
+  afterEach(() => typingSpy.mockRestore())
+
+  const run = (steps: BaseStepSchema[], withEdge: boolean, extra = {}) =>
+    runStepsAndQuickReplies({
+      ...makeBaseProps(
+        makeFlowVersion(
+          withEdge ? [nextNode] : [],
+          withEdge ? nextNodeEdges : [],
+        ),
+      ),
+      details: { steps },
+      triggerNextNode: true,
+      ...extra,
+    })
+
+  test("the next step's job waits for the typing seconds", async () => {
+    await run([typingStep, textStep], false)
+
+    expect(integrationQueueAdd).toHaveBeenCalledOnce()
+    const [, job, opts] = integrationQueueAdd.mock.calls[0] as unknown as [
+      string,
+      { data: { startFromStepId: string } },
+      { delay: number },
+    ]
+    expect(job.data.startFromStepId).toBe("text-1")
+    expect(opts.delay).toBe(HOLD_MS)
+  })
+
+  test("a node ending in typing delays the next node's job", async () => {
+    await run([typingStep], true)
+
+    const [, job, opts] = integrationQueueAdd.mock.calls[0] as unknown as [
+      string,
+      { data: { nodeId: string } },
+      { delay: number },
+    ]
+    expect(job.data.nodeId).toBe("node-2")
+    expect(opts.delay).toBe(HOLD_MS)
+  })
+
+  test("a node ending in typing releases the pending continuation after the wait", async () => {
+    const thenSendFlow = {
+      conversationId: "conv-1",
+      contactInboxId: "ci-1",
+      flowId: "flow-1",
+      nodeId: "node-9",
+    }
+
+    await run([typingStep], false, { thenSendFlow })
+
+    const [, job, opts] = integrationQueueAdd.mock.calls[0] as unknown as [
+      string,
+      { data: { nodeId: string } },
+      { delay: number },
+    ]
+    expect(job.data.nodeId).toBe("node-9")
+    expect(opts.delay).toBe(HOLD_MS)
+  })
+})
+
+describe("runStepsAndQuickReplies — SMS node in a non-SMS run", () => {
+  const smsNode = (steps: BaseStepSchema[]) => ({
+    beforeStep: {
+      id: "choose-1",
+      stepType: "chooseChannel",
+      channel: "sms",
+    } as unknown as BaseStepSchema,
+    steps,
+  })
+  const sendText = {
+    id: "s1",
+    stepType: "sendText",
+    text: "Hello over SMS",
+  } as unknown as BaseStepSchema
+  const sentJobs = () =>
+    (
+      chatQueueAdd.mock.calls as unknown as [
+        string,
+        {
+          data: {
+            contactInboxId: string
+            smsDirect?: { inboxId: string; to: string }
+          }
+        },
+      ][]
+    ).map(([, job]) => job.data)
+
+  beforeEach(() => {
+    chatQueueAdd.mockClear()
+    integrationQueueAdd.mockClear()
+    resolveSmsDeliveryTarget.mockReset()
+  })
+
+  test("sends through the contact's own SMS contact inbox when it has one", async () => {
+    resolveSmsDeliveryTarget.mockResolvedValue({
+      kind: "contactInbox",
+      contactInbox: { id: "ci-sms", contactId: "contact-1", channel: "sms" },
+    })
+
+    await runStepsAndQuickReplies({
+      ...makeBaseProps(),
+      details: smsNode([sendText]),
+    })
+
+    expect(resolveSmsDeliveryTarget).toHaveBeenCalledWith({
+      workspaceId: "ws-1",
+      contactId: "contact-1",
+    })
+    expect(sentJobs()).toEqual([
+      expect.objectContaining({ contactInboxId: "ci-sms" }),
+    ])
+    expect(sentJobs()[0]?.smsDirect).toBeUndefined()
+  })
+
+  test("texts the phone directly and keeps the run's contact inbox", async () => {
+    resolveSmsDeliveryTarget.mockResolvedValue({
+      kind: "direct",
+      inboxId: "inbox-sms",
+      to: "+18777804236",
+    })
+
+    await runStepsAndQuickReplies({
+      ...makeBaseProps(),
+      details: smsNode([sendText]),
+    })
+
+    expect(sentJobs()).toEqual([
+      expect.objectContaining({
+        contactInboxId: "ci-1",
+        smsDirect: { inboxId: "inbox-sms", to: "+18777804236" },
+      }),
+    ])
+  })
+
+  test("skips a non-text step that would have to go direct", async () => {
+    resolveSmsDeliveryTarget.mockResolvedValue({
+      kind: "direct",
+      inboxId: "inbox-sms",
+      to: "+18777804236",
+    })
+
+    await runStepsAndQuickReplies({
+      ...makeBaseProps(),
+      details: smsNode([
+        {
+          id: "s2",
+          stepType: "sendImage",
+          url: "x",
+        } as unknown as BaseStepSchema,
+      ]),
+    })
+
+    expect(chatQueueAdd).not.toHaveBeenCalled()
+  })
+
+  test("skips the step instead of sending it on the run's channel", async () => {
+    resolveSmsDeliveryTarget.mockResolvedValue(undefined)
+
+    await runStepsAndQuickReplies({
+      ...makeBaseProps(),
+      details: smsNode([sendText]),
+    })
+
+    expect(chatQueueAdd).not.toHaveBeenCalled()
+  })
+
+  test("an omnichannel node keeps the run's contact inbox", async () => {
+    await runStepsAndQuickReplies({
+      ...makeBaseProps(),
+      details: {
+        beforeStep: {
+          id: "choose-1",
+          stepType: "chooseChannel",
+          channel: "omnichannel",
+        } as unknown as BaseStepSchema,
+        steps: [sendText],
+      },
+    })
+
+    expect(resolveSmsDeliveryTarget).not.toHaveBeenCalled()
+    expect(sentJobs()).toEqual([
+      expect.objectContaining({ contactInboxId: "ci-1" }),
+    ])
   })
 })
 
@@ -2753,6 +3003,108 @@ describe("runStepsAndQuickReplies — commentAnchor propagation", () => {
     expect(branchJob.data.nodeId).toBe("node-next")
     expect(branchJob.data.commentAnchor).toEqual(spentAnchor)
   })
+
+  const publicAnchor = {
+    commentId: "comment-1",
+    replyChannel: "public" as const,
+  }
+
+  // A Condition dispatches its matched branch itself, so it must receive the
+  // anchor to carry it on. Without it a public-reply flow starting with a
+  // Condition sent its reply as a plain DM, refused and never recorded. The
+  // branch it dispatched owns a private anchor, so the rest of this run
+  // continues with it spent; a public one is never claimed.
+  test.each([
+    ["public", publicAnchor, publicAnchor],
+    ["private", commentAnchor, spentAnchor],
+  ])("hands the %s anchor to a routing step", async (_label, anchor, after) => {
+    const { flowStepHandlers } = await import(
+      "../src/integration/handlers/step"
+    )
+    const conditionSpy = mockSpy(
+      flowStepHandlers,
+      "condition",
+    ).mockResolvedValue(undefined)
+    const sendSpy = mockSpy(flowStepHandlers, "sendText").mockResolvedValue(
+      undefined,
+    )
+    const conditionStep = { ...makeStep("condition"), id: "step-1" }
+    const sendStep = { ...makeStep("sendText"), id: "step-2" }
+
+    await executeMultipleSteps({
+      ...makeBaseProps(),
+      steps: [conditionStep, sendStep],
+      commentAnchor: anchor,
+    })
+
+    expect(conditionSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ commentAnchor: anchor }),
+    )
+    expect(sendSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ commentAnchor: after }),
+    )
+    conditionSpy.mockRestore()
+    sendSpy.mockRestore()
+  })
+
+  // Start Another Flow also lets this run carry on through its Continue output.
+  // Only one of the two runs may use the comment's single private reply.
+  test("gives an unspent private anchor to the started flow only, and continues with it spent", async () => {
+    const startStep = {
+      ...makeStep("startExternalFlow"),
+      id: "step-1",
+      flowId: "flow-2",
+    }
+    const sendStep = { ...makeStep("sendText"), id: "step-2" }
+
+    await executeMultipleSteps({
+      ...makeBaseProps(),
+      steps: [startStep, sendStep],
+      commentAnchor,
+    })
+
+    expect(integrationQueueAdd).toHaveBeenCalledOnce()
+    const [, startedFlowJob] = integrationQueueAdd.mock.calls[0] as unknown as [
+      string,
+      { data: { flowId: string; commentAnchor?: typeof commentAnchor } },
+    ]
+    expect(startedFlowJob.data.flowId).toBe("flow-2")
+    expect(startedFlowJob.data.commentAnchor).toEqual(commentAnchor)
+
+    expect(chatQueueAdd).toHaveBeenCalledOnce()
+    const [, chatJob] = chatQueueAdd.mock.calls[0] as unknown as [
+      string,
+      { data: { commentAnchor?: typeof spentAnchor } },
+    ]
+    expect(chatJob.data.commentAnchor).toEqual(spentAnchor)
+  })
+
+  // A step that hands nothing off must leave the private reply to the first
+  // message after it.
+  test("keeps a private anchor unspent across a step that hands nothing off", async () => {
+    const { flowStepHandlers } = await import(
+      "../src/integration/handlers/step"
+    )
+    const tagSpy = mockSpy(flowStepHandlers, "addContactTag").mockResolvedValue(
+      undefined,
+    )
+    const tagStep = { ...makeStep("addContactTag"), id: "step-1" }
+    const sendStep = { ...makeStep("sendText"), id: "step-2" }
+
+    await executeMultipleSteps({
+      ...makeBaseProps(),
+      steps: [tagStep, sendStep],
+      commentAnchor,
+    })
+
+    expect(chatQueueAdd).toHaveBeenCalledOnce()
+    const [, chatJob] = chatQueueAdd.mock.calls[0] as unknown as [
+      string,
+      { data: { commentAnchor?: typeof commentAnchor } },
+    ]
+    expect(chatJob.data.commentAnchor).toEqual(commentAnchor)
+    tagSpy.mockRestore()
+  })
 })
 
 // `getUserData` sends its prompt through its own handler rather than
@@ -3334,6 +3686,57 @@ describe("runStepsAndQuickReplies — node execution loop guard", () => {
   })
 })
 
+describe("flows on a review conversation", () => {
+  const reviewConversation = {
+    ...(makeConversation() as object),
+    sourceId: "review:11640681410281472",
+  }
+
+  beforeEach(() => {
+    integrationQueueAdd.mockClear()
+    vi.mocked(logger.warn).mockClear()
+    detectConversationAndContactInbox.mockReset()
+    detectFlowVersion.mockReset()
+    detectConversationAndContactInbox.mockResolvedValue({
+      conversation: reviewConversation,
+      contactInbox: makeContactInbox(),
+    })
+  })
+
+  test("runFlowNode stops before resolving the flow version", async () => {
+    await expect(
+      runFlowNode({
+        flowId: "flow-1",
+        conversationId: "conv-1",
+        contactInboxId: "ci-1",
+      }),
+    ).resolves.toBeUndefined()
+
+    expect(detectFlowVersion).not.toHaveBeenCalled()
+    expect(logger.warn).toHaveBeenCalledWith(
+      { conversationId: "conv-1", handler: "runFlowNode" },
+      "reviewFlowRefused",
+    )
+  })
+
+  test("a button tap stops before it enqueues anything", async () => {
+    await expect(
+      runFlowPostback({
+        conversationId: "conv-1",
+        contactInboxId: "ci-1",
+        action: "foreign-postback",
+        ref: null,
+      }),
+    ).resolves.toBeUndefined()
+
+    expect(integrationQueueAdd).not.toHaveBeenCalled()
+    expect(logger.warn).toHaveBeenCalledWith(
+      { conversationId: "conv-1", handler: "runFlowAction" },
+      "reviewFlowRefused",
+    )
+  })
+})
+
 describe("runFlowNode — stop/resume guard", () => {
   beforeEach(() => {
     findSendableBroadcast.mockReset()
@@ -3765,5 +4168,43 @@ describe("poll button taps", () => {
       payload: { type: "poll_list" },
     })
     expect(detectFlowVersion).not.toHaveBeenCalled()
+  })
+})
+
+describe("runStepsAndQuickReplies — instruction text before a Get User Data question", () => {
+  async function runFirstStep(steps: BaseStepSchema[]) {
+    const { flowStepHandlers } = await import(
+      "../src/integration/handlers/step"
+    )
+    const sendText = mockSpy(flowStepHandlers, "sendText").mockResolvedValue({
+      status: "success",
+      result: null,
+    })
+    await runStepsAndQuickReplies({
+      ...makeBaseProps(),
+      details: { steps },
+      startFromStepId: steps[0]?.id,
+    })
+    const [props] = sendText.mock.calls[0] as [
+      { precedesStepQuestion?: boolean },
+    ]
+    sendText.mockRestore()
+    return props
+  }
+
+  test("marks a message step followed by a Get User Data step in the same node", async () => {
+    const props = await runFirstStep([
+      { ...makeStep("sendText"), id: "text" },
+      { ...makeStep("getUserData"), id: "question" },
+    ])
+    expect(props.precedesStepQuestion).toBe(true)
+  })
+
+  test("does not mark a message step with no question after it", async () => {
+    const props = await runFirstStep([
+      { ...makeStep("sendText"), id: "text" },
+      { ...makeStep("sendText"), id: "more" },
+    ])
+    expect(props.precedesStepQuestion).toBe(false)
   })
 })

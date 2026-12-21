@@ -36,7 +36,7 @@ import {
 } from "./bulk-thread-control"
 
 const sendTyping: ConversationHandlers<MessengerAuthValue>["sendTyping"] =
-  async (props): Promise<void> => {
+  async (props) => {
     const {
       ctx,
       data: { contact, typing },
@@ -52,6 +52,7 @@ const sendTyping: ConversationHandlers<MessengerAuthValue>["sendTyping"] =
       recipient: { id: recipientId },
       sender_action: typing ? "typing_on" : "typing_off",
     })
+    return { shown: typing }
   }
 
 const agentMarkAsRead: ConversationHandlers<MessengerAuthValue>["agentMarkAsRead"] =
@@ -373,7 +374,13 @@ const resolveThreadControlEvent = (
       kind: "standbyMessage",
       receivePayload: job.data.body,
       ...(ownerReplayPayload
-        ? { ownerReplayPayload, aiAgentAppId: readBusinessAiAppId() }
+        ? {
+            ownerReplayPayload,
+            aiAgentIdentity: {
+              kind: "appId",
+              appId: readBusinessAiAppId(),
+            },
+          }
         : {}),
     }
   }

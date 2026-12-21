@@ -1,7 +1,7 @@
 import {
   appointmentExternalCalendarService,
   hasWorkspaceAccess,
-  integrationFacebookAdsService,
+  instagramIntegrationService,
   integrationService,
   integrationThreadsService,
   platformCredentialService,
@@ -9,6 +9,7 @@ import {
   userService,
   workspaceService,
 } from "@chatbotx.io/business"
+import { isAdsConnectSession } from "@chatbotx.io/business/ads-connect"
 import { auditService, withAuditContext } from "@chatbotx.io/business/audit"
 import { connectSessionService } from "@chatbotx.io/business/connect-session"
 import { ChatbotXException } from "@chatbotx.io/business/errors"
@@ -19,11 +20,15 @@ import {
 } from "@chatbotx.io/connections"
 import {
   type IntegrationType,
-  messagingAdChannelTypes,
   socialProviders,
 } from "@chatbotx.io/database/partials"
 import type { ConnectSessionModel } from "@chatbotx.io/database/types"
-import { exchangeCodeForToken as exchangeInstagramCode } from "@chatbotx.io/integration-instagram"
+import {
+  exchangeCodeForToken as exchangeInstagramCode,
+  exchangeUnifiedCodeForToken as exchangeUnifiedInstagramCode,
+  type InstagramAuthValue,
+  resolveInstagramReconnectApp,
+} from "@chatbotx.io/integration-instagram"
 import { exchangeCodeForToken as exchangeInstagramFacebookCode } from "@chatbotx.io/integration-instagram-facebook"
 import {
   buildThreadsAuthValue,
@@ -42,7 +47,10 @@ import { notFound, redirect } from "next/navigation"
 import type { NextRequest } from "next/server"
 import { normalizeError } from "universal-error-normalizer"
 import { z } from "zod"
-import { resolveOAuthCredential } from "@/features/connections/lib/resolve-connect-credential"
+import {
+  resolveOAuthCredential,
+  sessionInstagramLoginType,
+} from "@/features/connections/lib/resolve-connect-credential"
 import { exchangeAndVerifyGoogleCalendar } from "@/features/external-calendars/lib/google-calendar-provider"
 import { enableLeadgenForWorkspacePages } from "@/features/facebook-lead-ad-automation/lib/pages"
 import {
@@ -55,21 +63,26 @@ import { connectTiktokHandler } from "@/features/integration-tiktok/actions/conn
 import { connectZaloHandler } from "@/features/integration-zalo/actions/connect-zalo.action"
 import { reconnectZaloHandler } from "@/features/integration-zalo/actions/reconnect-callback"
 import {
+  buildCapiBatchRedirectUrl,
   buildCapiConnectRedirectUrl,
   CAPI_OAUTH_CHANNELS,
+  type CapiBatchOutcome,
   type CapiConnectResult,
 } from "@/features/meta-conversions/lib/capi-connect-result"
 import { buildSocialConnectRedirectUrl } from "@/features/social-accounts/lib/social-connect-result"
 import { integrations } from "@/integration"
-import { assertWorkspaceSuperAdmin } from "@/lib/auth/assert-workspace-super-admin"
 import { getCurrentUser } from "@/lib/auth/utils"
 import {
   buildChannelErrorRedirectUrl,
   buildReconnectRedirectUrl,
+  type ChannelConnectError,
 } from "@/lib/channel-reconnect"
 import { logger } from "@/lib/log"
 import { resolveRelayTarget, sanitizeReferer } from "@/lib/oauth-referer"
-import { decodeOAuthState } from "@/lib/oauth-state"
+import {
+  CONNECT_SESSION_STATE_PATTERN,
+  decodeOAuthState,
+} from "@/lib/oauth-state"
 import { resolveOwnerForWorkspace } from "@/lib/platform-credential-owner"
 import { buildProviderCallbackUrl } from "@/lib/provider-origin"
 import { getGuestClientIp } from "@/lib/rate-limit/guest-rate-limit"
@@ -77,6 +90,12 @@ import {
   createChannelPath,
   createFirstWorkspace,
 } from "@/lib/workspace/create-first-workspace"
+import { completeAdsConnectCallback } from "./callback-ads"
+import {
+  buildCommentHelperRedirectUrl,
+  completeCommentHelperConnect,
+  completeCommentHelperInvite,
+} from "./callback-comment-helper"
 import { completeMetaCapiConnect } from "./callback-meta-capi"
 import {
   cancelSocialAccountConnect,
@@ -85,20 +104,20 @@ import {
   type SocialConnectOutcome,
 } from "./callback-social-account"
 import {
-  messagingAdsIntegrationBelongsToWorkspace,
-  storeFacebookAdsConnection,
   storeMarketingMessagesConnection,
-  storeMessagingAdsConnection,
   storeMetaCatalogConnection,
 } from "./callback-stores"
 
 const stateValidationSchema = z.object({
   workspaceId: zodBigintAsString().optional(),
   referer: z.url(),
-  // Facebook Ads and Lead Ads reuse the Messenger OAuth callback (the only
-  // redirect_uri registered with the Facebook app); the connect action sets
-  // this flag so the Messenger branch dispatches to the right token-storage /
-  // webhook-subscription logic instead of the page picker.
+  // Lead Ads and the other Meta grants reuse the Messenger OAuth callback (the
+  // only redirect_uri registered with the Facebook app); the connect action
+  // sets this flag so the Messenger branch dispatches to the right
+  // token-storage / webhook-subscription logic instead of the page picker.
+  // `facebookAds` / `messagingAds` are retired: Ads connects run on a
+  // `ConnectSession` (`callback-ads.ts`), so an old in-flight state of either
+  // kind falls through to the expired-link redirect.
   flow: z
     .enum([
       "facebookAds",
@@ -108,18 +127,14 @@ const stateValidationSchema = z.object({
       "facebookMarketingMessages",
       "metaCapi",
       "socialAccount",
+      "facebookCommentHelper",
+      "facebookCommentHelperInvite",
     ])
     .optional(),
   // Set by the channel "Reconnect" buttons: the callback refreshes the tokens
   // of this existing integration row (matched against its stored page/account
   // identity) instead of running the connect/page-select flow.
   reconnectIntegrationId: zodBigintAsString().optional(),
-  // `flow: "messagingAds"` only — the per-integration messaging-ads box
-  // (CTWA/CTM/CTID) this connect targets. Both required together and
-  // re-validated against `workspaceId` (ownership + channel match) before
-  // any token is stored — see the `messagingAds` branch below.
-  messagingAdsChannel: messagingAdChannelTypes.optional(),
-  messagingAdsIntegrationId: zodBigintAsString().optional(),
   // `flow: "metaCapi"` only — the dedicated Conversions API connect of one
   // integration. The nonce must match the httpOnly cookie set when Connect was
   // pressed; both it and the integration are re-validated before any token is
@@ -131,15 +146,65 @@ const stateValidationSchema = z.object({
   capiChannel: z.enum(CAPI_OAUTH_CHANNELS).optional(),
   capiIntegrationId: zodBigintAsString().optional(),
   nonce: z.string().min(1).optional(),
+  // `flow: "facebookCommentHelper"` only — the Messenger channel a helper
+  // account is being added to. Re-validated against the workspace in
+  // `completeCommentHelperConnect`; the nonce is checked first.
+  helperChannelId: zodBigintAsString().optional(),
+  // `flow: "facebookCommentHelperInvite"` only — the invite link being used.
+  // Looked up again and re-checked in `completeCommentHelperInvite`.
+  helperInviteId: zodBigintAsString().optional(),
 })
 
-const redirectWithMetaCapiOutcome = (
-  outcome: CapiConnectResult | "notFound",
+/**
+ * The channels settings page of `workspaceId` for `channel`, on the origin of
+ * the sanitized referer so a branded domain is kept. A relative referer (the
+ * sanitizer's fallback) yields a relative path.
+ */
+const channelSettingsUrlOnReferer = (
   safeReferer: string,
-) =>
-  outcome === "notFound"
-    ? notFound()
-    : redirect(buildCapiConnectRedirectUrl(safeReferer, outcome))
+  workspaceId: string,
+  channel: string,
+): string => {
+  const path = `/space/${workspaceId}/settings/channels?channel=${channel}`
+  return URL.canParse(safeReferer)
+    ? new URL(path, safeReferer).toString()
+    : path
+}
+
+/**
+ * The toast a refused TikTok connect relays back, or `null` for an error that
+ * is a real failure. `connectionAlreadyConnected` is the same refusal as
+ * `channelDuplicated`, raised by `IntegrationTiktok_openId_key` when a
+ * concurrent connect slips past the duplicate check.
+ */
+const tiktokConnectErrorOf = (error: unknown): ChannelConnectError | null => {
+  if (!(error instanceof ChatbotXException)) {
+    return null
+  }
+  switch (error.code) {
+    case "channelDuplicated":
+    case "connectionAlreadyConnected":
+      return "duplicated"
+    case "channelLimitReached":
+      return "channelLimitReached"
+    default:
+      return null
+  }
+}
+
+const redirectWithMetaCapiOutcome = (
+  outcome: CapiConnectResult | CapiBatchOutcome | "notFound",
+  safeReferer: string,
+) => {
+  if (outcome === "notFound") {
+    return notFound()
+  }
+  return redirect(
+    outcome.status === "batch"
+      ? buildCapiBatchRedirectUrl(safeReferer, outcome)
+      : buildCapiConnectRedirectUrl(safeReferer, outcome),
+  )
+}
 
 const redirectWithSocialConnectOutcome = (
   outcome: SocialConnectOutcome,
@@ -148,8 +213,6 @@ const redirectWithSocialConnectOutcome = (
   outcome.notFound
     ? notFound()
     : redirect(buildSocialConnectRedirectUrl(safeReferer, outcome.result))
-
-const CONNECT_SESSION_STATE_PATTERN = /^\d+\.[A-Za-z0-9_-]+$/
 
 type ConnectCallbackOutcome =
   | { kind: "redirect"; target: string }
@@ -206,6 +269,7 @@ const handleConnectSessionCallback = async (
   url: URL,
   rawState: string,
   integrationType: IntegrationType,
+  headers: Headers,
 ) => {
   const [sessionId, nonce] = rawState.split(".")
   if (!(sessionId && nonce)) {
@@ -227,7 +291,12 @@ const handleConnectSessionCallback = async (
 
   let outcome: ConnectCallbackOutcome
   try {
-    outcome = await runConnectSessionCallback({ url, session, nonce })
+    outcome = await runConnectSessionCallback({
+      url,
+      session,
+      nonce,
+      headers,
+    })
   } catch (err) {
     logger.error(
       { err, sessionId: session.id, provider: session.provider },
@@ -284,10 +353,12 @@ const runConnectSessionCallback = async ({
   url,
   session,
   nonce,
+  headers,
 }: {
   url: URL
   session: ConnectSessionModel
   nonce: string
+  headers: Headers
 }): Promise<ConnectCallbackOutcome> => {
   // Mirrors the legacy flow's relay (see `handleCallback` below): OAuth
   // `redirect_uri`s are pinned per-credential (broker host for an inherited
@@ -324,12 +395,29 @@ const runConnectSessionCallback = async ({
     // that already advanced (e.g. to `awaiting_selection`) must not
     // terminalize the in-flight session out from under the request that's
     // actually progressing it.
-    await failSession(
-      session,
-      oauthError === "access_denied" ? "provider_denied" : "provider_error",
-      ["pending"],
+    const failure =
+      oauthError === "access_denied" ? "provider_denied" : "provider_error"
+    await failSession(session, failure, ["pending"])
+    // Ads return pages have no `?session=` to read the failure from, so they
+    // are told through `?connect_error=`.
+    return redirectTo(
+      isAdsConnectSession(session)
+        ? appendConnectError(returnUrl, failure)
+        : returnUrl,
     )
-    return redirectTo(returnUrl)
+  }
+
+  // Ads connects store a token on an Ads row instead of a `Connection`, so
+  // they never reach the generic `connectionService.completeAuthorization`.
+  if (isAdsConnectSession(session)) {
+    return redirectTo(
+      await completeAdsConnectCallback({
+        session,
+        returnUrl,
+        code: url.searchParams.get("code") ?? "",
+        headers,
+      }),
+    )
   }
 
   const adapter = CONNECTION_REGISTRY[session.provider]
@@ -353,6 +441,7 @@ const runConnectSessionCallback = async ({
   const resolved = await resolveOAuthCredential({
     provider: session.provider,
     ownerId: session.platformOwnerId,
+    instagramLoginType: sessionInstagramLoginType(session),
   })
   if (!resolved) {
     logger.error(
@@ -378,28 +467,27 @@ const runConnectSessionCallback = async ({
       credential: resolved.credential,
     })
 
-    // A non-multi-account provider's grant always resolves to exactly one
-    // selectable target — finish the connect immediately so an API/MCP
-    // caller (one with no builder session, `actorTokenId` set) never has to
-    // make a second `targets` call for it. A builder-initiated session
-    // (`actorUserId` set) skips this: its picker page — Instagram's direct
-    // login is non-multi-account too, but still shows a confirm screen with
-    // per-row coexist/sync-history opt-ins the person must set before the
-    // connect actually runs — owns finishing the connect itself via its own
-    // `connectTargets` call from the "Continue" button.
+    // Finish any API/MCP connect immediately when the provider returned
+    // exactly one selectable target. This preserves the one-step behavior of
+    // legacy providers even when a new credential mode makes the provider
+    // multi-account capable (Instagram Unified Login is the first example).
+    // Multiple selectable targets still require the caller to choose through
+    // the session targets operation. A builder-initiated session
+    // (`actorUserId` set) always skips this because its picker page owns the
+    // final `connectTargets` call and any per-row options.
+    const selectableTargets = completed.targets.filter(
+      (target) => target.selectable,
+    )
     if (
       completed.status === "awaiting_selection" &&
-      !adapter.provider.multiAccount &&
+      selectableTargets.length === 1 &&
       !completed.actorUserId
     ) {
-      const onlyTarget = completed.targets[0]
-      if (onlyTarget?.selectable) {
-        await connectionService.connectTargets({
-          sessionId: completed.id,
-          workspaceId: completed.workspaceId,
-          targetIds: [onlyTarget.id],
-        })
-      }
+      await connectionService.connectTargets({
+        sessionId: completed.id,
+        workspaceId: completed.workspaceId,
+        targetIds: [selectableTargets[0].id],
+      })
     }
   } catch (err) {
     // `completeAuthorization` already marks the session `failed` for its own
@@ -480,7 +568,7 @@ export const handleCallback = async (
   // /v1/connections/{id}/reconnect`) carry a raw "{sessionId}.{nonce}"
   // state — never JSON/base64-encoded — dispatched here before the legacy
   // parse below, which would otherwise throw trying to decode/JSON.parse it.
-  // Once every legacy JSON-state caller (builder pickers, ads/lead-ads/
+  // Once every legacy JSON-state caller (builder pickers, lead-ads/
   // meta-catalog connect flows) moves onto sessions, this early branch
   // becomes the only path and the switch below can be deleted.
   if (CONNECT_SESSION_STATE_PATTERN.test(rawStateParam)) {
@@ -488,6 +576,7 @@ export const handleCallback = async (
       url,
       rawStateParam,
       integrationType,
+      req.headers,
     )
   }
 
@@ -527,7 +616,8 @@ export const handleCallback = async (
   if (
     (stateParams.reconnectIntegrationId ||
       stateParams.flow === "metaCapi" ||
-      stateParams.flow === "socialAccount") &&
+      stateParams.flow === "socialAccount" ||
+      stateParams.flow === "facebookCommentHelper") &&
     !stateParams.workspaceId
   ) {
     logger.debug(
@@ -574,6 +664,9 @@ export const handleCallback = async (
         }),
       )
     }
+    if (stateParams.flow === "facebookCommentHelperInvite") {
+      return redirect(buildCommentHelperRedirectUrl(cancelReferer, "cancelled"))
+    }
     if (stateParams.flow === "socialAccount") {
       return redirect(
         buildSocialConnectRedirectUrl(
@@ -583,6 +676,47 @@ export const handleCallback = async (
       )
     }
     return redirect(cancelReferer)
+  }
+
+  // An invite-link login runs without a builder session (the invite is the
+  // credential), so it is dispatched before the session check below.
+  if (stateParams.flow === "facebookCommentHelperInvite") {
+    if (integrationType !== "messenger") {
+      return notFound()
+    }
+    const outcome = await completeCommentHelperInvite({
+      state: stateParams,
+      actorUserId: (await getCurrentUser())?.id,
+      credentialConfig: async (inviteWorkspaceId) => {
+        const inviteWorkspace = await workspaceService.findById({
+          id: inviteWorkspaceId,
+        })
+        const credential = await platformCredentialService.resolveForOwner({
+          ownerId: await resolveOwnerForWorkspace(inviteWorkspace),
+          type: "messenger",
+        })
+        return credential
+          ? {
+              config: credential.config,
+              callbackUrl: await buildProviderCallbackUrl(
+                credential,
+                "/integrations/messenger/callback",
+              ),
+            }
+          : null
+      },
+      code: url.searchParams.get("code") ?? "",
+      request: {
+        ipAddress: getGuestClientIp(req.headers),
+        userAgent: req.headers.get("user-agent") ?? undefined,
+      },
+    })
+    return redirect(
+      buildCommentHelperRedirectUrl(
+        await sanitizeReferer(stateParams.referer),
+        outcome,
+      ),
+    )
   }
 
   const user = await getCurrentUser()
@@ -649,95 +783,6 @@ export const handleCallback = async (
         return redirect(setupUrl.toString())
       }
 
-      // Facebook Ads OAuth is routed through this same Messenger callback; the
-      // state `flow` flag marks it. Store the Ads token and return the user to
-      // the referer (the integrations settings page) instead of the Messenger
-      // page picker.
-      if (stateParams.flow === "facebookAds") {
-        // storeFacebookAdsConnection -> integrationFacebookAdsService.upsert()
-        // calls this.audit(), which resolves userId/workspaceId from the ALS
-        // actor context. This raw OAuth route never populates it (unlike
-        // workspace-scoped action clients), so the audit call would silently
-        // no-op without this wrap.
-        await withAuditContext(
-          {
-            userId,
-            workspaceId: workspace.id,
-            ipAddress: getGuestClientIp(req.headers),
-            userAgent: req.headers.get("user-agent") ?? undefined,
-          },
-          () =>
-            storeFacebookAdsConnection({
-              credentialConfig: messengerCredential.config,
-              code,
-              callbackUrl,
-              workspaceId: workspace.id,
-              userId,
-            }),
-        )
-        return redirect(safeReferer)
-      }
-
-      // Per-integration messaging-ads box connect (CTWA/CTM/CTID). An API
-      // boundary: re-validate the target integration belongs to THIS
-      // workspace and matches the claimed channel before storing anything —
-      // `stateParams` is attacker-controlled (round-tripped through the
-      // Facebook OAuth `state` param).
-      if (stateParams.flow === "messagingAds") {
-        if (
-          !(
-            stateParams.messagingAdsChannel &&
-            stateParams.messagingAdsIntegrationId
-          )
-        ) {
-          logger.debug(
-            { workspaceId: workspace.id },
-            "messagingAds OAuth state is missing channel/integrationId",
-          )
-          return notFound()
-        }
-        // Connecting an ads token is a super-admin action (the connect action
-        // asserts it too). The OAuth `state` is attacker-forgeable, so a bare
-        // workspace member could otherwise round-trip a crafted state and bind
-        // their own Facebook token to a workspace integration — re-assert
-        // super-admin here at the storage boundary.
-        try {
-          await assertWorkspaceSuperAdmin(workspace.id)
-        } catch {
-          logger.info(
-            { workspaceId: workspace.id, userId },
-            "messagingAds OAuth callback: non-super-admin blocked",
-          )
-          return notFound()
-        }
-        const belongsToWorkspace =
-          await messagingAdsIntegrationBelongsToWorkspace({
-            workspaceId: workspace.id,
-            channel: stateParams.messagingAdsChannel,
-            integrationId: stateParams.messagingAdsIntegrationId,
-          })
-        if (!belongsToWorkspace) {
-          logger.info(
-            {
-              workspaceId: workspace.id,
-              channel: stateParams.messagingAdsChannel,
-              integrationId: stateParams.messagingAdsIntegrationId,
-            },
-            "messagingAds OAuth target integration does not belong to this workspace/channel",
-          )
-          return notFound()
-        }
-        await storeMessagingAdsConnection({
-          credentialConfig: messengerCredential.config,
-          code,
-          callbackUrl,
-          workspaceId: workspace.id,
-          channel: stateParams.messagingAdsChannel,
-          integrationId: stateParams.messagingAdsIntegrationId,
-        })
-        return redirect(safeReferer)
-      }
-
       // Lead Ads re-auth: the grant just added `leads_retrieval` to the user↔app
       // permissions (so existing page tokens gain it). Subscribe eligible pages
       // to the `leadgen` webhook field, then return to the Lead Ads list — no
@@ -747,10 +792,9 @@ export const handleCallback = async (
         return redirect(safeReferer)
       }
 
-      // Marketing Messages grant. `withAuditContext` is required for the same
-      // reason the facebookAds branch uses it: this raw OAuth route never
-      // populates the ALS actor context, so `BaseService.audit()` would
-      // silently no-op.
+      // Marketing Messages grant. `withAuditContext` is required because this
+      // raw OAuth route never populates the ALS actor context, so
+      // `BaseService.audit()` would silently no-op.
       if (stateParams.flow === "facebookMarketingMessages") {
         await withAuditContext(
           {
@@ -770,7 +814,7 @@ export const handleCallback = async (
         return redirect(safeReferer)
       }
 
-      // Dedicated Conversions API connect from the Ads tab: stores a separate
+      // Dedicated Conversions API connect from the Conversions setup wizard: stores a separate
       // token and never touches the channel's own `auth`.
       if (stateParams.flow === "metaCapi") {
         return redirectWithMetaCapiOutcome(
@@ -789,6 +833,24 @@ export const handleCallback = async (
           }),
           safeReferer,
         )
+      }
+
+      if (stateParams.flow === "facebookCommentHelper") {
+        const outcome = await completeCommentHelperConnect({
+          state: stateParams,
+          workspaceId: workspace.id,
+          userId,
+          credentialConfig: messengerCredential.config,
+          callbackUrl,
+          code,
+          request: {
+            ipAddress: getGuestClientIp(req.headers),
+            userAgent: req.headers.get("user-agent") ?? undefined,
+          },
+        })
+        return outcome === "notFound"
+          ? notFound()
+          : redirect(buildCommentHelperRedirectUrl(safeReferer, outcome))
       }
 
       if (stateParams.reconnectIntegrationId) {
@@ -867,20 +929,50 @@ export const handleCallback = async (
         )
       }
 
-      const { accessToken: userToken, grantedScopes } =
-        await exchangeInstagramCode(
-          instagramCredential.config,
-          code,
-          callbackUrl,
-        )
+      // The same credential and row decided the authorize URL
+      // (`reconnectInstagramAction`): Unified Login codes are exchanged on
+      // graph.facebook.com, direct ones with the app that issued them — the
+      // channel's own old Instagram app once the credential is a Meta app.
+      const reconnectingIntegration =
+        await instagramIntegrationService.findByIdForWorkspace({
+          id: stateParams.reconnectIntegrationId,
+          workspaceId: workspace.id,
+        })
+      const app = resolveInstagramReconnectApp({
+        credential: instagramCredential.config,
+        auth: reconnectingIntegration?.auth as InstagramAuthValue | undefined,
+      })
+      const appConfig = {
+        ...instagramCredential.config,
+        clientId: app.clientId,
+        clientSecret: app.clientSecret,
+      }
+      const exchanged =
+        app.loginType === "unified"
+          ? {
+              loginType: "unified" as const,
+              grantedScopes: null,
+              ...(await exchangeUnifiedInstagramCode(
+                appConfig,
+                code,
+                callbackUrl,
+              )),
+            }
+          : {
+              loginType: "direct" as const,
+              clientBusinessId: undefined,
+              ...(await exchangeInstagramCode(appConfig, code, callbackUrl)),
+            }
 
       const result = await reconnectInstagramHandler({
-        credentialConfig: instagramCredential.config,
+        credentialConfig: appConfig,
         workspaceId: workspace.id,
         integrationId: stateParams.reconnectIntegrationId,
         userId,
-        userToken,
-        grantedScopes,
+        userToken: exchanged.accessToken,
+        grantedScopes: exchanged.grantedScopes,
+        loginType: exchanged.loginType,
+        clientBusinessId: exchanged.clientBusinessId,
       })
       if (result.status === "success") {
         await auditService.record({
@@ -912,7 +1004,7 @@ export const handleCallback = async (
         "/integrations/instagram-facebook/callback",
       )
 
-      // Dedicated Conversions API connect from the Ads tab: stores a separate
+      // Dedicated Conversions API connect from the Conversions setup wizard: stores a separate
       // token and never touches the channel's own `auth`.
       if (stateParams.flow === "metaCapi") {
         return redirectWithMetaCapiOutcome(
@@ -1131,6 +1223,15 @@ export const handleCallback = async (
         "/integrations/tiktok/callback",
       )
 
+      // Where a refused connect lands. A connect started without a workspace
+      // (`/channels/create`) carries the home page as its referer, and that
+      // page has no `useChannelConnectError`, so the toast would never show:
+      // send it to the channels settings of the workspace just created
+      // instead, on the referer's own (possibly branded) origin.
+      const tiktokErrorReferer = stateParams.workspaceId
+        ? safeReferer
+        : channelSettingsUrlOnReferer(safeReferer, workspace.id, "tiktok")
+
       try {
         await connectTiktokHandler({
           tiktokSettings: tiktokCredential.config,
@@ -1159,7 +1260,17 @@ export const handleCallback = async (
             "Refused TikTok connect: required scopes were not granted",
           )
           return redirect(
-            buildChannelErrorRedirectUrl(safeReferer, "missingScopes"),
+            buildChannelErrorRedirectUrl(tiktokErrorReferer, "missingScopes"),
+          )
+        }
+        // The account is held by another workspace, or the plan has no room
+        // for another channel: an expected refusal, shown as a toast on the
+        // referer rather than a 500 page. `connectTiktokHandler` logged the
+        // workspace and openId.
+        const connectError = tiktokConnectErrorOf(error)
+        if (connectError) {
+          return redirect(
+            buildChannelErrorRedirectUrl(tiktokErrorReferer, connectError),
           )
         }
         throw error
@@ -1218,66 +1329,6 @@ export const handleCallback = async (
         req,
         redirectUrl: zaloRedirectUrl,
       })
-
-      return redirect(safeReferer)
-    }
-
-    case "facebookAds": {
-      // Facebook Ads reuses the Messenger Facebook app credential; only the
-      // requested scopes differ (see `connect.action.ts`).
-      const facebookAdsCredential =
-        await platformCredentialService.resolveForOwner({
-          ownerId: platformOwnerId,
-          type: "messenger",
-        })
-      if (!facebookAdsCredential) {
-        return notFound()
-      }
-
-      // Must match the redirect_uri used at authorize time — the tenant's
-      // custom domain for a tenant-owned credential, else the broker.
-      const callbackUrl = await buildProviderCallbackUrl(
-        facebookAdsCredential,
-        "/integrations/facebook-ads/callback",
-      )
-
-      await withAuditContext(
-        {
-          userId,
-          workspaceId: workspace.id,
-          ipAddress: getGuestClientIp(req.headers),
-          userAgent: req.headers.get("user-agent") ?? undefined,
-        },
-        () =>
-          storeFacebookAdsConnection({
-            credentialConfig: facebookAdsCredential.config,
-            code,
-            callbackUrl,
-            workspaceId: workspace.id,
-            userId,
-          }),
-      )
-
-      const facebookAdsIntegration =
-        await integrationFacebookAdsService.findByWorkspaceId(workspace.id)
-      if (facebookAdsIntegration) {
-        try {
-          await connectionService.attachIntegrationConnectionRow({
-            workspaceId: workspace.id,
-            provider: "facebookAds",
-            sourceId: "workspace",
-            displayName: "Facebook Ads",
-            integrationId: facebookAdsIntegration.integrationId,
-            ownerId: workspace.ownerId,
-            actorUserId: userId,
-          })
-        } catch (error) {
-          logger.error(
-            { err: normalizeError(error), workspaceId: workspace.id },
-            "Failed to attach Facebook Ads connection after OAuth callback",
-          )
-        }
-      }
 
       return redirect(safeReferer)
     }

@@ -9,22 +9,16 @@ const mocks = vi.hoisted(() => ({
   hasPermission: vi.fn((_permissions: unknown, _name: string) => true),
   sync: vi.fn(() => null),
   dashboard: vi.fn((_props: unknown) => null),
-  resolveSections: vi.fn(async (_input: unknown) => [
-    { id: "contacts" },
-    { id: "posts" },
-  ]),
   filterOptions: vi.fn(async () => [{ id: "inbox-1" }]),
 }))
 
 vi.mock("@chatbotx.io/business", () => ({
   inboxService: { listAnalyticsFilterOptions: mocks.filterOptions },
+  isBillingEnabled: async () => false,
 }))
 vi.mock("@/features/analytics/components/analytics-channel-filter", () => ({
   AnalyticsChannelFilter: mocks.filter,
   AnalyticsFilterStoreSync: mocks.sync,
-}))
-vi.mock("@/features/analytics/lib/resolve-analytics-sections", () => ({
-  resolveAnalyticsSections: mocks.resolveSections,
 }))
 vi.mock("@/features/inboxes/queries", () => ({
   listInboxes: async () => ({ data: [] }),
@@ -75,13 +69,13 @@ vi.mock(
 )
 
 const { default: Layout } = await import(
-  "../src/app/space/[workspaceId]/dashboard/layout"
+  "../src/app/space/[workspaceId]/dashboard/(analytics)/layout"
 )
 const { default: ContactsPage } = await import(
-  "../src/app/space/[workspaceId]/dashboard/contacts/page"
+  "../src/app/space/[workspaceId]/dashboard/(analytics)/contacts/page"
 )
 const { default: ConversationsPage } = await import(
-  "../src/app/space/[workspaceId]/dashboard/conversations/page"
+  "../src/app/space/[workspaceId]/dashboard/(analytics)/conversations/page"
 )
 
 const params = Promise.resolve({ workspaceId: "ws-1" })
@@ -92,37 +86,14 @@ beforeEach(() => {
 })
 
 describe("dashboard layout", () => {
-  test("renders the shared filter row once, with the resolved sections and inbox options", async () => {
+  test("renders the shared filter row once, with the inbox options", async () => {
     renderToStaticMarkup(
       await Layout({ children: <span data-section />, params }),
     )
 
     expect(mocks.filter).toHaveBeenCalledTimes(1)
     expect(mocks.filter).toHaveBeenCalledWith(
-      {
-        canAppendUnlisted: true,
-        options: [{ id: "inbox-1" }],
-        sections: [{ id: "contacts" }, { id: "posts" }],
-      },
-      undefined,
-    )
-    expect(mocks.resolveSections).toHaveBeenCalledWith({
-      workspaceId: "ws-1",
-      permissions: { analytics: true, superAdmin: true },
-    })
-  })
-
-  test("an analytics-only member's row may not append unlisted sections", async () => {
-    mocks.hasPermission.mockImplementation(
-      (_permissions, name) => name === "analytics",
-    )
-
-    renderToStaticMarkup(
-      await Layout({ children: <span data-section />, params }),
-    )
-
-    expect(mocks.filter).toHaveBeenCalledWith(
-      expect.objectContaining({ canAppendUnlisted: false }),
+      { options: [{ id: "inbox-1" }] },
       undefined,
     )
   })

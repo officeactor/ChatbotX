@@ -9,6 +9,10 @@ import { type NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth/auth"
 // OfficeActor: sign-in only through OfficeActor (OFFICEACTOR-CHANGES.md).
 import { officeActorProxy } from "@/lib/officeactor/proxy"
+import {
+  portalInternalUrl,
+  resolvePortalDestination,
+} from "@/lib/portal-rewrites"
 import { isPublicRoute } from "@/lib/public-routes"
 import { httpLogger } from "./lib/log"
 
@@ -46,6 +50,19 @@ export async function proxy(request: NextRequest) {
   const officeActorRedirect = officeActorProxy(request)
   if (officeActorRedirect) {
     return officeActorRedirect
+  }
+  // Before the session check: the portal authenticates its own routes, and
+  // buyers, webhooks and its static assets carry no builder session.
+  const portalUrl = portalInternalUrl()
+  const portalDestination = portalUrl
+    ? resolvePortalDestination(pathname, portalUrl)
+    : null
+  if (portalDestination) {
+    return NextResponse.rewrite(new URL(`${portalDestination}${search}`))
+  }
+  // Not a builder page, and public: matched above only to be forwarded.
+  if (pathname === "/pricing") {
+    return NextResponse.next()
   }
 
   if (isPublicRoute(pathname)) {
@@ -103,5 +120,9 @@ export const config = {
   matcher: [
     "/((?!zalo_verifier|pricing|chat-widget|assets|ws|storage|_next/static|_next/image|favicon.ico|avatars|.*.svg|brand|openapi.json|dynamic-image/|media/attachment/|media/avatar/|mini-game/).*)",
     "/api/presigned-upload",
+    // Excluded by the pattern above, but forwarded to the billing portal:
+    // `/pricing`, and portal paths such as its `.svg` files.
+    "/pricing",
+    "/portal/:path*",
   ],
 }

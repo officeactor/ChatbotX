@@ -24,6 +24,8 @@ type DisconnectIntegrationDialogProps = {
   trigger?: ReactElement
   showTrigger?: boolean
   translationKey?: "disconnect" | "delete"
+  /** Replaces the default "Are you sure…" text, for a disconnect that keeps data and needs saying so. */
+  description?: string
 }
 
 export function DisconnectIntegrationDialog({
@@ -35,6 +37,7 @@ export function DisconnectIntegrationDialog({
   trigger,
   showTrigger = true,
   translationKey = "disconnect",
+  description,
 }: DisconnectIntegrationDialogProps) {
   const t = useTranslations()
   const isDelete = translationKey === "delete"
@@ -58,7 +61,11 @@ export function DisconnectIntegrationDialog({
           }
         />
       ) : null}
-      <DialogContent className="max-h-screen max-w-xl overflow-y-auto">
+      {/* Opened from the Conversions drawer or editor: Base UI skips a nested dialog's backdrop, which would leave them undimmed. */}
+      <DialogContent
+        className="max-h-screen max-w-xl overflow-y-auto"
+        overlayProps={{ forceRender: true }}
+      >
         <DialogHeader>
           <DialogTitle>
             {t(`messages.${translationKey}Feature`, {
@@ -66,14 +73,17 @@ export function DisconnectIntegrationDialog({
             })}
           </DialogTitle>
           <DialogDescription
-            className={isDelete ? "whitespace-pre-wrap text-sm/6" : undefined}
+            className={
+              isDelete ? "whitespace-pre-wrap text-sm/6" : "whitespace-pre-line"
+            }
           >
-            {t(
-              isDelete
-                ? "messages.deleteConfirmation"
-                : "messages.disconnectFeatureDescription",
-              { feature: featureLabel },
-            )}
+            {description ??
+              t(
+                isDelete
+                  ? "messages.deleteConfirmation"
+                  : "messages.disconnectFeatureDescription",
+                { feature: featureLabel },
+              )}
           </DialogDescription>
         </DialogHeader>
 

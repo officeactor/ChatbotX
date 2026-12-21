@@ -29,7 +29,11 @@ import {
 import { itemNounKeys } from "../../lib/item-noun"
 import { usePipelineAction } from "../../lib/use-pipeline-action"
 import type { BoardField, BoardPipeline } from "../board/types"
-import { AddItemDetailsForm, type AttachedFile } from "./add-item-details-form"
+import {
+  AddItemDetailsForm,
+  type AddItemDetailsFormProps,
+  type AttachedFile,
+} from "./add-item-details-form"
 import { AddItemStepper } from "./add-item-stepper"
 import { ContactStep, type PickedContact } from "./contact-step"
 
@@ -42,11 +46,15 @@ type AddItemSheetProps = {
   onOpenChange: (open: boolean) => void
   /** Preselected contact (inbox panel) skips the search step. */
   initialContact?: { id: string; name: string }
+  /** Whether the member may see and write contact email and phone; only the contact step (no `initialContact`) reads it, and a missing value hides them. */
+  canViewEmailAndPhone?: boolean
   /**
    * The pipeline failed to refresh (deleted, or access revoked): block a new
    * save without unmounting, so a request in flight still completes.
    */
   disabled?: boolean
+  /** Workspace clock preference for datetime pickers; only the Inbox entry passes it. */
+  datePickerProps?: AddItemDetailsFormProps["datePickerProps"]
 }
 
 export function AddItemSheet({
@@ -57,7 +65,9 @@ export function AddItemSheet({
   open,
   onOpenChange,
   initialContact,
+  canViewEmailAndPhone = false,
   disabled = false,
+  datePickerProps,
 }: AddItemSheetProps) {
   const t = useTranslations("pipelines")
   const tc = useTranslations("actions")
@@ -226,6 +236,7 @@ export function AddItemSheet({
                 <span className="h-px flex-1 bg-border" />
               </div>
               <AddItemDetailsForm
+                datePickerProps={datePickerProps}
                 fields={fields}
                 files={files}
                 onFilesChange={setFiles}
@@ -237,6 +248,7 @@ export function AddItemSheet({
           </Form>
         ) : (
           <ContactStep
+            canViewEmailAndPhone={canViewEmailAndPhone}
             onPick={setContact}
             open={open}
             workspaceId={workspaceId}

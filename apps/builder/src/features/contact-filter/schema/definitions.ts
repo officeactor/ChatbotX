@@ -1,5 +1,6 @@
 import type { ContactFilterField } from "@chatbotx.io/database/partials"
 import { contactFilterFields } from "@chatbotx.io/database/partials"
+import { contactIdentifierFilterFields } from "@chatbotx.io/utils/contact-identifier"
 import { staticFieldFilter } from "./static-field-filter"
 
 /**
@@ -37,6 +38,9 @@ export type ContactFilterOptionSource =
   | "whatsappFlows"
   | "emailTopics"
   | "ads"
+  | "adProviders"
+  | "webPages"
+  | "webParams"
   | "broadcasts"
   | "sequences"
   | "polls"
@@ -46,6 +50,10 @@ export type ContactFilterOptionSource =
   | "channelPosts"
   | "workingHours"
   | "products"
+  | "orderStatuses"
+  | "reviewRecommendations"
+  | "botStates"
+  | "botPauseKinds"
 
 /**
  * Where a contact-filter field may be used. `contacts` is every list/audience
@@ -76,8 +84,10 @@ export const isFieldOnSurface = (
   surface: ContactFilterSurface,
 ): boolean => !def.surfaces || def.surfaces.includes(surface)
 
-const conditionSchemaForDef = (def: ContactFilterFieldDefinition) =>
-  staticFieldFilter(def.field)
+const conditionSchemaForDef = (
+  def: ContactFilterFieldDefinition,
+  surface: ContactFilterSurface,
+) => staticFieldFilter(def.field, { surface })
 
 /**
  * One row per supported filter field: drives Zod `contactFilter` conditions and UI `FieldConfig`.
@@ -87,6 +97,20 @@ const conditionSchemaForDef = (def: ContactFilterFieldDefinition) =>
  */
 export const CONTACT_FILTER_FIELD_DEFINITIONS = [
   // --- Contact info (ungrouped, rendered first in the picker) ---
+  {
+    field: contactFilterFields.enum.contactId,
+    schemaKind: "text",
+    optionSource: "none",
+  },
+  // --- Channel identifiers: one per registry entry (utils/contact-identifier).
+  // Listed before the Instagram fields so IGSID leads its group. ---
+  ...contactIdentifierFilterFields.options.map(
+    (field): ContactFilterFieldDefinition => ({
+      field,
+      schemaKind: "text",
+      optionSource: "none",
+    }),
+  ),
   {
     field: contactFilterFields.enum.locale,
     schemaKind: "multiSelect",
@@ -148,6 +172,17 @@ export const CONTACT_FILTER_FIELD_DEFINITIONS = [
   {
     field: contactFilterFields.enum.conversationTransferredToHuman,
     schemaKind: "boolean",
+    // `eq` / `isEmpty` take true / false; `in` / `notIn` take these pause kinds.
+    optionSource: "botPauseKinds",
+  },
+  {
+    field: contactFilterFields.enum.botState,
+    schemaKind: "multiSelect",
+    optionSource: "botStates",
+  },
+  {
+    field: contactFilterFields.enum.botResumesAt,
+    schemaKind: "datetime",
     optionSource: "none",
   },
   {
@@ -246,6 +281,11 @@ export const CONTACT_FILTER_FIELD_DEFINITIONS = [
     optionSource: "none",
   },
   {
+    field: contactFilterFields.enum.firstMessageAt,
+    schemaKind: "datetime",
+    optionSource: "none",
+  },
+  {
     field: contactFilterFields.enum.unreplied,
     schemaKind: "boolean",
     optionSource: "none",
@@ -336,10 +376,30 @@ export const CONTACT_FILTER_FIELD_DEFINITIONS = [
     schemaKind: "multiSelect",
     optionSource: "channelPosts",
   },
+  {
+    field: contactFilterFields.enum.orderMarked,
+    schemaKind: "boolean",
+    optionSource: "none",
+  },
+  {
+    field: contactFilterFields.enum.commentedDuringLive,
+    schemaKind: "boolean",
+    optionSource: "none",
+  },
+  {
+    field: contactFilterFields.enum.reviewRecommendation,
+    schemaKind: "multiSelect",
+    optionSource: "reviewRecommendations",
+  },
   // --- SMS ---
   {
     field: contactFilterFields.enum.phone,
     schemaKind: "text",
+    optionSource: "none",
+  },
+  {
+    field: contactFilterFields.enum.optedInForSms,
+    schemaKind: "boolean",
     optionSource: "none",
   },
   // --- Broadcast (WhatsApp) ---
@@ -416,6 +476,11 @@ export const CONTACT_FILTER_FIELD_DEFINITIONS = [
     optionSource: "none",
   },
   {
+    field: contactFilterFields.enum.fromTiktokAd,
+    schemaKind: "boolean",
+    optionSource: "none",
+  },
+  {
     field: contactFilterFields.enum.clickedAd,
     schemaKind: "multiSelect",
     optionSource: "ads",
@@ -425,7 +490,54 @@ export const CONTACT_FILTER_FIELD_DEFINITIONS = [
     schemaKind: "multiSelect",
     optionSource: "ctwaConversionTypes",
   },
+  // --- Conversation sources (activity-backed). Data exists only from the
+  // release that records it, with no back-fill and no tracking date shown. ---
+  {
+    field: contactFilterFields.enum.clickedAdProvider,
+    schemaKind: "multiSelect",
+    optionSource: "adProviders",
+  },
+  {
+    field: contactFilterFields.enum.visitedWebPage,
+    schemaKind: "multiSelect",
+    optionSource: "webPages",
+  },
+  {
+    field: contactFilterFields.enum.visitedWebParam,
+    schemaKind: "multiSelect",
+    optionSource: "webParams",
+  },
+  {
+    field: contactFilterFields.enum.privateReplyReceived,
+    schemaKind: "multiSelect",
+    optionSource: "channelPosts",
+  },
+  {
+    field: contactFilterFields.enum.originatedFromAd,
+    schemaKind: "multiSelect",
+    optionSource: "ads",
+  },
+  {
+    field: contactFilterFields.enum.originatedFromAdProvider,
+    schemaKind: "multiSelect",
+    optionSource: "adProviders",
+  },
+  {
+    field: contactFilterFields.enum.originatedFromWebPage,
+    schemaKind: "multiSelect",
+    optionSource: "webPages",
+  },
+  {
+    field: contactFilterFields.enum.originatedFromWebParam,
+    schemaKind: "multiSelect",
+    optionSource: "webParams",
+  },
   // --- Ecommerce: orders (not cancelled, store currency) and the web shop cart ---
+  {
+    field: contactFilterFields.enum.channelOrderCreated,
+    schemaKind: "multiSelect",
+    optionSource: "inboxes",
+  },
   {
     field: contactFilterFields.enum.totalSpent,
     schemaKind: "number",
@@ -435,6 +547,11 @@ export const CONTACT_FILTER_FIELD_DEFINITIONS = [
     field: contactFilterFields.enum.numberOfOrders,
     schemaKind: "number",
     optionSource: "none",
+  },
+  {
+    field: contactFilterFields.enum.orderStatus,
+    schemaKind: "multiSelect",
+    optionSource: "orderStatuses",
   },
   {
     field: contactFilterFields.enum.bought,
@@ -490,7 +607,7 @@ export const CONTACT_FILTER_FIELD_DEFINITIONS = [
 const conditionSchemasForSurface = (surface: ContactFilterSurface) =>
   CONTACT_FILTER_FIELD_DEFINITIONS.filter((def) =>
     isFieldOnSurface(def, surface),
-  ).map((def) => conditionSchemaForDef(def))
+  ).map((def) => conditionSchemaForDef(def, surface))
 
 export const contactFilterConditionSchemas =
   conditionSchemasForSurface("contacts")

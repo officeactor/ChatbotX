@@ -75,7 +75,14 @@ const ALL_MENU_ITEMS = (
     icon: KeyboardIcon,
     stepType: stepTypes.enum.getUserData,
     // Author copy: a new step starts with the Skip label in the UI language.
-    props: { skipButtonLabel: t("states.skip") },
+    // Voice and SMS have no quick replies, so no Skip label.
+    props: {
+      skipButtonLabel: TEXT_ONLY_CHANNELS.has(
+        menuData?.beforeStep?.channel ?? "",
+      )
+        ? ""
+        : t("states.skip"),
+    },
   },
   sendGif: {
     label: t("flows.actions.sendGif"),
@@ -159,7 +166,10 @@ const ALL_MENU_ITEMS = (
     label: t("flows.actions.actions"),
     icon: ZapIcon,
     stepType: null,
-    children: performActionMenus(t),
+    children: performActionMenus(
+      t,
+      menuData?.beforeStep?.channel as ChannelType | undefined,
+    ),
   },
 })
 
@@ -180,6 +190,14 @@ const BASE_MENU_ORDER = [
   "sendFile",
   "actions",
 ] as const
+
+/** Text-only channels (Voice, SMS): no media, cards or quick replies. */
+const TEXT_ONLY_CHANNELS = new Set<string>([
+  channelTypes.enum.voice,
+  channelTypes.enum.sms,
+])
+
+const TEXT_ONLY_MENU_ORDER = ["sendText", "getUserData", "actions"] as const
 
 const WHATSAPP_MENU_EXTRAS = [
   "whatsappFlow",
@@ -231,11 +249,15 @@ export const sendMessageEditorMenus = (
   const policy =
     getChannelFlowPolicy(channel) ?? CHANNEL_FLOW_POLICIES.omnichannel
   const allMenuItems = ALL_MENU_ITEMS(t, menuData)
-  const menuOrder =
+  const includesWhatsappExtras =
     channel === channelTypes.enum.whatsapp ||
     channel === channelTypes.enum.omnichannel
-      ? [...BASE_MENU_ORDER, ...WHATSAPP_MENU_EXTRAS]
-      : BASE_MENU_ORDER
+  let menuOrder: readonly string[] = BASE_MENU_ORDER
+  if (TEXT_ONLY_CHANNELS.has(channel ?? "")) {
+    menuOrder = TEXT_ONLY_MENU_ORDER
+  } else if (includesWhatsappExtras) {
+    menuOrder = [...BASE_MENU_ORDER, ...WHATSAPP_MENU_EXTRAS]
+  }
 
   return menuOrder.flatMap((key) => {
     if (
@@ -252,4 +274,5 @@ export const sendMessageEditorMenus = (
 
 export const sendMessageEditorMenusWithButton = (
   t: TranslationFn,
-): MenuItem[] => performActionMenus(t)
+  channel?: ChannelType | string | null,
+): MenuItem[] => performActionMenus(t, channel)

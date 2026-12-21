@@ -1,6 +1,22 @@
 import { adsEligibleChannelTypes } from "@chatbotx.io/utils/channel"
+import {
+  CONTACT_ID_OPERATOR_SHAPES,
+  exceedsExactMatchLimits,
+  stringValues,
+  valueShapeOf,
+} from "@chatbotx.io/utils/contact-filter-value-format"
+import {
+  isContactIdentifierFilterField,
+  normalizeContactId,
+} from "@chatbotx.io/utils/contact-identifier"
 import { normalizeForMatch } from "@chatbotx.io/utils/normalize-for-match"
 import { type AnyColumn, inArray, type SQL, sql } from "drizzle-orm"
+import {
+  contactNamesMatch,
+  contactPhoneMatches,
+  contactSearchWords,
+  normalizeContactSearchKeyword,
+} from "../../contact-search-expressions"
 import { operatorTypes } from "../../partials"
 import { isContactActivityFilterField } from "../../partials/contact-activity"
 import { relationsFilterToSQL } from "../../relations-filter"
@@ -14,6 +30,7 @@ import {
   questionnaireSubmissionModel,
 } from "../../schema"
 import { escapeLikePattern, isBigintId, likeContains } from "../../utils"
+import { isBotPausedSql, isCommentConversationSql } from "../conversation"
 import { buildBotFieldWhere } from "./bot-field-predicates"
 import { buildCommentedOnPostWhere } from "./commented-on-post"
 import {
@@ -23,14 +40,26 @@ import {
   buildCartValueWhere,
   buildLastPurchaseWhere,
   buildOrderNumberWhere,
+  buildOrderStatusWhere,
 } from "./commerce"
 import {
   buildContactActivityWhere,
   buildLastDeliveredWhere,
   buildSentMessageWhere,
 } from "./contact-activity"
+import {
+  buildContactIdentifierWhere,
+  matchesNobody,
+} from "./contact-identifier"
 import { buildContinentWhere } from "./continent"
 import { parseConversationAssigneeValues } from "./conversation-assignee"
+import {
+  buildBotPauseKindWhere,
+  buildBotResumesAtWhere,
+  buildBotStateWhere,
+  buildFirstMessageAtWhere,
+  buildReviewRecommendationWhere,
+} from "./conversation-state"
 import {
   buildCtwaSegmentContactExists,
   type CtwaSegmentPredicateInput,
@@ -38,8 +67,14 @@ import {
   ctwaRetargetSegments,
 } from "./ctwa-retarget"
 import { buildCustomFieldWhere } from "./custom-field-predicates"
-import { contactInboxExists, existsWhere, joinTableExists } from "./exists"
+import {
+  contactInboxExists,
+  contactSourceIdMatches,
+  existsWhere,
+  joinTableExists,
+} from "./exists"
 import { buildLeaderboardScoreWhere } from "./leaderboard-score"
+import { isPhoneLikeKeyword, phoneSearchNeedle } from "./phone-search-needle"
 import { buildPipelineItemConditionWhere } from "./pipeline-item"
 import {
   buildBooleanColumn,
@@ -65,10 +100,14 @@ import type {
   ContactFilterConditionInput as FilterConditionInput,
   ContactFilterCriteriaInput as FilterCriteriaInput,
   ContactWhereInput as FilterWhereInput,
+  RawTable,
 } from "./types"
 import { buildIsWithinWorkingHoursWhere } from "./working-hours-predicates"
 
-export { isContactActivityFiltersEnabled } from "./contact-activity"
+export {
+  buildContactActivityExistsSql,
+  isContactActivityFiltersEnabled,
+} from "./contact-activity"
 export {
   parseConversationAssigneeValues,
   UNASSIGNED_ASSIGNEE_VALUE,
@@ -86,9 +125,11 @@ export {
   EMAIL_PHONE_FILTER_FIELDS,
   pruneContactFilterFields,
   pruneEmailPhoneFilterConditions,
+  usesRestrictedFields,
 } from "./permission"
 export {
   buildContactInboxScopeWhere,
+  buildContactInfoPresenceWhere,
   type ContactInboxScope,
   contactInboxHasDmSQL,
   contactInboxInteractedWithin24hSQL,
@@ -112,7 +153,10 @@ export {
   valueContainsVariablePlaceholder,
 } from "./value-format"
 
-import { anyChannelAdConversationPredicate } from "../ad-referral"
+import {
+  anyChannelAdConversationPredicate,
+  tiktokAdConversationPredicate,
+} from "../ad-referral"
 import { googleClickPredicate } from "../google-click"
 
 const hasWhereParts = (where: ContactWhere): boolean =>
@@ -272,75 +316,83 @@ const buildCouponTopicWhere = (
 }
 
 const EMAIL_KEYWORD_PATTERN = /@/
-const PHONE_KEYWORD_PATTERN = /^[+\d\s\-()]+$/
 const PURE_DIGITS_KEYWORD_PATTERN = /^\d+$/
 
 type SmartKeywordOptions = {
-  includeEmailAndPhone?: boolean
+  /** The workspace the keyword is searched in: scopes the source-id lookup to its inboxes. */
+  workspaceId: string
+  /** Required: `false` keeps email and phone out of the search (caller lacks the permission). */
+  includeEmailAndPhone: boolean
   includeSourceId?: boolean
 }
 
 export const buildSmartKeywordWhere = (
   keyword: string,
-  options: SmartKeywordOptions = {},
+  options: SmartKeywordOptions,
 ): ContactWhere => {
-  const trimmedKeyword = keyword.trim()
-  if (trimmedKeyword === "") {
+  // Full-width digits and letters (`０３２５…`) become their ASCII forms, so
+  // they reach the digit and phone branches. The exact source id keeps the
+  // keyword as typed.
+  const searchKeyword = normalizeContactSearchKeyword(keyword)
+  if (searchKeyword === "") {
     return {}
   }
 
-  const includeEmailAndPhone = options.includeEmailAndPhone !== false
+  const { includeEmailAndPhone } = options
   const includeSourceId = options.includeSourceId !== false
-  const normalizedKeyword = trimmedKeyword.toLowerCase()
-  const likeKeyword = likeContains(normalizedKeyword)
+  const likeKeyword = likeContains(searchKeyword.toLowerCase())
   const sourceIdWhere = includeSourceId
-    ? contactInboxExists(
-        sql`${contactInboxModel.sourceId} = ${trimmedKeyword}`,
-        false,
+    ? contactSourceIdMatches(
+        options.workspaceId,
+        keyword.trim(),
+        includeEmailAndPhone,
       )
     : undefined
 
   // When the scope hides email/phone, email- and phone-like inputs fall back
   // here instead of returning {} — an empty where would silently drop the
   // keyword and render a fully unfiltered list.
+  //
+  // A multi-word keyword ("Nguyen Van") often spans firstName and lastName, so
+  // every word must match one of the two columns, in any order.
+  const namesWhere: ContactWhere = {
+    RAW: (table: RawTable): SQL =>
+      contactNamesMatch(
+        table.firstName,
+        table.lastName,
+        contactSearchWords(searchKeyword),
+      ),
+  }
+  const phoneWhere: ContactWhere = {
+    RAW: (table: RawTable): SQL =>
+      contactPhoneMatches(table.phoneNumber, phoneSearchNeedle(searchKeyword)),
+  }
   const namesAndSourceIdWhere: ContactWhere = {
-    OR: [
-      { firstName: { ilike: likeKeyword } },
-      { lastName: { ilike: likeKeyword } },
-      ...(sourceIdWhere ? [sourceIdWhere] : []),
-    ],
+    OR: [namesWhere, ...(sourceIdWhere ? [sourceIdWhere] : [])],
   }
 
-  if (EMAIL_KEYWORD_PATTERN.test(trimmedKeyword)) {
+  if (EMAIL_KEYWORD_PATTERN.test(searchKeyword)) {
     return includeEmailAndPhone
       ? { email: { ilike: likeKeyword } }
       : namesAndSourceIdWhere
   }
 
-  const digitCount = trimmedKeyword.replace(/\D/g, "").length
-  if (PURE_DIGITS_KEYWORD_PATTERN.test(trimmedKeyword)) {
+  if (PURE_DIGITS_KEYWORD_PATTERN.test(searchKeyword)) {
     return {
       OR: [
         // A pasted contact id matches exactly; longer digit runs cannot be ids.
-        ...(isBigintId(trimmedKeyword) ? [{ id: trimmedKeyword }] : []),
-        { firstName: { ilike: likeKeyword } },
-        { lastName: { ilike: likeKeyword } },
+        ...(isBigintId(searchKeyword) ? [{ id: searchKeyword }] : []),
+        namesWhere,
         ...(includeEmailAndPhone
-          ? [
-              { email: { ilike: likeKeyword } },
-              { phoneNumber: { ilike: likeKeyword } },
-            ]
+          ? [{ email: { ilike: likeKeyword } }, phoneWhere]
           : []),
         ...(sourceIdWhere ? [sourceIdWhere] : []),
       ],
     }
   }
 
-  if (PHONE_KEYWORD_PATTERN.test(trimmedKeyword) && digitCount >= 6) {
-    const normalizedPhoneKeyword = trimmedKeyword.replace(/[\s\-()]/g, "")
-    return includeEmailAndPhone
-      ? { phoneNumber: { ilike: likeContains(normalizedPhoneKeyword) } }
-      : namesAndSourceIdWhere
+  if (isPhoneLikeKeyword(searchKeyword)) {
+    return includeEmailAndPhone ? phoneWhere : namesAndSourceIdWhere
   }
 
   return namesAndSourceIdWhere
@@ -352,7 +404,12 @@ export function buildContactWhere(input: FilterWhereInput): ContactWhere {
   }
 
   const filters = [
-    input.keyword ? buildSmartKeywordWhere(input.keyword) : undefined,
+    input.keyword
+      ? buildSmartKeywordWhere(input.keyword, {
+          workspaceId: input.workspaceId,
+          includeEmailAndPhone: input.includeEmailAndPhone,
+        })
+      : undefined,
     input.contactFilter
       ? applyContactFilter(input.contactFilter, input.workspaceId)
       : undefined,
@@ -529,6 +586,9 @@ function buildConditionWhere(
         timezone,
       )
 
+    case "firstMessageAt":
+      return buildFirstMessageAtWhere(operator, value, timezone)
+
     case "lastInteractionMinutesAgo":
       return buildLatestContactInboxMinutesAgoWhere(
         contactInboxModel.lastIncomingMessageAt,
@@ -610,6 +670,9 @@ function buildConditionWhere(
     case "optedInForEmail":
       return buildBooleanColumn("emailOptIn", operator, value)
 
+    case "optedInForSms":
+      return buildBooleanColumn("smsOptIn", operator, value)
+
     case "existingContact":
       return buildExistingContactWhere(operator, value)
 
@@ -646,6 +709,14 @@ function buildConditionWhere(
         value,
       )
 
+    case "fromTiktokAd":
+      return buildExistsBooleanWhere(
+        contactInboxExists,
+        tiktokAdConversationPredicate(),
+        operator,
+        value,
+      )
+
     case "ctwaRetarget": {
       const segment = condition.segment
       if (
@@ -666,7 +737,7 @@ function buildConditionWhere(
         condition.since,
         condition.until,
       )
-      return existsWhere((contactId) =>
+      return existsWhere((contactId, table) =>
         buildCtwaSegmentContactExists(
           {
             segment: segment as (typeof ctwaRetargetSegments)[number],
@@ -678,6 +749,7 @@ function buildConditionWhere(
             channel: condition.channel as CtwaSegmentPredicateInput["channel"],
           },
           contactId,
+          table.workspaceId,
         ),
       )
     }
@@ -773,12 +845,47 @@ function buildConditionWhere(
       )
 
     case "conversationTransferredToHuman":
+      if (
+        operator === operatorTypes.enum.in ||
+        operator === operatorTypes.enum.notIn
+      ) {
+        return buildBotPauseKindWhere(operator, value)
+      }
       return buildExistsBooleanWhere(
         conversationExists,
-        sql`${conversationModel.botEnabled} = false AND (${conversationModel.botResumeAt} IS NULL OR ${conversationModel.botResumeAt} > NOW())`,
+        isBotPausedSql(
+          conversationModel.botEnabled,
+          conversationModel.botResumeAt,
+        ),
         operator,
         value,
       )
+
+    case "botState":
+      return buildBotStateWhere(operator, value)
+
+    case "botResumesAt":
+      return buildBotResumesAtWhere(operator, value, timezone)
+
+    case "orderMarked":
+      return buildExistsBooleanWhere(
+        conversationExists,
+        sql`${isCommentConversationSql(conversationModel.sourceId)} AND ${conversationModel.orderMarkedAt} IS NOT NULL`,
+        operator,
+        value,
+      )
+
+    // Only comment threads record the live state; NULL (never observed) is not live.
+    case "commentedDuringLive":
+      return buildExistsBooleanWhere(
+        conversationExists,
+        sql`${conversationModel.sourcePostLiveState} = 'live'`,
+        operator,
+        value,
+      )
+
+    case "reviewRecommendation":
+      return buildReviewRecommendationWhere(operator, value)
 
     case "unreplied":
       return buildExistsBooleanWhere(
@@ -801,6 +908,9 @@ function buildConditionWhere(
     case "numberOfOrders":
       return buildOrderNumberWhere(field, operator, value)
 
+    case "orderStatus":
+      return buildOrderStatusWhere(operator, value)
+
     case "bought":
       return buildLastPurchaseWhere(operator, value, timezone)
 
@@ -819,11 +929,45 @@ function buildConditionWhere(
     case "shoppingCartSubtotal":
       return buildCartValueWhere("subtotal", operator, value)
 
+    case "contactId":
+      return buildContactIdWhere(operator, value)
+
     default:
+      if (isContactIdentifierFilterField(field)) {
+        return buildContactIdentifierWhere(
+          field,
+          operator,
+          value,
+          context.workspaceId,
+        )
+      }
       return isContactActivityFilterField(field)
         ? buildContactActivityWhere(field, operator, value, context.workspaceId)
         : {}
   }
+}
+
+/**
+ * `Contact.id` by exact match. Anything that is not a bigint id, any other
+ * operator, or a value of the wrong shape matches nobody: `{}` would drop the
+ * condition and widen the audience.
+ */
+function buildContactIdWhere(operator: string, value: unknown): ContactWhere {
+  const shape = valueShapeOf(CONTACT_ID_OPERATOR_SHAPES, operator)
+  const raw = shape && stringValues(shape, value)
+  if (!raw || raw.length === 0) {
+    return matchesNobody
+  }
+  // Trimmed like the editor does, so a stored or imported " 123 " is "123".
+  const ids = raw.map(normalizeContactId)
+  if (!ids.every((id): id is string => id !== null)) {
+    return matchesNobody
+  }
+  const unique = [...new Set(ids)]
+  if (exceedsExactMatchLimits(raw.length, unique.length)) {
+    return matchesNobody
+  }
+  return buildColumnWhere("id", operator, shape === "list" ? unique : unique[0])
 }
 
 /**

@@ -8,7 +8,8 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core"
-import { z } from "zod"
+import type { z } from "zod"
+import { contactActivityAdProviders } from "../partials/contact-activity"
 import {
   bigintAsString,
   sharedColumns,
@@ -17,7 +18,8 @@ import {
 import { contactInboxModel } from "./contact-inbox"
 import { workspaceModel } from "./workspace"
 
-export const contactReferralEventProviderSchema = z.enum(["meta", "google"])
+/** The ad platforms of a touch: the activity registry's list, so a new platform is added once. */
+export const contactReferralEventProviderSchema = contactActivityAdProviders
 export type ContactReferralEventProvider = z.infer<
   typeof contactReferralEventProviderSchema
 >
@@ -31,6 +33,8 @@ type ContactReferralEventMetadata = {
   adTitle?: string | null
   adBody?: string | null
   sourcePlatform?: string | null
+  // TikTok: the ad account the clicked ad belongs to.
+  advertiserId?: string | null
 }
 
 /**
@@ -98,13 +102,23 @@ export const contactReferralEventModel = pgTable(
     index("ContactReferralEvent_workspaceId_type_occurredAt_idx")
       .on(table.workspaceId, table.type, table.occurredAt)
       .where(sql`${table.adId} IS NOT NULL`),
+    // Ad-customer counts per inbox (Conversions inventory): distinct contacts
+    // that arrived through an ad of a provider in a time window.
+    index("ContactReferralEvent_workspaceId_provider_adCustomer_idx")
+      .on(
+        table.workspaceId,
+        table.provider,
+        table.occurredAt,
+        table.contactInboxId,
+      )
+      .where(sql`${table.type} = 'ad'`),
     check(
       "ContactReferralEvent_type_check",
       sql`"type" IN ('ad', 'refLink', 'shortLink', 'qr')`,
     ),
     check(
       "ContactReferralEvent_provider_check",
-      sql`"provider" IS NULL OR "provider" IN ('meta', 'google')`,
+      sql`"provider" IS NULL OR "provider" IN ('meta', 'google', 'tiktok')`,
     ),
     check(
       "ContactReferralEvent_clickIdType_check",

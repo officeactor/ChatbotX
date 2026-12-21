@@ -56,6 +56,7 @@ const config: IntegrationDefinition<
   MessengerActions
 > = {
   name: "messenger",
+  typingIndicatorExpiresAfterMs: 20_000,
   connection: {
     kind: "channel",
     strategy: "oauth_redirect",
@@ -130,12 +131,13 @@ const config: IntegrationDefinition<
     }),
     isRevokedTokenError,
     webhook: {
-      subscribe: ({ auth }) =>
-        subscribePageToAppWebhook({
+      subscribe: async ({ auth }) => {
+        await subscribePageToAppWebhook({
           pageId: auth.metadata.pageId,
           accessToken: auth.tokens.accessToken,
           version: auth.metadata.version,
-        }),
+        })
+      },
       unsubscribe: ({ auth }) =>
         unsubscribePageFromAppWebhook({
           pageId: auth.metadata.pageId,

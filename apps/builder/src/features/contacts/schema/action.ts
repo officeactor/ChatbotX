@@ -123,9 +123,10 @@ export type UpdateContactFieldRequest = z.infer<
 export const exportContactsFilter = z.object({
   keyword: z
     .string()
+    .max(200)
     .optional()
     .describe(
-      "Case-insensitive substring match against the contact's name, email, or phone.",
+      "Case-insensitive match against the contact's name, email, or phone. A multi-word keyword matches when every word appears in the first or last name, in any order (max 6 words).",
     ),
   contactFilter: contactFilterCriteriaSchema
     .optional()
@@ -213,7 +214,12 @@ export type RefreshContactProfileSkippedReason =
 /** Client contract for `refreshContactProfileAction` — `failed` and
  * `unavailable` are returned, never thrown. */
 export type RefreshContactProfileResult =
-  | { status: "updated"; contact: ContactResource }
+  | {
+      status: "updated"
+      contact: ContactResource
+      /** The language just stored on the refreshed contact inbox, if any. */
+      language?: string
+    }
   | { status: "skipped"; reason: RefreshContactProfileSkippedReason }
   | { status: "unavailable" }
   | { status: "failed" }

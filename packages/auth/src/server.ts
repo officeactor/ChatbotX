@@ -4,17 +4,17 @@ import {
   schemaCheckFor,
 } from "@better-auth/core/db/internal"
 import { mcp } from "@better-auth/mcp"
-import {
-  customDomainService,
-  mobileRefreshTokenService,
-  type PlatformSmtpTransport,
-  platformCredentialService,
-  resolvePlatformSmtpTransport,
-  resolveTenantSettingsByDomain,
-  toSmtpTransport,
-  userService,
-} from "@chatbotx.io/business"
+import { customDomainService } from "@chatbotx.io/business/custom-domain"
 import { ChatbotXException } from "@chatbotx.io/business/errors"
+import { mobileRefreshTokenService } from "@chatbotx.io/business/mobile-auth"
+import { resolveTenantSettingsByDomain } from "@chatbotx.io/business/platform/settings"
+import {
+  type PlatformSmtpTransport,
+  resolvePlatformSmtpTransport,
+  toSmtpTransport,
+} from "@chatbotx.io/business/platform/smtp"
+import { platformCredentialService } from "@chatbotx.io/business/platform-credential"
+import { userService } from "@chatbotx.io/business/user"
 import { db } from "@chatbotx.io/database/client"
 import {
   accountModel,
@@ -66,6 +66,7 @@ import {
   getBrokerUrl,
   getBuilderOrigin,
   getMcpResourceUrl,
+  getMcpResourceUrlForOrigin,
 } from "./keys"
 import { logger } from "./logger"
 import { buildMcpPluginOptions, defaultMcpResource } from "./mcp-config"
@@ -74,7 +75,10 @@ import { GENERIC_OAUTH_PROVIDER_ID } from "./oauth-constants"
 // OfficeActor: ends the sessions of deactivated OfficeActor users (OFFICEACTOR-CHANGES.md).
 import { officeActorPlugin } from "./officeactor/plugin"
 import {
+  consumeSubAccountSlot,
   isSignUpAllowed,
+  isTenantDefaultPlanConfigured,
+  NO_DEFAULT_PLAN_CODE,
   SIGNUP_DISABLED_CODE,
   type SignUpGateContext,
 } from "./signup-gate"
@@ -398,6 +402,19 @@ export type AuthConfig = {
    * self-hosted).
    */
   socialRedirectOrigin?: string
+  /**
+   * White-label MCP OAuth: the reseller custom-domain origin this instance
+   * serves. Pins better-auth's `baseURL`, the JWT issuer and the MCP resource
+   * to that origin (no connector-profile resources). Omit for the platform.
+   */
+  publicOrigin?: string
+  /**
+   * Seed the MCP connector-profile `OAuthResource` rows (3 lookups) when this
+   * instance initialises. Set `false` for instances that only handle sign-in
+   * (per-credential social instances): the default instance already seeded the
+   * rows, and the resource cache still fills lazily on first use.
+   */
+  seedMcpResources?: boolean
 }
 
 /**
@@ -511,6 +528,9 @@ function buildDatabaseHooks({
         if (user.isAnonymous === true) {
           return
         }
+        if (!(await isTenantDefaultPlanConfigured())) {
+          throw new APIError("FORBIDDEN", { message: NO_DEFAULT_PLAN_CODE })
+        }
         if (!(await isSignUpAllowed(context))) {
           // better-auth turns this exact message into the OAuth redirect's
           // `error` parameter.
@@ -534,6 +554,12 @@ function buildDatabaseHooks({
             throw err
           }
         }
+        // Last gate: reserve the slot only once every other check passed. A
+        // failure after this point (a failed insert, or an OAuth account hook that
+        // throws and rolls the user insert back) has no compensating hook here;
+        // the scheduled `syncUserQuota` → `reconcileOwnerPoolUsage` recounts and
+        // self-heals the counter.
+        await consumeSubAccountSlot()
       },
       ...(onUserCreated && {
         after: async (user: Record<string, unknown>) => {
@@ -618,32 +644,39 @@ function buildDatabaseHooks({
  * Gates `/sign-up/email` and prevents native-only providers from reaching
  * better-auth's web social endpoints.
  */
-const guardAuthEntryPoints = createAuthMiddleware(async (ctx) => {
-  const body = ctx.body as { email?: unknown; provider?: unknown } | undefined
-  if (
-    (ctx.path === "/sign-in/social" || ctx.path === "/link-social") &&
-    typeof body?.provider === "string" &&
-    NATIVE_ONLY_PROVIDERS[body.provider]
-  ) {
-    throw new APIError("NOT_FOUND", {
-      code: "PROVIDER_NOT_ENABLED",
-      message: "Provider is not enabled",
-    })
-  }
-  if (ctx.path === "/callback/:id" && ctx.params?.id === "apple") {
-    throw new APIError("NOT_FOUND", {
-      code: "PROVIDER_NOT_ENABLED",
-      message: "Provider is not enabled",
-    })
-  }
-  if (ctx.path === "/sign-up/email" && isPlaceholderEmail(body?.email)) {
-    throw new APIError("BAD_REQUEST", { message: "Invalid email" })
-  }
-  if (ctx.path === "/sign-up/email" && !(await isSignUpAllowed(ctx))) {
-    throw new APIError("FORBIDDEN", { message: "Sign-up is disabled" })
-  }
-  return defaultMcpResource(ctx)
-})
+const createGuardAuthEntryPoints = (mcpResource: string) =>
+  createAuthMiddleware(async (ctx) => {
+    const body = ctx.body as { email?: unknown; provider?: unknown } | undefined
+    if (
+      (ctx.path === "/sign-in/social" || ctx.path === "/link-social") &&
+      typeof body?.provider === "string" &&
+      NATIVE_ONLY_PROVIDERS[body.provider]
+    ) {
+      throw new APIError("NOT_FOUND", {
+        code: "PROVIDER_NOT_ENABLED",
+        message: "Provider is not enabled",
+      })
+    }
+    if (ctx.path === "/callback/:id" && ctx.params?.id === "apple") {
+      throw new APIError("NOT_FOUND", {
+        code: "PROVIDER_NOT_ENABLED",
+        message: "Provider is not enabled",
+      })
+    }
+    if (ctx.path === "/sign-up/email" && isPlaceholderEmail(body?.email)) {
+      throw new APIError("BAD_REQUEST", { message: "Invalid email" })
+    }
+    if (
+      ctx.path === "/sign-up/email" &&
+      !(await isTenantDefaultPlanConfigured())
+    ) {
+      throw new APIError("FORBIDDEN", { message: NO_DEFAULT_PLAN_CODE })
+    }
+    if (ctx.path === "/sign-up/email" && !(await isSignUpAllowed(ctx))) {
+      throw new APIError("FORBIDDEN", { message: "Sign-up is disabled" })
+    }
+    return defaultMcpResource(ctx, mcpResource)
+  })
 
 const firstString = (...values: unknown[]): string | undefined =>
   values.find((value): value is string => typeof value === "string")
@@ -658,9 +691,15 @@ export function createAuth(config: AuthConfig) {
     config.socialRedirectOrigin,
   )
   const genericOAuthProvider = resolveGenericOAuthConfig()
-  const mcpResource = getMcpResourceUrl()
+  const publicOrigin = config.publicOrigin
+    ? new URL(config.publicOrigin).origin
+    : undefined
+  const mcpResource = publicOrigin
+    ? getMcpResourceUrlForOrigin(publicOrigin)
+    : getMcpResourceUrl()
 
   return betterAuth({
+    ...(publicOrigin && { baseURL: publicOrigin }),
     databaseHooks: buildDatabaseHooks({
       onUserCreated: config.onUserCreated,
       upgradeOAuthAccount: config.upgradeOAuthAccount,
@@ -760,7 +799,7 @@ export function createAuth(config: AuthConfig) {
     },
     socialProviders,
     hooks: {
-      before: guardAuthEntryPoints,
+      before: createGuardAuthEntryPoints(mcpResource),
     },
     emailAndPassword: {
       enabled: true,
@@ -993,7 +1032,9 @@ export function createAuth(config: AuthConfig) {
         : ([] as const)),
       jwt({
         disableSettingJwtHeader: true,
-        jwt: { issuer: getBuilderOrigin() },
+        jwt: {
+          issuer: publicOrigin ?? getBuilderOrigin(),
+        },
       }),
       // The mcp/oauth-provider plugin seeds its `OAuthResource` row from `init`,
       // i.e. a DB query whenever `createAuth` runs. During `next build` that fires
@@ -1001,7 +1042,16 @@ export function createAuth(config: AuthConfig) {
       // there; the runtime server re-evaluates `createAuth` and seeds normally.
       ...(process.env.NEXT_PHASE === "phase-production-build"
         ? ([] as const)
-        : ([mcp(buildMcpPluginOptions(mcpResource))] as const)),
+        : ([
+            mcp(
+              buildMcpPluginOptions(
+                mcpResource,
+                publicOrigin || config.seedMcpResources === false
+                  ? { connectorProfiles: false }
+                  : undefined,
+              ),
+            ),
+          ] as const)),
       // Native mobile app JWT grants (`/mobile/*`). Own endpoints and a
       // password-change hook only; no hook on sign-in/session, and the global
       // jwt()/JWKS/MCP configuration above is untouched.
@@ -1070,4 +1120,6 @@ export { GENERIC_OAUTH_PROVIDER_ID } from "./oauth-constants"
 export {
   INVITATION_COOKIE_MAX_AGE_SECONDS,
   INVITATION_COOKIE_NAME,
+  NO_DEFAULT_PLAN_CODE,
+  SUB_ACCOUNTS_LIMIT_CODE,
 } from "./signup-gate"

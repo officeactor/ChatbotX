@@ -23,18 +23,22 @@ import {
   isProactiveOutboundMetadata,
   type MarkConversationAsReadStepSchema,
   type MarkConversationAsUnreadStepSchema,
+  normalizeDialablePhoneNumber,
   type ThreadControlStepSchema,
+  TYPING_STEP_MAX_SECONDS,
+  TYPING_STEP_MIN_SECONDS,
   type TypingStepSchema,
   type UnarchiveConversationStepSchema,
   type UnassignConversationStepSchema,
   type UnfollowConversationStepSchema,
+  type VoiceHangUpStepSchema,
+  type VoiceTransferCallStepSchema,
 } from "@chatbotx.io/flow-config"
 import { resolveContactVariablesDeep } from "@chatbotx.io/variables"
 import { subHours } from "date-fns"
-import {
-  resolveWhatsappMessageSourceId,
-  sendTypingToChannel,
-} from "../../chat/handlers/send-message"
+import { resolveWhatsappMessageSourceId } from "../../chat/handlers/send-message"
+import { showTyping } from "../../chat/typing-indicator-schedule"
+import { botPauseDurationOf } from "../../lib/bot-pause-duration"
 import { logger } from "../../lib/logger"
 import { resolveIntegrationContextFromContactInbox } from "../../services/integrations"
 import type { ExecuteStepProps } from "./flow"
@@ -480,6 +484,98 @@ async function sendReadReceipt(
   }
 }
 
+/** Ends the live voice call; other channels have nothing to hang up. */
+export async function stepVoiceHangUp({
+  conversation,
+  contactInbox,
+}: ExecuteStepProps<VoiceHangUpStepSchema>): Promise<void> {
+  if (contactInbox.channel !== channelTypes.enum.voice) {
+    return
+  }
+
+  try {
+    const { integration, ctx } =
+      await resolveIntegrationContextFromContactInbox({
+        workspaceId: conversation.workspaceId,
+        contactInbox,
+      })
+
+    await integration.runChannelHandler("conversation", "hangUpCall", {
+      ctx,
+      data: { contact: contactInbox },
+    })
+  } catch (error) {
+    logger.warn(
+      {
+        err: error,
+        workspaceId: conversation.workspaceId,
+        conversationId: conversation.id,
+      },
+      "stepVoiceHangUp: hang up failed",
+    )
+  }
+}
+
+/**
+ * Transfers the live voice call to the step's number (its `{{variables}}`
+ * resolved, then checked as a complete international number); other channels
+ * have no call to transfer. An invalid number transfers nothing.
+ */
+export async function stepVoiceTransferCall({
+  conversation,
+  contactInbox,
+  step,
+  appointmentId,
+  sentByUserId,
+}: ExecuteStepProps<VoiceTransferCallStepSchema>): Promise<void> {
+  if (contactInbox.channel !== channelTypes.enum.voice) {
+    return
+  }
+
+  const logContext = {
+    workspaceId: conversation.workspaceId,
+    conversationId: conversation.id,
+    stepId: step.id,
+  }
+
+  try {
+    const resolvedNumber = await resolveContactVariablesDeep(
+      conversation.contactId,
+      step.phoneNumber,
+      {
+        contactInbox,
+        conversation,
+        ...(appointmentId ? { appointmentId } : {}),
+        ...(sentByUserId ? { sentByUserId } : {}),
+      },
+    )
+    const phoneNumber = normalizeDialablePhoneNumber(resolvedNumber)
+    if (!phoneNumber) {
+      logger.warn(
+        logContext,
+        "stepVoiceTransferCall: the number is not a valid international number",
+      )
+      return
+    }
+
+    const { integration, ctx } =
+      await resolveIntegrationContextFromContactInbox({
+        workspaceId: conversation.workspaceId,
+        contactInbox,
+      })
+
+    await integration.runChannelHandler("conversation", "transferCall", {
+      ctx,
+      data: { contact: contactInbox, phoneNumber },
+    })
+  } catch (error) {
+    logger.warn(
+      { err: error, ...logContext },
+      "stepVoiceTransferCall: transfer failed",
+    )
+  }
+}
+
 export async function stepFollowConversation({
   conversation,
 }: ExecuteStepProps<FollowConversationStepSchema>) {
@@ -517,6 +613,7 @@ export async function stepDisableBot({
   startedByContactMessage,
   isBulkBroadcast,
   metadata,
+  step,
 }: ExecuteStepProps<DisableBotStepSchema>) {
   // Only a run positively known to react to the contact's message may reopen
   // the waiting-for-human window; broadcast, sequence, trigger-started and
@@ -528,6 +625,8 @@ export async function stepDisableBot({
     !isProactiveOutboundMetadata(metadata)
   await conversationService.disableBotState({
     workspaceId: conversation.workspaceId,
+    botPauseReason: "flow",
+    botPauseDuration: botPauseDurationOf(step.botPauseDuration),
     conversations: [conversation],
     reopenUnansweredHumanReplyWindow: reactsToContactMessage,
     triggerContext: {
@@ -552,26 +651,53 @@ export async function stepEnableBot({
   })
 }
 
+/**
+ * Shows typing, then holds the flow for the step's seconds: the wait is a delay
+ * on the next continuation job, never a sleep, counted from when the step runs
+ * (a retry starts it again). Channels whose indicator lapses early get a chain
+ * of refresh jobs until the wait ends. Showing typing is best effort and never
+ * changes the wait.
+ */
 export const stepSendTyping = async (
   props: ExecuteStepProps<TypingStepSchema>,
-) => {
+): Promise<ExecuteStepResult> => {
   const { conversation, contactInbox: baseContactInbox } = props
-
-  const contactInbox = await resolveContactInbox(
-    baseContactInbox,
-    conversation.workspaceId,
-    conversation.contactId,
+  const seconds = Math.min(
+    TYPING_STEP_MAX_SECONDS,
+    Math.max(TYPING_STEP_MIN_SECONDS, props.step.seconds),
   )
+  const deadline = Date.now() + seconds * 1000
 
-  if (!contactInbox) {
-    return
+  try {
+    const contactInbox = await resolveContactInbox(
+      baseContactInbox,
+      conversation.workspaceId,
+      conversation.contactId,
+    )
+    if (contactInbox) {
+      // A broadcast fans out to many contacts: typing is shown once, with no
+      // deadline and so no refresh jobs.
+      const expiry = props.isBulkBroadcast ? {} : { expiresAt: deadline }
+      // Shared path so the WhatsApp wamid lookup lives in one place.
+      await showTyping({
+        conversation,
+        contactInbox,
+        typing: true,
+        seconds,
+        metadata: props.metadata,
+        ...expiry,
+      })
+    }
+  } catch (error) {
+    logger.warn(
+      { err: error, conversationId: conversation.id },
+      "[flow] typing step could not show the indicator",
+    )
   }
 
-  // Shared path so the WhatsApp wamid lookup lives in one place.
-  await sendTypingToChannel({
-    conversation,
-    contactInbox,
-    typing: true,
-    seconds: props.step.seconds,
-  })
+  return {
+    status: "success",
+    result: null,
+    delayNextMs: Math.max(0, deadline - Date.now()),
+  }
 }

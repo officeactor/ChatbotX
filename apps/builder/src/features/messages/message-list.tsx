@@ -1,8 +1,11 @@
 "use client"
 
+import { DELIVERY_CHANNEL_KEY } from "@chatbotx.io/database/partials"
+import { previewTextFormatting } from "@chatbotx.io/flow-config"
 import { Button } from "@chatbotx.io/ui/components/ui/button"
 import { Skeleton } from "@chatbotx.io/ui/components/ui/skeleton"
 import { cn } from "@chatbotx.io/ui/lib/utils"
+import { conversationKindOfSource } from "@chatbotx.io/utils/conversation"
 import { ArrowDownIcon } from "lucide-react"
 import { useTranslations } from "next-intl"
 import { useAction } from "next-safe-action/hooks"
@@ -21,17 +24,32 @@ import { INBOX_MESSAGES_PER_PAGE } from "../chat/store/chat-store"
 import { useChatStore } from "../chat/store/chat-store-provider"
 import { ConversationInfo } from "../conversations/components/conversation-info"
 import { useConversationParticipants } from "../conversations/hooks/use-conversation-participants"
+import {
+  composerContactInbox,
+  isFailedReplyToReviewRoot,
+  isReviewRootMessage,
+} from "../conversations/lib/review-thread"
 import type { ConversationParticipantResource } from "../conversations/schema/resource"
 import { changeMessageAttributesAction } from "./actions/change-message-attributes.action"
 import { deleteMessageAction } from "./actions/delete-message.action"
 import { editMessageAction } from "./actions/edit-message.action"
 import { MessageItem } from "./components/message-item"
 import { ResendMessageButton } from "./components/resend-message-button"
+import {
+  selectConversationTiktokAd,
+  TiktokAdCard,
+} from "./components/tiktok-ad-card"
 import { findLatestMessageIdByAuthor } from "./lib/find-latest-message-id-by-author"
 import { canPrivateReplyToComment } from "./lib/private-reply"
+import { useReplyChip } from "./lib/use-composer-attachments"
 import type { MessageResourceWithRelations } from "./schema/resource"
 
 const START_INDEX = 100_000
+
+const isDeliveredViaSms = (contentAttributes: unknown): boolean =>
+  typeof contentAttributes === "object" &&
+  contentAttributes !== null &&
+  Reflect.get(contentAttributes, DELIVERY_CHANNEL_KEY) === "sms"
 
 export function MessageList() {
   const workspaceId = useWorkspaceId()
@@ -106,10 +124,27 @@ export function MessageList() {
   useRequestTranslations()
 
   // Which channel this conversation belongs to, for the private-reply gate
-  // below. The same `contactInboxes[0].channel` the store reads elsewhere.
-  const activeChannel = conversations.find(
-    (conversation) => conversation.id === activeConversationId,
-  )?.contactInboxes?.[0]?.channel
+  // below: the contact inbox the composer sends through (the review's own
+  // inbox on a review thread, the first one otherwise).
+  const activeChannel =
+    activeConversation && composerContactInbox(activeConversation)?.channel
+  // Messages a flow sent over SMS (on the contact's own SMS identity, or
+  // texted straight to its phone: `deliveryChannel`) and the contact's SMS
+  // replies carry an SMS badge in a conversation on another channel; an SMS
+  // conversation needs none.
+  const smsContactInboxIds = new Set(
+    activeChannel === "sms"
+      ? []
+      : (activeConversation?.contactInboxes ?? [])
+          .filter((contactInbox) => contactInbox.channel === "sms")
+          .map((contactInbox) => contactInbox.id),
+  )
+  // Bubbles show formatting the way the contact's channel renders it, so the
+  // inbox matches what the contact sees.
+  const bubbleFormatting = previewTextFormatting(activeChannel)
+  const tiktokAd = selectConversationTiktokAd(
+    activeConversation?.contactInboxes,
+  )
 
   const { execute: deleteMessage } = useAction(
     deleteMessageAction.bind(null, workspaceId, activeConversationId ?? ""),
@@ -179,10 +214,12 @@ export function MessageList() {
     },
   )
 
+  const pickReply = useReplyChip(activeConversationId)
+
   const handleReplyComment = (comment: { commentId: string; text: string }) => {
     const message = messages.find((m) => m.sourceId === comment.commentId)
     if (message) {
-      setReplyToMessage(message)
+      pickReply(message)
     }
   }
 
@@ -192,7 +229,7 @@ export function MessageList() {
   }) => {
     const message = messages.find((m) => m.sourceId === comment.commentId)
     if (message) {
-      setReplyToMessage(message, true)
+      pickReply(message, true)
     }
   }
 
@@ -355,6 +392,7 @@ export function MessageList() {
     // is floored at the full list height and pushes the composer below the fold
     // instead of scrolling inside itself.
     <div className="relative flex min-h-0 flex-1 flex-col px-3">
+      {tiktokAd ? <TiktokAdCard ad={tiktokAd} /> : null}
       <Virtuoso
         alignToBottom={true}
         atBottomStateChange={handleAtBottomStateChange}
@@ -377,9 +415,21 @@ export function MessageList() {
                   canPrivateReply={(comment) =>
                     canPrivateReplyToComment({
                       channel: activeChannel,
+                      conversationKind: conversationKindOfSource(
+                        activeConversation?.sourceId,
+                      ),
                       message: comment,
                     })
                   }
+                  isFailedReviewRootReply={isFailedReplyToReviewRoot(
+                    message,
+                    messages,
+                    activeConversation?.review,
+                  )}
+                  isReviewRoot={isReviewRootMessage(
+                    message,
+                    activeConversation?.review,
+                  )}
                   key={message.id}
                   message={message}
                   onChangeHide={() => handleChangeHideState(message)}
@@ -396,7 +446,15 @@ export function MessageList() {
                   renderResend={(failed) => (
                     <ResendMessageButton message={failed} />
                   )}
+                  textFormatting={
+                    message.type === "comment" ? undefined : bubbleFormatting
+                  }
                   translation={translation}
+                  viaSms={
+                    activeChannel !== "sms" &&
+                    (smsContactInboxIds.has(message.contactInboxId) ||
+                      isDeliveredViaSms(message.contentAttributes))
+                  }
                 />
               )}
             </TranslatedMessage>

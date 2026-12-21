@@ -29,6 +29,8 @@ import {
 } from "@chatbotx.io/ui/components/ui/dropdown-menu"
 import { CALL_CAPABLE_CHANNELS } from "@chatbotx.io/utils/channel"
 import {
+  DATE_FORMAT,
+  type DatetimeDisplayFormatter,
   formatCustomFieldValueInTimeZone,
   isTemporalCustomFieldType,
   resolveTemporalCustomFieldFormValue,
@@ -40,6 +42,7 @@ import {
   IdCardIcon,
   LanguagesIcon,
   MegaphoneIcon,
+  MessageSquareTextIcon,
   PhoneIcon,
   TextIcon,
   UserRoundIcon,
@@ -59,6 +62,7 @@ import type { ContactInboxResource } from "../contact-inboxes/schema/resource"
 import { ContactCustomFieldManage } from "../custom-fields/contact-custom-field-manage"
 import { formatCustomFieldDisplayValue } from "../custom-fields/lib/format-custom-field-display-value"
 import { customFieldIconsMap } from "../custom-fields/provider/custom-field-hook"
+import { useTimeDisplayFormat } from "../workspaces/provider/workspace-display-settings-provider"
 import { MessagingWindowRow } from "./components/messaging-window-row"
 import { EditContactField } from "./edit-contact-field"
 import { resolveSourceIdentity } from "./lib/channel-identity"
@@ -335,10 +339,13 @@ function ContactPanelCallEntry({
 
 export const ContactDetail = ({
   activeConversationId,
+  canViewEmailAndPhone,
   contact,
   onCustomFieldsReset = () => undefined,
 }: {
   activeConversationId: string | null
+  /** Without it the email and phone rows are left out: their values are hidden, and an empty row would invite overwriting them. */
+  canViewEmailAndPhone: boolean
   contact: GetContactResponse | null
   onCustomFieldsReset?: () => void
 }) => {
@@ -353,6 +360,18 @@ export const ContactDetail = ({
   const { conversations, updateContact } = useChatStore((state) => state)
   const avatarUrl = useAvatarUrl(contact)
   const [timezone, setTimezone] = useState("UTC")
+  const { formatClock } = useTimeDisplayFormat()
+  // Date part as stored (`yyyy-MM-dd`), time part in the workspace clock
+  // format, both in the field's timezone.
+  const formatDatetime = useCallback<DatetimeDisplayFormatter>(
+    (instant, fieldTimezone) =>
+      formatClock(instant, {
+        datePattern: DATE_FORMAT,
+        withSeconds: true,
+        timeZone: fieldTimezone,
+      }),
+    [formatClock],
+  )
 
   // The contact panel's call control: every contactInbox of this conversation's
   // contact on a channel that can carry calls, in list order. 0 → no control; 1
@@ -454,10 +473,16 @@ export const ContactDetail = ({
       case "timezone":
         return formatTimezoneLabel(value)
       default:
-        return formatCustomFieldDisplayValue(type, value, timezone, {
-          false: t("fields.boolean.false"),
-          true: t("fields.boolean.true"),
-        })
+        return formatCustomFieldDisplayValue(
+          type,
+          value,
+          timezone,
+          {
+            false: t("fields.boolean.false"),
+            true: t("fields.boolean.true"),
+          },
+          formatDatetime,
+        )
     }
   }
 
@@ -486,7 +511,12 @@ export const ContactDetail = ({
               ...field,
               formValue: value,
               value: isTemporalCustomFieldType(field.type)
-                ? formatCustomFieldValueInTimeZone(field.type, value, timezone)
+                ? formatCustomFieldValueInTimeZone(
+                    field.type,
+                    value,
+                    timezone,
+                    formatDatetime,
+                  )
                 : getContactFieldDisplayValue(fieldKey, value, field.type),
             }
           : field,
@@ -534,9 +564,13 @@ export const ContactDetail = ({
         // a link under the channel identity rows. Guarded to http(s) so a
         // non-navigable / `javascript:` referral value never becomes an anchor
         // href.
-        const rawAdSourceUrl = conversation.contactInboxes.find(
-          (contactInbox) => contactInbox.adReferral?.sourceUrl,
-        )?.adReferral?.sourceUrl
+        const rawAdSourceUrl =
+          conversation.contactInboxes.find(
+            (contactInbox) => contactInbox.adReferral?.sourceUrl,
+          )?.adReferral?.sourceUrl ??
+          conversation.contactInboxes.find(
+            (contactInbox) => contactInbox.tiktokAdReferral?.sourceUrl,
+          )?.tiktokAdReferral?.sourceUrl
         const adSourceUrl = toHttpUrl(rawAdSourceUrl)
         const tmpContactFields: ContactEditableField[] = [
           {
@@ -569,6 +603,16 @@ export const ContactDetail = ({
               ]
             : []),
           {
+            key: "smsOptIn",
+            icon: MessageSquareTextIcon,
+            label: t("fields.smsOptIn.label"),
+            value: conversation.contact.smsOptIn
+              ? t("condition.yes")
+              : t("condition.no"),
+            type: "shortText",
+            readOnly: true,
+          },
+          {
             key: "language",
             icon: LanguagesIcon,
             label: t("fields.language.label"),
@@ -598,13 +642,17 @@ export const ContactDetail = ({
             options: timezoneOptions,
             type: "shortText",
           },
-          {
-            key: "email",
-            icon: AtSignIcon,
-            label: t("fields.email.label"),
-            value: conversation.contact.email,
-            type: "shortText",
-          },
+          ...(canViewEmailAndPhone
+            ? [
+                {
+                  key: "email",
+                  icon: AtSignIcon,
+                  label: t("fields.email.label"),
+                  value: conversation.contact.email,
+                  type: "shortText" as const,
+                },
+              ]
+            : []),
           {
             key: "firstName",
             icon: TextIcon,
@@ -619,13 +667,17 @@ export const ContactDetail = ({
             value: conversation.contact.lastName,
             type: "shortText",
           },
-          {
-            key: "phoneNumber",
-            icon: PhoneIcon,
-            label: t("fields.phoneNumber.label"),
-            value: conversation.contact.phoneNumber,
-            type: "shortText",
-          },
+          ...(canViewEmailAndPhone
+            ? [
+                {
+                  key: "phoneNumber",
+                  icon: PhoneIcon,
+                  label: t("fields.phoneNumber.label"),
+                  value: conversation.contact.phoneNumber,
+                  type: "shortText" as const,
+                },
+              ]
+            : []),
         ]
 
         for (const contactCustomField of contact?.customFields ?? []) {
@@ -646,6 +698,7 @@ export const ContactDetail = ({
                 false: t("fields.boolean.false"),
                 true: t("fields.boolean.true"),
               },
+              formatDatetime,
             ),
             formValue: isTemporalCustomFieldType(type)
               ? resolveTemporalCustomFieldFormValue(
@@ -667,11 +720,13 @@ export const ContactDetail = ({
     }
   }, [
     activeConversationId,
+    canViewEmailAndPhone,
     conversations,
     contact,
     genderOptions,
     languageOptions,
     timezone,
+    formatDatetime,
     t,
     formatNumber,
   ])

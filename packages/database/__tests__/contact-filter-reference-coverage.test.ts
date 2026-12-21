@@ -1,4 +1,5 @@
 import { CONTACT_FILTER_FIELD_REFERENCE } from "@chatbotx.io/flow-config"
+import { contactIdentifierFilterFields } from "@chatbotx.io/utils/contact-identifier"
 import { describe, expect, test } from "vitest"
 import { type ContactFilterField, contactFilterFields } from "../src/partials"
 
@@ -9,6 +10,7 @@ import { type ContactFilterField, contactFilterFields } from "../src/partials"
  */
 const ID_VALUED_FIELDS = [
   "inbox",
+  "channelOrderCreated",
   "tags",
   "subscribedToDripCampaign",
   "conversationAssigned",
@@ -28,9 +30,17 @@ const ID_VALUED_FIELDS = [
   "emailOpened",
   "emailClicked",
   "clickedAd",
+  "originatedFromAd",
+  "privateReplyReceived",
+  "visitedWebPage",
+  "visitedWebParam",
+  "originatedFromWebPage",
+  "originatedFromWebParam",
   "boughtItems",
   "shoppingCartContainsItems",
   "votedOnPoll",
+  // Channel ids are third-party ids, kept verbatim (EXTERNAL_REFERENCE_KIND).
+  ...contactIdentifierFilterFields.options,
 ] as const satisfies readonly ContactFilterField[]
 
 describe("CONTACT_FILTER_FIELD_REFERENCE", () => {

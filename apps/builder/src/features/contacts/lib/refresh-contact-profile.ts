@@ -1,11 +1,13 @@
 import {
   type ContactAccessScope,
+  type ContactProfileFetcher,
   type ContactProfileRefreshResult,
   contactInboxService,
   contactProfileRefreshService,
   contactService,
   type OnDemandProfileChannel,
 } from "@chatbotx.io/business"
+import { maskContactEmailAndPhone } from "@chatbotx.io/business/contact-utils"
 import { notFoundException } from "@chatbotx.io/business/errors"
 import type { ChannelType } from "@chatbotx.io/database/partials"
 import type { RefreshContactProfileResult } from "../schema/action"
@@ -18,10 +20,19 @@ import { profileFetcherFactories } from "./profile-fetcher-factories"
 // gate lives there, shared with the worker's inbound `channelApi` fetch).
 const toClientResult = (
   result: ContactProfileRefreshResult,
+  canViewEmailAndPhone: boolean,
 ): RefreshContactProfileResult => {
   switch (result.status) {
-    case "updated":
-      return { status: "updated", contact: result.contact as ContactResource }
+    case "updated": {
+      const contact = result.contact as ContactResource
+      return {
+        status: "updated",
+        contact: canViewEmailAndPhone
+          ? contact
+          : maskContactEmailAndPhone(contact),
+        language: result.language,
+      }
+    }
     case "skipped":
       return { status: "skipped", reason: result.reason }
     case "unavailable":
@@ -40,8 +51,16 @@ export const refreshContactProfile = async (input: {
   contactId: string
   contactInboxId: string
   accessScope?: ContactAccessScope
+  /** A member without `emailAndPhone` gets the returned contact masked. */
+  canViewEmailAndPhone: boolean
 }): Promise<RefreshContactProfileResult> => {
-  const { workspaceId, contactId, contactInboxId, accessScope } = input
+  const {
+    workspaceId,
+    contactId,
+    contactInboxId,
+    accessScope,
+    canViewEmailAndPhone,
+  } = input
 
   // Authorization is the gate — a contact outside the workspace/scope
   // fails here and nothing else (inbox lookup, integration resolution,
@@ -64,12 +83,12 @@ export const refreshContactProfile = async (input: {
   // channels — this closure is only invoked by the service after it confirms
   // `hasOnDemandProfileApi(channel)`, so an unsupported channel never reaches
   // the (otherwise `undefined`) factory lookup.
-  const fetchProfile = () =>
+  const fetchProfile: ContactProfileFetcher = (options) =>
     profileFetcherFactories[channel as OnDemandProfileChannel]({
       workspaceId,
       inboxId: contactInbox.inboxId,
       sourceId: contactInbox.sourceId,
-    })()
+    })(options)
 
   const result = await contactProfileRefreshService.refresh({
     workspaceId,
@@ -86,5 +105,5 @@ export const refreshContactProfile = async (input: {
     fetchProfile,
   })
 
-  return toClientResult(result)
+  return toClientResult(result, canViewEmailAndPhone)
 }

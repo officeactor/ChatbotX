@@ -1,6 +1,9 @@
 "use client"
 
-import type { WorkspaceMemberPermissions } from "@chatbotx.io/database/partials"
+import type {
+  HiddenFeature,
+  WorkspaceMemberPermissions,
+} from "@chatbotx.io/database/partials"
 import {
   Sidebar,
   SidebarContent,
@@ -12,8 +15,10 @@ import {
   BrainIcon,
   ChartPieIcon,
   ChevronsRight,
+  CrosshairIcon,
   LightbulbIcon,
   type LucideIcon,
+  MegaphoneIcon,
   MessageCircleMoreIcon,
   NewspaperIcon,
   PhoneCallIcon,
@@ -27,6 +32,7 @@ import {
 } from "lucide-react"
 
 import Link from "next/link"
+import { usePathname } from "next/navigation"
 import { useTranslations } from "next-intl"
 import type { ComponentProps } from "react"
 import { BrandIcon } from "@/components/brand-icon"
@@ -34,11 +40,14 @@ import { NavHelp } from "@/components/nav-help"
 import { NavMain } from "@/components/nav-main"
 import { NavUsage, type QuotaSummary } from "@/components/nav-usage"
 import { NavUser } from "@/components/nav-user"
+import { SidebarSectionMenu } from "@/components/sidebar-section-menu"
 import { WorkspaceSwitcher } from "@/components/workspace-switcher"
+import { buildAdsMenu } from "@/features/ads/lib/ads-menu"
 import type { WorkspaceResource } from "@/features/workspaces/schema/resource"
 import { authClient } from "@/lib/auth/auth-client"
 import {
   hasContactsAccess,
+  hasConversionsReadAccess,
   hasWorkspacePermission,
   PERMISSION_NAV,
   type WorkspacePermissionKey,
@@ -48,12 +57,19 @@ type SidebarNavItem = {
   title: string
   url: string
   icon: LucideIcon
-  permission: WorkspacePermissionKey
-  /** Only present for items with an extra visibility rule beyond the
-   * permission check below — computed once in the workspace layout via
-   * `resolveWorkspaceRealtimeGates`. */
-  visible?: boolean
-}
+  /** A short tag after the title, e.g. "Beta" for a section still in progress. */
+  badge?: string
+  /** Highlights the item on routes its `url` does not prefix (a section menu's pages). */
+  isActive?: boolean
+} & (
+  | {
+      permission: WorkspacePermissionKey
+      /** An extra visibility rule beyond the permission check below, computed once in the workspace layout via `resolveWorkspaceRealtimeGates`. */
+      visible?: boolean
+    }
+  // An item whose rule is not a plain permission flag has only `visible`.
+  | { permission?: undefined; visible: boolean }
+)
 
 const SETTINGS_GENERAL_URL_SEGMENT = "/settings/general"
 
@@ -62,6 +78,7 @@ export function AppSidebar({
   allWorkspaces,
   callHistoryNavVisible,
   canAccessManage,
+  hiddenFeatures,
   isSuperAdmin,
   permissions,
   quota,
@@ -74,6 +91,8 @@ export function AppSidebar({
    * call-capable channel. */
   callHistoryNavVisible: boolean
   canAccessManage?: boolean
+  /** Feature keys the tenant's white-label policy hides (section menus follow). */
+  hiddenFeatures: ReadonlySet<HiddenFeature>
   isSuperAdmin?: boolean
   // Runtime may be a partial object (the jsonb column defaults to `{}`);
   // `hasWorkspacePermission` fails closed on any missing flag.
@@ -83,6 +102,25 @@ export function AppSidebar({
 }) {
   const t = useTranslations()
   const { data: session } = authClient.useSession()
+  const pathname = usePathname()
+
+  const adsMenu = buildAdsMenu(workspaceId, permissions, hiddenFeatures)
+  const sectionMenus = [
+    {
+      routePrefix: adsMenu.routePrefix,
+      title: t("ads.title"),
+      backLabel: t("ads.nav.backToMainMenu"),
+      groups: adsMenu.groups.map((group) => ({
+        label: group.labelKey ? t(group.labelKey) : undefined,
+        items: group.items.map((item) => ({
+          title: t(item.labelKey),
+          url: item.url,
+          icon: item.icon,
+          badge: item.soon ? t("ads.nav.soon") : undefined,
+        })),
+      })),
+    },
+  ].filter((menu) => menu.groups.length > 0)
 
   const data = {
     user: {
@@ -135,6 +173,22 @@ export function AppSidebar({
         visible: callHistoryNavVisible,
       },
       {
+        // Brand label: the same word in every language.
+        title: t("conversions.title"),
+        url: `/space/${workspaceId}/conversions`,
+        icon: CrosshairIcon,
+        visible: hasConversionsReadAccess(permissions),
+      },
+      {
+        title: t("ads.title"),
+        // The section's first visible page.
+        url: adsMenu.firstUrl ?? "",
+        icon: MegaphoneIcon,
+        badge: t("fields.beta"),
+        isActive: pathname.startsWith(adsMenu.routePrefix),
+        visible: adsMenu.firstUrl !== undefined,
+      },
+      {
         title: t("keywords.title"),
         url: `/space/${workspaceId}/automated-responses`,
         icon: AtomIcon,
@@ -156,13 +210,13 @@ export function AppSidebar({
         title: t("triggers.title"),
         url: `/space/${workspaceId}/triggers`,
         icon: LightbulbIcon,
-        permission: "superAdmin",
+        permission: PERMISSION_NAV.triggers,
       },
       {
         title: t("webhooks.title"),
         url: `/space/${workspaceId}/webhooks`,
         icon: WebhookIcon,
-        permission: "superAdmin",
+        permission: PERMISSION_NAV.webhooks,
       },
       {
         title: t("posts.title"),
@@ -197,7 +251,9 @@ export function AppSidebar({
     if (item.permission === PERMISSION_NAV.contacts) {
       return hasContactsAccess(permissions)
     }
-    return hasWorkspacePermission(permissions, item.permission)
+    return item.permission
+      ? hasWorkspacePermission(permissions, item.permission)
+      : false
   }
 
   const navMain = data.navMain.filter(isNavItemVisible).map((item) => ({
@@ -220,10 +276,16 @@ export function AppSidebar({
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <NavMain
+        <SidebarSectionMenu
+          disabled={scheduledForDeletion}
           disabledTooltip={t("workspace.deletion.navDisabledTooltip")}
-          items={navMain}
-        />
+          menus={sectionMenus}
+        >
+          <NavMain
+            disabledTooltip={t("workspace.deletion.navDisabledTooltip")}
+            items={navMain}
+          />
+        </SidebarSectionMenu>
       </SidebarContent>
       <SidebarFooter>
         <NavUsage

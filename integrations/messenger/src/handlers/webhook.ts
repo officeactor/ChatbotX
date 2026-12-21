@@ -23,6 +23,7 @@ import {
   messengerLiveVideoValueSchema,
   messengerMessagingEventSchema,
 } from "../schema"
+import { routeRatingsChange } from "./ratings"
 
 /** One Conversation Routing item to enqueue as a `threadControlEvent` job. */
 export type ConversationRoutingPayload = ThreadControlJobPayload & {
@@ -342,6 +343,25 @@ const handleWebhookEvent = async (
         }
       }
 
+      // Reviews and the comments under them, always routed to the worker.
+      const ratingsChanges =
+        entry.changes?.filter(
+          (c: { field: string }) => c.field === "ratings",
+        ) ?? []
+      for (const ratingsChange of ratingsChanges) {
+        const job = routeRatingsChange(ratingsChange.value, entry.id)
+        if (job) {
+          await queue?.add(job.name, {
+            type: job.name,
+            data: {
+              integrationType: "messenger",
+              integrationIdentifier: entry.id,
+              ...job.data,
+            },
+          })
+        }
+      }
+
       const liveVideoChanges =
         entry.changes?.filter(
           (c: { field: string }) => c.field === "live_videos",
@@ -412,6 +432,7 @@ const handleWebhookEvent = async (
       // A batched entry can carry several kinds of change; all are handled above.
       if (
         feedChanges.length > 0 ||
+        ratingsChanges.length > 0 ||
         liveVideoChanges.length > 0 ||
         leadgenChanges.length > 0
       ) {
@@ -453,6 +474,19 @@ const handleWebhookEvent = async (
           continue
         }
         const messagingEvent = parsedEvent.data
+
+        // A message without `mid` has nothing to store: Meta sends this shape
+        // for admin_text handoff notices (AI hand-backs are routed above).
+        if (messagingEvent.message && !messagingEvent.message.mid) {
+          logger.debug(
+            {
+              hasAdminText: Boolean(messagingEvent.message.admin_text),
+              reason: messagingEvent.message.handoff_reason,
+            },
+            "Messenger message without mid skipped",
+          )
+          continue
+        }
 
         // Reshape to a single-entry, single-messaging-event payload so
         // downstream consumers — which only ever read entry[0]/messaging[0] —

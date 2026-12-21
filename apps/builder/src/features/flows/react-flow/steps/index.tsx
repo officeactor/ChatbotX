@@ -58,7 +58,9 @@ import { moosendCreateContactStep } from "./moosend-create-contact"
 import { openMiniAppStep } from "./open-mini-app"
 import { openWebsiteStep } from "./open-website"
 import { optInEmailStep } from "./opt-in-email"
+import { optInSmsStep } from "./opt-in-sms"
 import { optOutEmailStep } from "./opt-out-email"
+import { optOutSmsStep } from "./opt-out-sms"
 import { pipelineStep } from "./pipeline"
 import { questionnairesStep } from "./questionnaires"
 import { removeContactTagStep } from "./remove-contact-tag"
@@ -75,6 +77,7 @@ import { sendMetaCapiEventStep } from "./send-meta-capi-event"
 import sendMultipleImagesStep from "./send-multiple-images"
 import sendProductsStep from "./send-products"
 import sendTextStep from "./send-text"
+import { sendTiktokEventStep } from "./send-tiktok-event"
 import { sendVideoStep } from "./send-video"
 import sendViewCatalogStep from "./send-view-catalog"
 import sendWaTemplateMessageStep from "./send-wa-template-message"
@@ -102,11 +105,15 @@ import { unfollowConversationStep } from "./unfollow-conversation"
 import { unsubscribeBroadcastStep } from "./unsubscribe-broadcast"
 import { unsubscribeSequenceStep } from "./unsubscribe-sequence"
 import { updateMessengerContactDataStep } from "./update-messenger-contact-data"
+import { voiceHangUpStep } from "./voice-hang-up"
+import { voiceTransferCallStep } from "./voice-transfer-call"
 import { waitStep } from "./wait"
 import whatsappCallButtonStep from "./whatsapp-call-button"
 import whatsappFlowStep from "./whatsapp-flow"
 import whatsappLocationStep from "./whatsapp-location"
 import whatsappOptionListStep from "./whatsapp-option-list"
+import { zaloPersonalFindUserStep } from "./zalo-personal-find-user"
+import { zaloPersonalFriendRequestStep } from "./zalo-personal-friend-request"
 
 // biome-ignore lint/suspicious/noExplicitAny: wip
 export const allSteps: Record<StepType, StepDefinition<any> | undefined> = {
@@ -153,6 +160,7 @@ export const allSteps: Record<StepType, StepDefinition<any> | undefined> = {
   [stepTypes.enum.facebookCustomAudience]: facebookCustomAudienceStep,
   [stepTypes.enum.sendMetaCapiEvent]: sendMetaCapiEventStep,
   [stepTypes.enum.sendGoogleAdsConversion]: sendGoogleAdsConversionStep,
+  [stepTypes.enum.sendTiktokEvent]: sendTiktokEventStep,
   [stepTypes.enum.getResponseAddContact]: getResponseAddContactStep,
   [stepTypes.enum.dripSubscribeSubscriber]: dripSubscribeSubscriberStep,
   [stepTypes.enum.mailchimpAddMember]: mailchimpAddMemberStep,
@@ -162,6 +170,8 @@ export const allSteps: Record<StepType, StepDefinition<any> | undefined> = {
   [stepTypes.enum.klaviyoSyncProfile]: klaviyoSyncProfileStep,
   [stepTypes.enum.optInEmail]: optInEmailStep,
   [stepTypes.enum.optOutEmail]: optOutEmailStep,
+  [stepTypes.enum.optInSms]: optInSmsStep,
+  [stepTypes.enum.optOutSms]: optOutSmsStep,
   [stepTypes.enum.cancelContactInput]: undefined,
   [stepTypes.enum.getDataFromJson]: getDataFromJsonStep,
   [stepTypes.enum.formatDate]: formatDateStep,
@@ -225,7 +235,11 @@ export const allSteps: Record<StepType, StepDefinition<any> | undefined> = {
     setMessengerUserPersistentMenuStep,
   [stepTypes.enum.enableMessengerComposer]: enableMessengerComposerStep,
   [stepTypes.enum.disableMessengerComposer]: disableMessengerComposerStep,
+  [stepTypes.enum.voiceHangUp]: voiceHangUpStep,
+  [stepTypes.enum.voiceTransferCall]: voiceTransferCallStep,
   [stepTypes.enum.setMessengerPersona]: setMessengerPersonaStep,
+  [stepTypes.enum.zaloPersonalFindUser]: zaloPersonalFindUserStep,
+  [stepTypes.enum.zaloPersonalFriendRequest]: zaloPersonalFriendRequestStep,
   [stepTypes.enum.updateMessengerContactData]: updateMessengerContactDataStep,
   [stepTypes.enum.evaluateDecision]: evaluateDecisionStep,
 }
@@ -243,15 +257,20 @@ export const DynamicStepViewer = memo(
     type,
     data,
     nodeId,
+    channel,
     ...props
   }: {
     type: StepType
     // biome-ignore lint/suspicious/noExplicitAny: safe ignore
     data: any
     nodeId?: string
+    /** The node's channel, for viewers that preview channel-specific output. */
+    channel?: string
   }) => {
     const Element = allSteps[type]?.viewer
 
-    return Element ? <Element data={data} nodeId={nodeId} {...props} /> : null
+    return Element ? (
+      <Element channel={channel} data={data} nodeId={nodeId} {...props} />
+    ) : null
   },
 )

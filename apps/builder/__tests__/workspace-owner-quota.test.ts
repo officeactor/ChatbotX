@@ -23,6 +23,7 @@ const {
 }))
 
 vi.mock("@chatbotx.io/business", () => ({
+  isBillingEnabled: async () => isCloud(),
   isPlatformAdmin: vi.fn(),
   isSuperAdmin: vi.fn(),
   isWorkspaceScheduledForDeletion: vi.fn(() => false),
@@ -49,6 +50,11 @@ vi.mock("@chatbotx.io/business/errors", () => ({
 vi.mock("@chatbotx.io/database/client", () => ({
   findOrFail: vi.fn(),
   isDatabaseError: vi.fn(() => false),
+}))
+
+vi.mock("@/lib/tenant/request-tenant", () => ({
+  canOpenWorkspaceOnHost: vi.fn(),
+  resolveRequestTenantId: vi.fn(),
 }))
 
 vi.mock("@chatbotx.io/database/schema", () => ({ userModel: {} }))

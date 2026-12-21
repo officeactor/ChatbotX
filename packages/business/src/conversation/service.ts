@@ -5,16 +5,27 @@ import {
   eq,
   exists,
   inArray,
+  isNotNull,
   isNull,
   lt,
   or,
   type SQL,
+  type StatementTimeout,
+  setLocalStatementTimeout,
   sql,
 } from "@chatbotx.io/database/client"
 import type {
   ConversationAttributes,
+  ConversationBotPauseReason,
   ConversationQuickReplyChallenge,
+  ConversationSourcePostLiveState,
+  ConversationStepChallenge,
 } from "@chatbotx.io/database/partials"
+import {
+  canonicalDmFirstRankSql,
+  isBotPausedSql,
+  isReviewConversationSql,
+} from "@chatbotx.io/database/queries"
 import {
   assignTargetIfUnassigned,
   assignUserIfUnassigned,
@@ -26,7 +37,10 @@ import {
   getSafeSinceTime,
   insertDmConversationsIfAbsent,
   integrationSmtpRepository,
+  originSupersededSql,
   recentParticipantsRelation,
+  setFirstCustomerMessageIfEarlier,
+  stampInboxStateChangedSql,
 } from "@chatbotx.io/database/repositories"
 import { userColumnsWithoutSecrets } from "@chatbotx.io/database/repositories/user-columns"
 import { conversationModel, inboxModel } from "@chatbotx.io/database/schema"
@@ -67,31 +81,63 @@ import {
   generateMessageId,
 } from "@chatbotx.io/utils"
 import {
+  BOT_PAUSE_DEFAULT_DURATION_MS,
+  type BotPauseDuration,
+  botResumeAtForDuration,
+  conversationKindOfSource,
+} from "@chatbotx.io/utils/conversation"
+import {
   NotificationJobAction,
   notificationQueue,
 } from "@chatbotx.io/worker-config"
-import type { PgUpdateSetSource } from "drizzle-orm/pg-core"
+import type { AnyPgColumn, PgUpdateSetSource } from "drizzle-orm/pg-core"
 import { BaseService } from "../base.service"
 import { contactService } from "../contact"
+import {
+  contactOriginService,
+  type InboundOriginInput,
+} from "../contact-activity/origin"
+import {
+  type ContactActivityEntry,
+  contactActivityService,
+} from "../contact-activity/service"
+import {
+  type WebTouchReference,
+  webTouchService,
+} from "../contact-activity/web-touch"
 import type {
   ContactInboxTrackingData,
   ContactInboxTrackingInvalidation,
 } from "../contact-inbox/service"
 import { contactInboxService } from "../contact-inbox/service"
 import { inboxTeamService } from "../enterprise/inbox-team/service"
-import { ChatbotXException, notFoundException } from "../errors"
+import {
+  ChatbotXException,
+  notFoundException,
+  reviewInboxMismatchException,
+  reviewUnavailableException,
+} from "../errors"
 import { logger } from "../logger"
 import { queueWorkspaceRealtimeEvent } from "../platform/realtime-broadcast"
 import { responseSlaService } from "../response-sla/service"
+import { reviewService } from "../review/service"
 import { smartDelayService } from "../smart-delay/service"
 import { threadControlService } from "../thread-control/service"
 import { isUserOnShift } from "../working-hours/on-shift"
 import { workspaceMemberService } from "../workspace-member/service"
+import { backfillFirstCustomerMessageBatch } from "./first-customer-message-backfill"
 import {
   type HumanReplyWindowTransition,
   humanReplyWindowSet,
   reopenIfUnansweredSince,
 } from "./human-reply-window"
+import {
+  applyOrderMark,
+  clearPrivateReplyAttempt,
+  tryMarkPrivateReply,
+} from "./markers"
+import { reopenOnContactMessage } from "./reopen-on-contact-message"
+import type { TriggerContext } from "./trigger-context"
 
 // Contact-authored message opens the DM waiting window; a native-app outgoing
 // echo (a human replied outside the product) closes it; anything else leaves it.
@@ -109,17 +155,25 @@ const resolveInboundWindow = (props: {
   return
 }
 
-export const BOT_DISABLE_DURATION_MS = 24 * 60 * 60 * 1000
+/**
+ * Marker timestamps that only ever move backwards: the earliest contact-authored
+ * message wins, so a delayed older delivery or a retry can never push one later.
+ */
+const sqlEarliestTimestamp = (column: AnyPgColumn, value: Date): SQL =>
+  sql`LEAST(COALESCE(${column}, ${value}), ${value})`
 
 const EMAIL_THREAD_LOOKBACK_DAYS = 90
 const EMAIL_THREAD_LOOKBACK_MS =
   EMAIL_THREAD_LOOKBACK_DAYS * 24 * 60 * 60 * 1000
 
-export type TriggerContext = {
-  triggerSource: string
-  triggerHandler: string
-  triggerType: string
+/** What `recordInboundActivity` reports back to the inbound handler. */
+type InboundActivityResult = {
+  trackingInvalidation: ContactInboxTrackingInvalidation | null
+  /** The conversation's `archivedAt` as of the activity write (not the early snapshot). */
+  archivedAt: Date | null
 }
+
+export type { TriggerContext } from "./trigger-context"
 
 // ─── Relation type system ──────────────────────────────────────────────────────
 
@@ -147,11 +201,11 @@ type ConversationRelationMap = {
   attachments: AttachmentModel[]
 }
 
-type ConversationWithConfig = Partial<
+export type ConversationWithConfig = Partial<
   Record<keyof ConversationRelationMap, true | object>
 >
 
-type ConversationWithRelations<W extends ConversationWithConfig> =
+export type ConversationWithRelations<W extends ConversationWithConfig> =
   ConversationModel & {
     [K in Extract<
       keyof W,
@@ -221,23 +275,82 @@ type ReopenWindowOption = {
   reopenUnansweredHumanReplyWindow?: boolean
 }
 
+/** A conversation's bot state as saved, so a client can cache what the server decided. */
+export type ConversationBotState = Pick<
+  ConversationModel,
+  "id" | "botEnabled" | "botResumeAt"
+>
+
 type BotPauseOptions = ReopenWindowOption & {
-  /** `undefined` pauses for the default duration; `null` pauses indefinitely. */
-  botResumeAt?: Date | null
+  /**
+   * `undefined` pauses for the default 24 hours without ever shortening a
+   * pause that is already running; a duration writes exactly that value.
+   */
+  botPauseDuration?: BotPauseDuration
+  /** Why the bot is paused; required so the compiler finds every pause path. */
+  botPauseReason: ConversationBotPauseReason
+}
+
+/**
+ * A pause on a row that is still paused keeps its existing reason (the first
+ * pause explains it; a lapsed `botResumeAt` means the bot is effectively
+ * active again, so that row takes the new reason). A pause with a chosen
+ * duration also fills an unknown (legacy) reason, so the forever-or-not rule
+ * of `sqlExtendOnlyBotResumeAt` can rely on it afterwards. One expression in
+ * the same UPDATE, evaluated against the row's old values.
+ */
+const sqlKeepOrSetBotPauseReason = (
+  reason: ConversationBotPauseReason,
+  fillUnknownReason: boolean,
+) => {
+  const newReason = sql`${reason}::"botPauseReason"`
+  const keptReason = fillUnknownReason
+    ? sql`COALESCE(${conversationModel.botPauseReason}, ${newReason})`
+    : sql`${conversationModel.botPauseReason}`
+  return sql`CASE WHEN ${isBotPausedSql(conversationModel.botEnabled, conversationModel.botResumeAt)} THEN ${keptReason} ELSE ${newReason} END`
+}
+
+/**
+ * Resume time of a pause with no chosen duration: it may only extend a pause
+ * that is still running, never shorten it (so an automatic 24h pause cannot
+ * overwrite a "forever" or a longer one). A row still paused forever stays
+ * NULL (Postgres `GREATEST` ignores NULLs, so that case is explicit), but only
+ * when it has a pause reason: a legacy row off with no resume time and no
+ * reason was never paused forever on purpose, so it gets the default time as
+ * before. Still paused with a time keeps the later of the two; otherwise
+ * `defaultResumeAt`. One expression in the same UPDATE, evaluated against the
+ * row's old values.
+ */
+const sqlExtendOnlyBotResumeAt = (defaultResumeAt: Date) => {
+  const resumeAt = sql`${defaultResumeAt.toISOString()}::timestamptz`
+  const paused = isBotPausedSql(
+    conversationModel.botEnabled,
+    conversationModel.botResumeAt,
+  )
+  return sql`CASE WHEN ${paused} AND ${conversationModel.botResumeAt} IS NULL AND ${conversationModel.botPauseReason} IS NOT NULL THEN NULL WHEN ${paused} THEN GREATEST(${conversationModel.botResumeAt}, ${resumeAt}) ELSE ${resumeAt} END`
 }
 
 /** The one SET clause every bot pause writes (identical for all pause paths). */
-const botPauseSet = (options: BotPauseOptions) => ({
-  botEnabled: false,
-  botResumeAt:
-    options.botResumeAt === undefined
-      ? new Date(Date.now() + BOT_DISABLE_DURATION_MS)
-      : options.botResumeAt,
-  additionalAttributes: sqlDropQuickReplyChallenge(),
-  ...(options.reopenUnansweredHumanReplyWindow
-    ? { awaitingHumanReplySince: reopenIfUnansweredSince() }
-    : {}),
-})
+const botPauseSet = (options: BotPauseOptions) => {
+  const now = new Date()
+  const { botPauseDuration } = options
+  return {
+    botEnabled: false,
+    botPauseReason: sqlKeepOrSetBotPauseReason(
+      options.botPauseReason,
+      botPauseDuration !== undefined,
+    ),
+    botResumeAt: botPauseDuration
+      ? botResumeAtForDuration(botPauseDuration, now)
+      : sqlExtendOnlyBotResumeAt(
+          new Date(now.getTime() + BOT_PAUSE_DEFAULT_DURATION_MS),
+        ),
+    additionalAttributes: sqlDropQuickReplyChallenge(),
+    ...(options.reopenUnansweredHumanReplyWindow
+      ? { awaitingHumanReplySince: reopenIfUnansweredSince() }
+      : {}),
+  }
+}
 
 /** A conversation's current assignee in the `u_<userId>` / `t_<teamId>` form, or null. */
 export const conversationAssigneeId = (conversation: {
@@ -449,6 +562,90 @@ class ConversationService extends BaseService {
   }
 
   /**
+   * Clears the conversation's challenge only if it is still exactly the one
+   * the caller read (same question, same attempt), so a newer question, even
+   * on the same step, is never cleared. Works for challenges without an id
+   * (Questionnaires, older Get User Data). Returns whether it was cleared.
+   */
+  async consumeStepChallenge(props: {
+    workspaceId: string
+    conversationId: string
+    challenge: ConversationStepChallenge
+  }): Promise<boolean> {
+    const rows = await db
+      .update(conversationModel)
+      .set({ additionalAttributes: dropChallenge() })
+      .where(
+        and(
+          eq(conversationModel.id, props.conversationId),
+          eq(conversationModel.workspaceId, props.workspaceId),
+          // jsonb equality ignores key order; dates compare as the ISO
+          // strings JSON stores them as.
+          sql`${conversationModel.additionalAttributes}->'challenge' = ${JSON.stringify(props.challenge)}::jsonb`,
+        ),
+      )
+      .returning({ id: conversationModel.id })
+
+    return rows.length > 0
+  }
+
+  /**
+   * A voice call ended: settles the conversation's pending Get User Data
+   * question if it was asked before `before` (the call's end, or the next
+   * call's start), so it cannot swallow input from a later call. Reads the
+   * challenge, then compare-and-clears it on its `stepId` + `challengeId`
+   * ({@link consumeChallenge}), so a newer question is never cleared. A
+   * challenge without an id (written before ids existed) is left alone.
+   * Returns whether a challenge was cleared.
+   */
+  async settleStepChallengeStartedBefore(props: {
+    workspaceId: string
+    conversationId: string
+    before: Date
+  }): Promise<boolean> {
+    const conversation = await this.findByUncached({
+      where: { id: props.conversationId, workspaceId: props.workspaceId },
+    })
+    const challenge = (
+      conversation?.additionalAttributes as ConversationAttributes | null
+    )?.challenge
+    if (challenge?.type !== "step" || !challenge.data.challengeId) {
+      return false
+    }
+    const askedAt = new Date(
+      challenge.data.startedAt ?? challenge.data.lastAttemptAt,
+    ).getTime()
+    if (!(askedAt <= props.before.getTime())) {
+      return false
+    }
+    return await this.consumeChallenge({
+      workspaceId: props.workspaceId,
+      conversationId: props.conversationId,
+      stepId: challenge.data.stepId,
+      challengeId: challenge.data.challengeId,
+    })
+  }
+
+  /**
+   * Whether a Get User Data question (`challenge.type === "step"`) is waiting
+   * for the contact's answer. Quick-reply retry challenges do not count.
+   */
+  async hasPendingStepChallenge(props: {
+    conversationId: string
+    workspaceId: string
+  }): Promise<boolean> {
+    const conversation = await db.query.conversationModel.findFirst({
+      where: { id: props.conversationId, workspaceId: props.workspaceId },
+      columns: { additionalAttributes: true },
+    })
+    const attributes = conversation?.additionalAttributes as
+      | ConversationAttributes
+      | null
+      | undefined
+    return attributes?.challenge?.type === "step"
+  }
+
+  /**
    * Compensating write for a failed post-claim side effect: puts a consumed
    * challenge back so the contact can retry, but ONLY while no challenge
    * exists on the conversation. Unconditional restore could overwrite a
@@ -651,21 +848,32 @@ class ConversationService extends BaseService {
    * commented has no DM row to prefer and resolves to their newest comment
    * thread instead. Equal activity timestamps fall back to `id` so the result
    * stays deterministic.
+   *
+   * Review threads rank after comment threads. A reader may fall back to one
+   * (`includeReviews: true`); the send resolver never does (`false`): a review
+   * is a public thread reply, never a message to the contact.
    */
   async findByContactWithInboxes(props: {
     contactId: string
     workspaceId: string
+    includeReviews: boolean
     tx?: DatabaseClient
   }): Promise<ConversationWithContactInboxes | undefined> {
-    const { tx = db, contactId, workspaceId } = props
+    const { tx = db, contactId, workspaceId, includeReviews } = props
 
     return (await tx.query.conversationModel.findFirst({
-      where: { contactId, workspaceId },
-      // `sourceId IS NOT NULL` sorts false (DM) before true (comment thread).
-      // `lastActivityAt` is nullable with no default, so `NULLS LAST` is
-      // explicit, then id is the stable tie-breaker.
+      where: includeReviews
+        ? { contactId, workspaceId }
+        : {
+            contactId,
+            workspaceId,
+            RAW: (table) => sql`NOT ${isReviewConversationSql(table.sourceId)}`,
+          },
+      // The canonical DM (NULL source) first, then comment threads, then
+      // review threads. `lastActivityAt` is nullable with no default, so
+      // `NULLS LAST` is explicit, then id is the stable tie-breaker.
       orderBy: (table) => [
-        sql`${table.sourceId} IS NOT NULL`,
+        canonicalDmFirstRankSql(table.sourceId),
         sql`${table.lastActivityAt} DESC NULLS LAST`,
         sql`${table.id} DESC`,
       ],
@@ -756,6 +964,7 @@ class ConversationService extends BaseService {
     const conversation = await this.findByContactWithInboxes({
       contactId,
       workspaceId,
+      includeReviews: false,
     })
     if (!conversation) {
       throw notFoundException("Conversation not found")
@@ -772,11 +981,14 @@ class ConversationService extends BaseService {
    * Both settle on the same `ContactInbox` for a given contact.
    */
   async resolveContactInboxForConversation(props: {
-    conversation: Pick<ConversationModel, "contactId">
+    conversation: Pick<ConversationModel, "contactId" | "sourceId">
     workspaceId: string
     inboxId?: string
   }): Promise<ContactInboxModel> {
     const { conversation, workspaceId, inboxId } = props
+    if (conversationKindOfSource(conversation.sourceId) === "review") {
+      return await this.resolveContactInboxForReview(props)
+    }
     const contactInbox = inboxId
       ? await contactInboxService.findBy({
           where: { contactId: conversation.contactId, inboxId },
@@ -785,6 +997,37 @@ class ConversationService extends BaseService {
           workspaceId,
           contactId: conversation.contactId,
         })
+    if (!contactInbox) {
+      throw notFoundException("Inbox not found")
+    }
+    return contactInbox
+  }
+
+  /**
+   * A review conversation is answered through the inbox its review belongs to,
+   * not the contact's most recently active one (a contact can have several
+   * inboxes). A caller `inboxId` naming another inbox is a mismatch; a review
+   * that no longer exists is unavailable.
+   */
+  private async resolveContactInboxForReview(props: {
+    conversation: Pick<ConversationModel, "contactId" | "sourceId">
+    workspaceId: string
+    inboxId?: string
+  }): Promise<ContactInboxModel> {
+    const { conversation, workspaceId, inboxId } = props
+    const review = await reviewService.findForConversationSource({
+      workspaceId,
+      sourceId: conversation.sourceId,
+    })
+    if (!review) {
+      throw reviewUnavailableException("deleted")
+    }
+    if (inboxId && inboxId !== review.inboxId) {
+      throw reviewInboxMismatchException()
+    }
+    const contactInbox = await contactInboxService.findBy({
+      where: { contactId: conversation.contactId, inboxId: review.inboxId },
+    })
     if (!contactInbox) {
       throw notFoundException("Inbox not found")
     }
@@ -801,8 +1044,13 @@ class ConversationService extends BaseService {
     // conversation the contact is actually active in, not an arbitrary one.
     // NULLS LAST keeps never-active conversations last; id resolves equal
     // activity timestamps deterministically.
+    // A review thread is never "the contact's conversation" for a window or
+    // send decision.
     return await tx.query.conversationModel.findFirst({
-      where: { contactId },
+      where: {
+        contactId,
+        RAW: (table) => sql`NOT ${isReviewConversationSql(table.sourceId)}`,
+      },
       orderBy: (table) =>
         sql`${table.lastActivityAt} DESC NULLS LAST, ${table.id} DESC`,
     })
@@ -859,6 +1107,22 @@ class ConversationService extends BaseService {
     return result as unknown as ConversationWithRelations<W>[]
   }
 
+  /** Only the two sort keys of the conversations matching `where`: no relations, no other column. */
+  async findSortKeysQuery(props: {
+    where: Record<string, unknown>
+    limit: number
+    tx?: DatabaseClient
+  }): Promise<
+    Pick<ConversationModel, "id" | "lastActivityAt" | "contactRepliedAt">[]
+  > {
+    const { where, limit, tx = db } = props
+    return await tx.query.conversationModel.findMany({
+      where,
+      limit,
+      columns: { id: true, lastActivityAt: true, contactRepliedAt: true },
+    })
+  }
+
   async findFirstQuery<W extends ConversationWithConfig>(props: {
     where: Record<string, unknown>
     with?: W
@@ -887,6 +1151,24 @@ class ConversationService extends BaseService {
       ...(props.with ? { with: props.with } : {}),
     })
     return result as unknown as ConversationWithRelations<W>[]
+  }
+
+  /** The ids of every conversation of a contact (direct messages and comment threads). */
+  async listIdsByContactId(props: {
+    workspaceId: string
+    contactId: string
+  }): Promise<string[]> {
+    const { workspaceId, contactId } = props
+    const rows = await db
+      .select({ id: conversationModel.id })
+      .from(conversationModel)
+      .where(
+        and(
+          eq(conversationModel.workspaceId, workspaceId),
+          eq(conversationModel.contactId, contactId),
+        ),
+      )
+    return rows.map((row) => row.id)
   }
 
   async findManyByContactIds<W extends ConversationWithConfig>(props: {
@@ -929,6 +1211,8 @@ class ConversationService extends BaseService {
         contactInboxes: {
           columns: contactInboxOperationalColumns,
           with: { inbox: true },
+          // The first identity is the conversation's channel (`contactInboxes[0]`).
+          orderBy: { id: "asc" },
         },
         messages: true,
         assignedUser: { columns: userColumnsWithoutSecrets },
@@ -1309,26 +1593,50 @@ class ConversationService extends BaseService {
     })
   }
 
+  /**
+   * Archives (`archivedAt` set) or reopens (`null`) conversations. Reopening is
+   * conditional in the same `UPDATE` (`"archivedAt" IS NOT NULL`) and acts only
+   * on the rows it really reopened: of two concurrent callers (a manual
+   * unarchive and a new customer message, or two messages) exactly one stamps
+   * `inboxStateChangedAt` and emits the analytics event, and a conversation
+   * that is already open costs no event. Reopening never touches the reply /
+   * SLA window: the contact message that triggers an automatic reopen opens its
+   * own window through `recordInboundActivity`.
+   */
   async updateArchived(props: {
     workspaceId: string
     conversations: { id: string; contactId: string }[]
     archivedAt: Date | null
+    /**
+     * Reopen only a row whose CURRENT `archivedAt` is at or before this
+     * instant (compare-and-set on the archive the caller observed; compared
+     * at millisecond precision, the precision of the token). Every archive,
+     * including re-archiving an archived row, rewrites `archivedAt` with its
+     * own clock, so an archive made after the observation normally carries a
+     * later value and is not undone. One that lands in the same millisecond or
+     * on a host whose clock runs behind can still be reopened; that archive
+     * was made before the new message was announced (the reopen runs first),
+     * so its author had not seen the message and reopening is acceptable.
+     */
+    reopenIfArchivedAtOrBefore?: Date
     userId?: string
     triggerContext: TriggerContext
     tx?: DatabaseClient
   }): Promise<void> {
-    const {
-      workspaceId,
-      conversations,
-      archivedAt,
-      triggerContext,
-      tx = db,
-    } = props
-    const ids = conversations.map((c) => c.id)
-    await tx
+    const { workspaceId, archivedAt, triggerContext, tx = db } = props
+    const ids = props.conversations.map((c) => c.id)
+    const updated = await tx
       .update(conversationModel)
       .set({
         archivedAt,
+        // Only a real archive / unarchive is a state change: archiving an
+        // archived row rewrites `archivedAt` but leaves `inboxStateChangedAt`
+        // alone.
+        inboxStateChangedAt: stampInboxStateChangedSql(
+          archivedAt
+            ? sql`"archivedAt" IS NULL`
+            : sql`"archivedAt" IS NOT NULL`,
+        ),
         ...(archivedAt
           ? humanReplyWindowSet({
               close: archivedAt,
@@ -1340,9 +1648,26 @@ class ConversationService extends BaseService {
         and(
           eq(conversationModel.workspaceId, workspaceId),
           inArray(conversationModel.id, ids),
+          archivedAt ? undefined : isNotNull(conversationModel.archivedAt),
+          // The token is a JS Date (milliseconds) while the column keeps
+          // microseconds: compare at the token's precision so an archive
+          // stored with microseconds still matches the value it was read as.
+          archivedAt || !props.reopenIfArchivedAtOrBefore
+            ? undefined
+            : sql`date_trunc('milliseconds', ${conversationModel.archivedAt}) <= ${props.reopenIfArchivedAtOrBefore.toISOString()}::timestamptz`,
         ),
       )
-    await this.invalidate({ workspaceId, ids })
+      .returning({
+        id: conversationModel.id,
+        contactId: conversationModel.contactId,
+      })
+    // An archive keeps acting on every requested row (archiving an archived
+    // conversation still releases its threads); a reopen only on the changed.
+    const conversations = archivedAt ? props.conversations : updated
+    if (conversations.length === 0) {
+      return
+    }
+    await this.invalidate({ workspaceId, ids: conversations.map((c) => c.id) })
 
     const eventType = archivedAt
       ? "conversation:archived"
@@ -1454,20 +1779,36 @@ class ConversationService extends BaseService {
   async unarchiveByIds(props: {
     workspaceId: string
     ids: string[]
+    reopenIfArchivedAtOrBefore?: Date
     userId?: string
     triggerContext: TriggerContext
     tx?: DatabaseClient
   }): Promise<void> {
-    const { workspaceId, ids, userId, triggerContext, tx } = props
+    const {
+      workspaceId,
+      ids,
+      reopenIfArchivedAtOrBefore,
+      userId,
+      triggerContext,
+      tx,
+    } = props
     const conversations = await this.findManyByIds({ workspaceId, ids, tx })
     await this.updateArchived({
       workspaceId,
       conversations,
       archivedAt: null,
+      reopenIfArchivedAtOrBefore,
       userId,
       triggerContext,
       tx,
     })
+  }
+
+  /** See `reopenOnContactMessage` in `./reopen-on-contact-message`. */
+  async reopenOnContactMessage(
+    props: Parameters<typeof reopenOnContactMessage>[1],
+  ): ReturnType<typeof reopenOnContactMessage> {
+    return await reopenOnContactMessage(this, props)
   }
 
   // `onInvalid: "throw"` (API/action callers) rejects an unknown member, an
@@ -1765,6 +2106,10 @@ class ConversationService extends BaseService {
                 assignedUserId,
                 assignedInboxTeamId,
                 assignedUserAt: sql`CASE WHEN ${assignedUserId}::bigint IS NULL THEN NULL WHEN "assignedUserId" IS DISTINCT FROM ${assignedUserId}::bigint THEN ${assignedAt.toISOString()}::timestamptz ELSE "assignedUserAt" END`,
+                // Re-assigning the same target is not a state change.
+                inboxStateChangedAt: stampInboxStateChangedSql(
+                  sql`"assignedUserId" IS DISTINCT FROM ${assignedUserId}::bigint OR "assignedInboxTeamId" IS DISTINCT FROM ${assignedInboxTeamId}::bigint`,
+                ),
               })
               .where(
                 and(
@@ -2027,21 +2372,24 @@ class ConversationService extends BaseService {
   }
 
   async updateBotEnabled(
-    props: BotPauseOptions & {
+    props: {
       workspaceId: string
       ids: string[]
-      botEnabled: boolean
       tx?: DatabaseClient
-    },
-  ): Promise<void> {
-    const { workspaceId, ids, botEnabled, tx = db } = props
+    } & (
+      | { botEnabled: true; botResumeAt?: Date | null }
+      | ({ botEnabled: false } & BotPauseOptions)
+    ),
+  ): Promise<ConversationBotState[]> {
+    const { workspaceId, ids, tx = db } = props
     const update = (client: DatabaseClient) =>
       client
         .update(conversationModel)
         .set(
-          botEnabled
+          props.botEnabled
             ? {
-                botEnabled,
+                botEnabled: true,
+                botPauseReason: null,
                 botResumeAt: props.botResumeAt ?? null,
                 additionalAttributes: sqlDropTranslationTurnedOn(),
               }
@@ -2053,16 +2401,20 @@ class ConversationService extends BaseService {
             inArray(conversationModel.id, ids),
           ),
         )
+        .returning({
+          id: conversationModel.id,
+          botEnabled: conversationModel.botEnabled,
+          botResumeAt: conversationModel.botResumeAt,
+        })
     // Only a pause that reopens the waiting window can start an SLA.
-    if (!botEnabled && props.reopenUnansweredHumanReplyWindow) {
-      await responseSlaService.trackWindow(
-        { workspaceId, conversationIds: ids, tx: props.tx },
-        update,
-      )
-    } else {
-      await update(tx)
-    }
-    if (!botEnabled) {
+    const updated =
+      !props.botEnabled && props.reopenUnansweredHumanReplyWindow
+        ? await responseSlaService.trackWindow(
+            { workspaceId, conversationIds: ids, tx: props.tx },
+            update,
+          )
+        : await update(tx)
+    if (!props.botEnabled) {
       // Best-effort: fire-time `ensureActive` already skips a follow-up on a
       // paused conversation, so a failed cancel must never fail the pause (or
       // skip `invalidate`). Inside a caller's tx it runs behind a SAVEPOINT so
@@ -2087,6 +2439,7 @@ class ConversationService extends BaseService {
       }
     }
     await this.invalidate({ workspaceId, ids })
+    return updated
   }
 
   /**
@@ -2100,6 +2453,8 @@ class ConversationService extends BaseService {
     props: ReopenWindowOption & {
       workspaceId: string
       conversationId: string
+      botPauseReason: ConversationBotPauseReason
+      botPauseDuration?: BotPauseDuration
       tx?: DatabaseClient
     },
   ): Promise<boolean> {
@@ -2109,6 +2464,8 @@ class ConversationService extends BaseService {
         .update(conversationModel)
         .set(
           botPauseSet({
+            botPauseReason: props.botPauseReason,
+            botPauseDuration: props.botPauseDuration,
             reopenUnansweredHumanReplyWindow:
               props.reopenUnansweredHumanReplyWindow,
           }),
@@ -2551,6 +2908,29 @@ class ConversationService extends BaseService {
   }
 
   /**
+   * The imported or backfilled history turned out earlier than the stored first
+   * message of these contacts' DMs, so what their origin recorded is no longer
+   * the first message's source (the imported message carries none, like a live
+   * earlier message without touches). Strict, in the caller's transaction: the
+   * recording switch does not suppress it and a failure is not swallowed, so
+   * the marker that moved is rolled back with it and a retry redoes both.
+   */
+  private async clearSupersededOrigins(props: {
+    contactIds: string[]
+    tx: DatabaseClient
+    workspaceId: string
+  }): Promise<void> {
+    if (props.contactIds.length === 0) {
+      return
+    }
+    await contactActivityService.clearActivityTypeForContacts({
+      ...props,
+      activityType: "originatedFrom",
+      ignoreWritesSwitch: true,
+    })
+  }
+
+  /**
    * Batched activity + AI-context-marker advance for coexist sync writes.
    * ONE VALUES-join UPDATE for the whole bulk (mirrors the pre-existing
    * `lastActivityAt`-only UPDATE in `applyCoexistActivityUpdates`), extended
@@ -2571,10 +2951,12 @@ class ConversationService extends BaseService {
       newestMessageAt: Date | null
       /** Id of the newest sync-inserted message (either direction); null = leave marker untouched. */
       aiMarkerMessageId: string | null
+      /** Earliest persisted contact-authored message as exact UTC microsecond text; null = leave the marker untouched. */
+      firstCustomerMessageAt: string | null
     }>
     tx?: DatabaseClient
   }): Promise<void> {
-    const { workspaceId, rows, tx = db } = props
+    const { workspaceId, rows } = props
     if (rows.length === 0) {
       return
     }
@@ -2583,26 +2965,121 @@ class ConversationService extends BaseService {
       (row) => sql`(
         ${row.conversationId}::int8,
         ${row.newestMessageAt}::timestamptz,
-        ${row.aiMarkerMessageId}::int8
+        ${row.aiMarkerMessageId}::int8,
+        ${row.firstCustomerMessageAt}::timestamptz
       )`,
     )
 
-    await tx.execute(sql`
-      UPDATE "Conversation" AS t
-      SET "lastActivityAt" = CASE
-            WHEN u.ts IS NOT NULL AND (t."lastActivityAt" IS NULL OR t."lastActivityAt" < u.ts) THEN u.ts
-            ELSE t."lastActivityAt" END,
-          "aiContextLastMessageId" = CASE
-            WHEN u.marker IS NOT NULL AND (t."aiContextLastMessageId" IS NULL OR t."aiContextLastMessageId" < u.marker) THEN u.marker
-            ELSE t."aiContextLastMessageId" END
-      FROM (VALUES ${sql.join(valueRows, sql`, `)}) AS u(id, ts, marker)
-      WHERE t."id" = u.id AND t."workspaceId" = ${workspaceId}::int8
-    `)
+    // The prior marker is read under the row lock (ascending id, like the
+    // other bulk writers) in the same statement that moves it, so a DM whose
+    // first contact message just turned out earlier is known exactly. A NULL
+    // prior or a NULL input never counts: nothing to supersede.
+    const write = async (tx: DatabaseClient) => {
+      const { rows: updated } = await tx.execute<{
+        contactId: string
+        originSuperseded: boolean | null
+      }>(sql`
+        WITH u(id, ts, marker, "firstCustomerMessageAt") AS (
+          VALUES ${sql.join(valueRows, sql`, `)}
+        ),
+        prior AS (
+          SELECT c."id", c."firstCustomerMessageAt" AS "priorFirst"
+          FROM "Conversation" AS c
+          JOIN u ON c."id" = u.id
+          WHERE c."workspaceId" = ${workspaceId}::int8
+          ORDER BY c."id"
+          FOR NO KEY UPDATE OF c
+        )
+        UPDATE "Conversation" AS t
+        SET "lastActivityAt" = CASE
+              WHEN u.ts IS NOT NULL AND (t."lastActivityAt" IS NULL OR t."lastActivityAt" < u.ts) THEN u.ts
+              ELSE t."lastActivityAt" END,
+            "aiContextLastMessageId" = CASE
+              WHEN u.marker IS NOT NULL AND (t."aiContextLastMessageId" IS NULL OR t."aiContextLastMessageId" < u.marker) THEN u.marker
+              ELSE t."aiContextLastMessageId" END,
+            "firstCustomerMessageAt" = LEAST(t."firstCustomerMessageAt", u."firstCustomerMessageAt")
+        FROM u JOIN prior p ON p."id" = u.id
+        WHERE t."id" = u.id AND t."workspaceId" = ${workspaceId}::int8
+        RETURNING t."contactId"::text AS "contactId",
+          ${originSupersededSql({
+            prior: sql`p."priorFirst"`,
+            proposed: sql`u."firstCustomerMessageAt"`,
+          })} AS "originSuperseded"
+      `)
+      await this.clearSupersededOrigins({
+        contactIds: updated
+          .filter((row) => row.originSuperseded === true)
+          .map((row) => row.contactId),
+        tx,
+        workspaceId,
+      })
+    }
+    // One transaction, so the conversation lock is still held when the origin
+    // is cleared: a live message cannot set a newer origin in between.
+    await (props.tx ? write(props.tx) : db.transaction(write))
 
     await this.invalidate({
       workspaceId,
       ids: rows.map((row) => row.conversationId),
     })
+  }
+
+  /**
+   * Backfill writer: the min-merge of `firstCustomerMessageAt` for the rows of a
+   * whole step (any number of workspaces) in ONE transaction under the
+   * statement timeout: only the rows whose stored marker is NULL or later are
+   * locked and written (ascending id), and the origins superseded by a marker
+   * that moved strictly earlier are cleared in the same transaction
+   * (`clearSupersededOrigins`). After the commit it invalidates the cache of
+   * EVERY row given, not only the changed ones: the write is idempotent, so a
+   * retry after a failed invalidation (which then finds nothing to change)
+   * still repairs it. Returns the number of rows changed.
+   */
+  async setFirstCustomerMessageIfEarlier(props: {
+    rows: {
+      conversationId: string
+      firstCustomerMessageAt: string
+      workspaceId: string
+    }[]
+    statementTimeout: StatementTimeout
+  }): Promise<number> {
+    const { rows, statementTimeout } = props
+    if (rows.length === 0) {
+      return 0
+    }
+    // Always its own transaction (never the optional-timeout passthrough): the
+    // marker UPDATE and the origin clear commit or roll back together.
+    const changed = await db.transaction(async (tx) => {
+      await setLocalStatementTimeout(tx, statementTimeout)
+      const written = await setFirstCustomerMessageIfEarlier(rows, tx)
+      const superseded = Map.groupBy(
+        written.filter((row) => row.originSuperseded),
+        (row) => row.workspaceId,
+      )
+      for (const [workspaceId, changedRows] of superseded) {
+        await this.clearSupersededOrigins({
+          contactIds: changedRows.map((row) => row.contactId),
+          tx,
+          workspaceId,
+        })
+      }
+      return written.length
+    })
+    const idsByWorkspace = Map.groupBy(rows, (row) => row.workspaceId)
+    for (const [workspaceId, workspaceRows] of idsByWorkspace) {
+      await this.invalidate({
+        workspaceId,
+        ids: workspaceRows.map((row) => row.conversationId),
+      })
+    }
+    return changed
+  }
+
+  /** See `backfillFirstCustomerMessageBatch` in `./first-customer-message-backfill`. */
+  async backfillFirstCustomerMessageBatch(
+    props: Parameters<typeof backfillFirstCustomerMessageBatch>[1],
+  ): ReturnType<typeof backfillFirstCustomerMessageBatch> {
+    return await backfillFirstCustomerMessageBatch(this, props)
   }
 
   async updateFlowStepState(props: {
@@ -2613,10 +3090,18 @@ class ConversationService extends BaseService {
     lastStep?: string | null
     contactLastReadAt?: Date
     contactRepliedAt?: Date
+    /** A human answered outside the product; advance-only, like `contactRepliedAt`. */
+    adminRepliedAt?: Date
+    /** Earliest contact-authored message; only ever moves backwards. */
+    firstCustomerMessageAt?: Date
+    /** A `live` post is never downgraded; `notLive` fills an unknown one and can be upgraded. */
+    sourcePostLiveState?: ConversationSourcePostLiveState
     /** DM waiting-window transition applied in this same UPDATE. */
     humanReplyWindow?: HumanReplyWindowTransition
+    /** Return the row's `archivedAt` as of this same UPDATE (RETURNING, no extra statement). */
+    returnArchivedAt?: boolean
     tx?: DatabaseClient
-  }): Promise<void> {
+  }): Promise<{ archivedAt: Date | null } | null> {
     const { workspaceId, conversationId, tx = db } = props
     const data: PgUpdateSetSource<typeof conversationModel> = {}
     if ("currentStep" in props) {
@@ -2633,6 +3118,22 @@ class ConversationService extends BaseService {
       // the COALESCE is kept only for readability.
       data.contactRepliedAt = sql`GREATEST(COALESCE(${conversationModel.contactRepliedAt}, ${props.contactRepliedAt}), ${props.contactRepliedAt})`
     }
+    if (props.adminRepliedAt) {
+      // Advance-only for the same reason as `contactRepliedAt`: a delayed echo
+      // must not move the last human reply back before a later contact message.
+      data.adminRepliedAt = sql`GREATEST(${conversationModel.adminRepliedAt}, ${props.adminRepliedAt})`
+    }
+    if (props.firstCustomerMessageAt) {
+      data.firstCustomerMessageAt = sqlEarliestTimestamp(
+        conversationModel.firstCustomerMessageAt,
+        props.firstCustomerMessageAt,
+      )
+    }
+    if (props.sourcePostLiveState === "live") {
+      data.sourcePostLiveState = "live"
+    } else if (props.sourcePostLiveState) {
+      data.sourcePostLiveState = sql`COALESCE(${conversationModel.sourcePostLiveState}, ${props.sourcePostLiveState})`
+    }
     if ("lastStep" in props) {
       data.lastStep = props.lastStep
     }
@@ -2646,48 +3147,79 @@ class ConversationService extends BaseService {
     }
 
     if (Object.keys(data).length === 0) {
-      return
+      return null
     }
 
-    const update = (client: DatabaseClient) =>
-      client
+    const where = and(
+      eq(conversationModel.id, conversationId),
+      eq(conversationModel.workspaceId, workspaceId),
+    )
+    const update = async (client: DatabaseClient) => {
+      if (!props.returnArchivedAt) {
+        await client.update(conversationModel).set(data).where(where)
+        return null
+      }
+      const [row] = await client
         .update(conversationModel)
         .set(data)
-        .where(
-          and(
-            eq(conversationModel.id, conversationId),
-            eq(conversationModel.workspaceId, workspaceId),
-          ),
-        )
-    // A contact message opening the window starts the response SLA.
-    if (props.humanReplyWindow && "open" in props.humanReplyWindow) {
-      await responseSlaService.trackWindow(
-        { workspaceId, conversationIds: [conversationId], tx: props.tx },
-        update,
-      )
-    } else {
-      await update(tx)
+        .where(where)
+        .returning({ archivedAt: conversationModel.archivedAt })
+      return row ?? null
     }
+    // A contact message opening the window starts the response SLA.
+    const row =
+      props.humanReplyWindow && "open" in props.humanReplyWindow
+        ? await responseSlaService.trackWindow(
+            { workspaceId, conversationIds: [conversationId], tx: props.tx },
+            update,
+          )
+        : await update(tx)
     if (!props.tx) {
       await this.invalidate({ workspaceId, ids: [conversationId] })
     }
+    return row
+  }
+
+  /** See `applyOrderMark` in `./markers`. */
+  async applyOrderMark(
+    props: Parameters<typeof applyOrderMark>[1],
+  ): ReturnType<typeof applyOrderMark> {
+    return await applyOrderMark(this, props)
+  }
+
+  /** See `tryMarkPrivateReply` in `./markers`. */
+  async tryMarkPrivateReply(
+    props: Parameters<typeof tryMarkPrivateReply>[1],
+  ): ReturnType<typeof tryMarkPrivateReply> {
+    return await tryMarkPrivateReply(this, props)
+  }
+
+  /** See `clearPrivateReplyAttempt` in `./markers`. */
+  async clearPrivateReplyAttempt(
+    props: Parameters<typeof clearPrivateReplyAttempt>[1],
+  ): ReturnType<typeof clearPrivateReplyAttempt> {
+    return await clearPrivateReplyAttempt(this, props)
   }
 
   // ─── Bot state helpers ───────────────────────────────────────────────────
 
   async disableBotState(
     props: ReopenWindowOption & {
+      botPauseReason: ConversationBotPauseReason
+      botPauseDuration?: BotPauseDuration
       workspaceId: string
       conversations: { id: string; contactId: string }[]
       userId?: string
       triggerContext: TriggerContext
       tx?: DatabaseClient
     },
-  ): Promise<void> {
-    await this.updateBotEnabled({
+  ): Promise<ConversationBotState[]> {
+    const updated = await this.updateBotEnabled({
       workspaceId: props.workspaceId,
       ids: props.conversations.map((c) => c.id),
       botEnabled: false,
+      botPauseReason: props.botPauseReason,
+      botPauseDuration: props.botPauseDuration,
       reopenUnansweredHumanReplyWindow: props.reopenUnansweredHumanReplyWindow,
       tx: props.tx,
     })
@@ -2713,6 +3245,7 @@ class ConversationService extends BaseService {
         metadata: { triggerContext: props.triggerContext },
       })
     }
+    return updated
   }
 
   async enableBotState(props: {
@@ -2721,8 +3254,8 @@ class ConversationService extends BaseService {
     userId?: string
     triggerContext: TriggerContext
     tx?: DatabaseClient
-  }): Promise<void> {
-    await this.updateBotEnabled({
+  }): Promise<ConversationBotState[]> {
+    const updated = await this.updateBotEnabled({
       workspaceId: props.workspaceId,
       ids: props.conversations.map((c) => c.id),
       botEnabled: true,
@@ -2751,29 +3284,30 @@ class ConversationService extends BaseService {
         metadata: { triggerContext: props.triggerContext },
       })
     }
+    return updated
   }
 
-  async setBotEnabledByIds(props: {
-    workspaceId: string
-    ids: string[]
-    botEnabled: boolean
-    userId?: string
-    triggerContext: TriggerContext
-    tx?: DatabaseClient
-  }): Promise<void> {
-    const { workspaceId, ids, botEnabled, userId, triggerContext, tx } = props
+  async setBotEnabledByIds(
+    props: {
+      workspaceId: string
+      ids: string[]
+      userId?: string
+      triggerContext: TriggerContext
+      tx?: DatabaseClient
+    } & (
+      | { botEnabled: true }
+      | {
+          botEnabled: false
+          botPauseReason: ConversationBotPauseReason
+          botPauseDuration?: BotPauseDuration
+        }
+    ),
+  ): Promise<ConversationBotState[]> {
+    const { workspaceId, ids, userId, triggerContext, tx } = props
     const conversations = await this.findManyByIds({ workspaceId, ids, tx })
 
-    if (botEnabled) {
-      await this.enableBotState({
-        workspaceId,
-        conversations,
-        userId,
-        triggerContext,
-        tx,
-      })
-    } else {
-      await this.disableBotState({
+    if (props.botEnabled) {
+      return await this.enableBotState({
         workspaceId,
         conversations,
         userId,
@@ -2781,6 +3315,15 @@ class ConversationService extends BaseService {
         tx,
       })
     }
+    return await this.disableBotState({
+      workspaceId,
+      botPauseReason: props.botPauseReason,
+      botPauseDuration: props.botPauseDuration,
+      conversations,
+      userId,
+      triggerContext,
+      tx,
+    })
   }
 
   async ensureActive(
@@ -2909,7 +3452,9 @@ class ConversationService extends BaseService {
    * Inbound-message activity write — owns the transaction: contact-inbox
    * tracking update, an optional contact location write, and the
    * conversation's `lastActivityAt` advance (via `updateFlowStepState`
-   * instead of a raw `tx.update`). Moved from
+   * instead of a raw `tx.update`), which also reads back the conversation's
+   * current `archivedAt` (RETURNING, no extra statement) for the reopen
+   * decision. Moved from
    * `received-message.ts`'s `persistNewMessageSideEffects`.
    *
    * NOTE: `updateFlowStepState`'s WHERE includes `workspaceId` — the raw
@@ -2931,12 +3476,27 @@ class ConversationService extends BaseService {
     contactRepliedAt?: Date
     /**
      * Native-app outgoing echo (a human replied outside the product): closes
-     * the DM waiting window without emitting a response event.
+     * the DM waiting window and records the human reply (`adminRepliedAt`)
+     * without emitting a response event.
      */
     isExternalHumanEcho?: boolean
     /** Id of the message carrying `tracking.referral`; keys the ad touch it logs. */
     referralEventKey?: string
-  }): Promise<ContactInboxTrackingInvalidation | null> {
+    /** Comment conversations: whether the commented post was live; unknown is left out. */
+    sourcePostLiveState?: ConversationSourcePostLiveState
+    /**
+     * Dictionary ids of a webchat visitor's page and campaign parameters,
+     * resolved by the caller before this transaction (`webTouchService`);
+     * recorded as the contact's web visits when the page set changed.
+     */
+    webTouches?: WebTouchReference[]
+    /**
+     * Set for a contact-authored message that may become the contact's origin
+     * (what its earliest direct message came through). Echoes, agent, bot and
+     * system messages never pass it.
+     */
+    origin?: InboundOriginInput
+  }): Promise<InboundActivityResult> {
     const {
       workspaceId,
       conversationId,
@@ -2945,10 +3505,13 @@ class ConversationService extends BaseService {
       tracking,
       contactLocation,
       referralEventKey,
+      webTouches,
+      origin,
       at,
       contactLastReadAt,
       contactRepliedAt,
       isExternalHumanEcho,
+      sourcePostLiveState,
     } = props
     const humanReplyWindow = resolveInboundWindow({
       at,
@@ -2957,6 +3520,7 @@ class ConversationService extends BaseService {
     })
 
     return await db.transaction(async (tx) => {
+      let adActivity: ContactActivityEntry[] = []
       const invalidation = await contactInboxService.updateTracking({
         tx,
         contactInboxId,
@@ -2966,6 +3530,9 @@ class ConversationService extends BaseService {
         referralOccurrence: referralEventKey
           ? { occurredAt: at, eventKey: referralEventKey }
           : undefined,
+        onAdActivity: (entries) => {
+          adActivity = entries
+        },
       })
 
       if (contactLocation) {
@@ -2976,17 +3543,63 @@ class ConversationService extends BaseService {
         )
       }
 
-      await this.updateFlowStepState({
+      // Read before the UPDATE below moves `firstCustomerMessageAt`.
+      const originCandidate =
+        origin && contactRepliedAt ? { ...origin, at: contactRepliedAt } : null
+      const originMode = originCandidate
+        ? await contactOriginService.decide({
+            at: originCandidate.at,
+            conversation: originCandidate.conversation,
+            conversationId,
+            tx,
+            workspaceId,
+          })
+        : null
+
+      const conversationRow = await this.updateFlowStepState({
         tx,
         workspaceId,
         conversationId,
         lastActivityAt: at,
+        returnArchivedAt: true,
         ...(contactLastReadAt ? { contactLastReadAt } : {}),
-        ...(contactRepliedAt ? { contactRepliedAt } : {}),
+        ...(contactRepliedAt
+          ? {
+              contactRepliedAt,
+              firstCustomerMessageAt: contactRepliedAt,
+            }
+          : {}),
+        ...(isExternalHumanEcho ? { adminRepliedAt: at } : {}),
         ...(humanReplyWindow ? { humanReplyWindow } : {}),
+        ...(sourcePostLiveState ? { sourcePostLiveState } : {}),
       })
 
-      return invalidation
+      if (webTouches?.length) {
+        await webTouchService.record({
+          contactId,
+          occurredAt: at,
+          references: webTouches,
+          tx,
+          workspaceId,
+        })
+      }
+
+      if (originCandidate && originMode) {
+        await contactOriginService.apply({
+          adActivity,
+          at: originCandidate.at,
+          contactId,
+          mode: originMode,
+          tx,
+          webTouches: originCandidate.webTouches ?? [],
+          workspaceId,
+        })
+      }
+
+      return {
+        trackingInvalidation: invalidation,
+        archivedAt: conversationRow?.archivedAt ?? null,
+      }
     })
   }
 
@@ -3167,9 +3780,44 @@ class ConversationService extends BaseService {
   }): Promise<ConversationModel | undefined> {
     const { tx = db, workspaceId, contactId } = props
     return await tx.query.conversationModel.findFirst({
-      where: { contactId, workspaceId },
+      where: {
+        contactId,
+        workspaceId,
+        RAW: (table) => sql`NOT ${isReviewConversationSql(table.sourceId)}`,
+      },
       orderBy: { createdAt: "desc" },
     })
+  }
+
+  /**
+   * `send-flow-direct.ts`: the conversation a flow / sequence runs in when the
+   * caller only has the contact. Same selector as `findBy({ contactId,
+   * workspaceId })` (any row, no ordering), review threads excluded. Cached like
+   * `findBy` (same tag, so a change or delete of the row invalidates it) but
+   * under its own key: `findBy`'s key cannot tell this selector from its own,
+   * and its cached row may be a review thread.
+   */
+  async findAnyNonReviewByContact(props: {
+    contactId: string
+    workspaceId: string
+    tx?: DatabaseClient
+  }): Promise<ConversationModel | undefined> {
+    const { tx = db, contactId, workspaceId } = props
+    return await withCache(
+      `${this.cachePrefix}:anyNonReviewByContact:${workspaceId}:${contactId}`,
+      async () =>
+        await tx.query.conversationModel.findFirst({
+          where: {
+            contactId,
+            workspaceId,
+            RAW: (table) => sql`NOT ${isReviewConversationSql(table.sourceId)}`,
+          },
+        }),
+      {
+        dynamicTags: (result) =>
+          result ? [`${this.cachePrefix}:${result.id}`] : undefined,
+      },
+    )
   }
 }
 

@@ -21,12 +21,15 @@ import { ScrollArea } from "@chatbotx.io/ui/components/ui/scroll-area"
 import { DirectUploadButton } from "@chatbotx.io/ui/components/uploader/direct-upload-button"
 import { getMimeTypeFromFile } from "@chatbotx.io/ui/lib/file-types"
 import { cn } from "@chatbotx.io/ui/lib/utils"
+import { MAX_UPLOAD_FILE_BYTES } from "@chatbotx.io/utils/file-upload-limit"
 import {
   ChevronLeftIcon,
   FolderIcon,
   HeartIcon,
   Loader,
+  Maximize2Icon,
   MoreVerticalIcon,
+  PlayIcon,
   PlusIcon,
   SearchIcon,
   TimerIcon,
@@ -53,6 +56,7 @@ import { renameMediaLibraryFolderAction } from "../actions/rename-folder.action"
 import { toggleMediaLibraryFavouriteAction } from "../actions/toggle-favourite.action"
 import type { ListFilesResponse, ListFoldersResponse } from "../schema"
 import { FileTypeIcon } from "./file-type-icon"
+import { isViewableMedia, MediaViewer, type ViewedMedia } from "./media-viewer"
 
 type MediaFile = ListFilesResponse["data"][number]
 type MediaFolder = ListFoldersResponse["data"][number]
@@ -125,6 +129,22 @@ function FilePreview({
     )
   }
 
+  if (file.mimeType.startsWith("video/")) {
+    return (
+      <div className="relative h-[120px] w-full overflow-hidden rounded-md bg-muted">
+        {/* `#t`: a browser that shows nothing before playing draws this frame. */}
+        <video
+          aria-label={file.name}
+          className="size-full object-cover"
+          muted
+          playsInline
+          preload="metadata"
+          src={`${file.url}#t=0.1`}
+        />
+      </div>
+    )
+  }
+
   return (
     <div className="flex h-[120px] w-full items-center justify-center rounded-md bg-muted">
       <FileTypeIcon mimeType={file.mimeType} />
@@ -175,6 +195,7 @@ export function MediaLibraryDialog({
   const [bulkSelectMode, setBulkSelectMode] = useState(false)
   const [bulkDeleteConfirmOpen, setBulkDeleteConfirmOpen] = useState(false)
   const [isBulkDeleting, setIsBulkDeleting] = useState(false)
+  const [viewing, setViewing] = useState<ViewedMedia | null>(null)
 
   const activeFolderId =
     typeof activeSection === "object" ? activeSection.folderId : null
@@ -705,6 +726,31 @@ export function MediaLibraryDialog({
                           variant="ghost"
                         >
                           <FilePreview file={file} priority={index === 0} />
+                          {isViewableMedia(file.mimeType) ? (
+                            // biome-ignore lint/a11y/useKeyWithClickEvents: mouse-only secondary action, mirrors the codebase's existing pattern for nested actions inside a button
+                            // biome-ignore lint/a11y/useSemanticElements: a <button> can't nest inside the outer file-card <button>
+                            <div
+                              className={cn(
+                                "absolute top-[68px] left-1/2 flex size-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80",
+                                // A video always shows it can be played; a picture only offers to be enlarged.
+                                file.mimeType.startsWith("image/") &&
+                                  "opacity-0 group-hover:opacity-100",
+                              )}
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                setViewing(file)
+                              }}
+                              role="button"
+                              tabIndex={0}
+                              title={tActions("view")}
+                            >
+                              {file.mimeType.startsWith("video/") ? (
+                                <PlayIcon className="size-4 fill-current" />
+                              ) : (
+                                <Maximize2Icon className="size-4" />
+                              )}
+                            </div>
+                          ) : null}
                           <p className="mt-1 truncate text-muted-foreground text-xs">
                             {file.name}
                           </p>
@@ -790,7 +836,7 @@ export function MediaLibraryDialog({
                     : "image/png,image/jpeg,image/gif,video/mp4,audio/*,application/*"
                 }
                 label={t("upload")}
-                maxSize={52_428_800} // 50MB
+                maxSize={MAX_UPLOAD_FILE_BYTES}
                 multiple
                 onUploadError={(error, file) => {
                   toast.error(t("uploadFailed", { name: file.name }), {
@@ -806,9 +852,19 @@ export function MediaLibraryDialog({
                     mimeType,
                     size: file.size,
                   })
-                  if (result?.data) {
-                    onFileCreated?.({ ...result.data, url: publicUrl })
+                  const created = result?.data
+                  if (!created) {
+                    return
                   }
+                  if ("mediaLibraryFileInvalid" in created) {
+                    toast.error(t("uploadFailed", { name: file.name }), {
+                      description: t(
+                        `fileInvalid.${created.mediaLibraryFileInvalid.reason}`,
+                      ),
+                    })
+                    return
+                  }
+                  onFileCreated?.({ ...created, url: publicUrl })
                 }}
                 uploadPath={`${uploadPath ?? `public/space/${workspaceId}/media-library`}${activeFolderId ? `/${activeFolderId}` : ""}`}
                 workspaceId={workspaceId}
@@ -827,6 +883,8 @@ export function MediaLibraryDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <MediaViewer file={viewing} onClose={() => setViewing(null)} />
 
       {/* Delete folder confirm */}
       <Dialog

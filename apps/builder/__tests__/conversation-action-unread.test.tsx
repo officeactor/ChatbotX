@@ -29,14 +29,24 @@ vi.mock("@/features/conversations/hooks/use-conversation-id-param", () => ({
 const storeState = {
   activeConversationId: null as string | null,
   setActiveConversationId: vi.fn(),
+  // No leave rule by default: the action runs at once.
+  leaveActiveConversation: vi.fn((run: () => void) => run()),
   markManuallyUnread: vi.fn(),
   clearManuallyUnread: vi.fn(),
   applyUnreadResult: vi.fn(),
+  applyMembership: vi.fn(),
+  retainedConversationId: null as string | null,
+  isRetainedConversationCarried: false,
+  filters: {} as Record<string, unknown>,
 }
-vi.mock("@/features/chat/store/chat-store-provider", () => ({
-  useChatStore: (selector: (state: typeof storeState) => unknown) =>
-    selector(storeState),
-}))
+vi.mock("@/features/chat/store/chat-store-provider", async () => {
+  const { createContext } = await import("react")
+  return {
+    ChatStoreContext: createContext({ getState: () => storeState }),
+    useChatStore: (selector: (state: typeof storeState) => unknown) =>
+      selector(storeState),
+  }
+})
 
 const { useMarkConversationUnread } = await import(
   "@/features/conversations/hooks/use-mark-conversation-unread"
@@ -84,6 +94,9 @@ describe("useMarkConversationUnread", () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
     vi.clearAllMocks()
     storeState.activeConversationId = null
+    storeState.retainedConversationId = null
+    storeState.isRetainedConversationCarried = false
+    storeState.filters = {}
     inFlightReadByConversationId.clear()
     container = document.createElement("div")
     document.body.appendChild(container)
@@ -150,6 +163,79 @@ describe("useMarkConversationUnread", () => {
     expect(toastMock.error).not.toHaveBeenCalled()
   })
 
+  test("removes the handed-back kept row when the write fails", async () => {
+    storeState.retainedConversationId = "conversation-1"
+    renderHarness()
+    executeAsyncMock.mockResolvedValue({ serverError: "nope" })
+
+    await markAsUnread()
+
+    expect(storeState.applyMembership).toHaveBeenCalledWith(
+      ["conversation-1"],
+      [],
+    )
+  })
+
+  test("a carried row was never handed back, so a failed write has nothing to remove", async () => {
+    storeState.retainedConversationId = "conversation-1"
+    storeState.isRetainedConversationCarried = true
+    renderHarness()
+    executeAsyncMock.mockResolvedValue({ serverError: "nope" })
+
+    await markAsUnread()
+
+    expect(storeState.applyMembership).not.toHaveBeenCalled()
+  })
+
+  test("removes the handed-back kept row when the write cannot reach the server", async () => {
+    storeState.retainedConversationId = "conversation-1"
+    renderHarness()
+    executeAsyncMock.mockRejectedValue(new Error("offline"))
+
+    await markAsUnread()
+
+    expect(storeState.applyMembership).toHaveBeenCalledWith(
+      ["conversation-1"],
+      [],
+    )
+  })
+
+  test("leaves the row alone when the filters changed before the write failed", async () => {
+    storeState.retainedConversationId = "conversation-1"
+    renderHarness()
+    const result = deferred<UnreadResult>()
+    executeAsyncMock.mockReturnValue(result.promise)
+
+    const write = markAsUnread()
+    storeState.filters = { tags: ["unread"] }
+    result.resolve({ serverError: "nope" })
+    await write
+
+    expect(storeState.applyMembership).not.toHaveBeenCalled()
+  })
+
+  test("leaves the row alone when the conversation is open again when the write fails", async () => {
+    storeState.retainedConversationId = "conversation-1"
+    renderHarness()
+    const result = deferred<UnreadResult>()
+    executeAsyncMock.mockReturnValue(result.promise)
+
+    const write = markAsUnread()
+    storeState.activeConversationId = "conversation-1"
+    result.resolve({ serverError: "nope" })
+    await write
+
+    expect(storeState.applyMembership).not.toHaveBeenCalled()
+  })
+
+  test("leaves a row that was not kept alone when the write fails", async () => {
+    executeAsyncMock.mockResolvedValue({ serverError: "nope" })
+
+    await markAsUnread()
+
+    expect(storeState.applyMembership).not.toHaveBeenCalled()
+  })
+
   // The menu lives in a virtualized row that may unmount before the server
   // answers; the outcome must not depend on it, so it is settled in the
   // promise chain rather than in the hook's React callbacks.
@@ -180,9 +266,63 @@ describe("useMarkConversationUnread", () => {
 
     const write = markAsUnread()
 
-    expect(storeState.setActiveConversationId).toHaveBeenCalledWith(null)
+    expect(storeState.setActiveConversationId).toHaveBeenCalledWith(null, {
+      discardDraft: true,
+    })
     expect(conversationIdParamMock.clear).toHaveBeenCalledTimes(1)
     await write
+  })
+
+  // With a draft that the close would lose, the leave confirm holds the whole
+  // operation: Stay leaves no pin and no write behind, so the thread that
+  // stays open keeps reading on interaction.
+  describe("when the leave confirm holds the open conversation", () => {
+    let runHeld: (() => void) | null = null
+    beforeEach(() => {
+      runHeld = null
+      storeState.leaveActiveConversation.mockImplementationOnce((run) => {
+        runHeld = run
+      })
+      storeState.activeConversationId = "conversation-1"
+      renderHarness()
+      executeAsyncMock.mockResolvedValue({ data: { agentLastReadAt: null } })
+    })
+
+    test("nothing is pinned or written before the answer (Stay)", async () => {
+      await markAsUnread()
+
+      expect(runHeld).not.toBeNull()
+      expect(storeState.markManuallyUnread).not.toHaveBeenCalled()
+      expect(executeAsyncMock).not.toHaveBeenCalled()
+      expect(storeState.setActiveConversationId).not.toHaveBeenCalled()
+      expect(conversationIdParamMock.clear).not.toHaveBeenCalled()
+    })
+
+    test("Leave pins, writes and closes once without asking again", async () => {
+      await markAsUnread()
+
+      runHeld?.()
+      await waitForPendingUnread("conversation-1")
+
+      expect(storeState.markManuallyUnread).toHaveBeenCalledTimes(1)
+      expect(executeAsyncMock).toHaveBeenCalledTimes(1)
+      expect(storeState.setActiveConversationId).toHaveBeenCalledTimes(1)
+      expect(storeState.setActiveConversationId).toHaveBeenCalledWith(null, {
+        discardDraft: true,
+      })
+      expect(conversationIdParamMock.clear).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  test("a conversation that is not open never goes through the leave confirm", async () => {
+    storeState.activeConversationId = "conversation-2"
+    renderHarness()
+    executeAsyncMock.mockResolvedValue({ data: { agentLastReadAt: null } })
+
+    await markAsUnread()
+
+    expect(storeState.leaveActiveConversation).not.toHaveBeenCalled()
+    expect(storeState.markManuallyUnread).toHaveBeenCalledTimes(1)
   })
 
   test("pins before closing so the leave path cannot read the thread back", async () => {

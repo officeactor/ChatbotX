@@ -1,5 +1,6 @@
 import { contactService } from "@chatbotx.io/business"
 import { getAuditActor } from "@chatbotx.io/business/audit"
+import { notFoundException } from "@chatbotx.io/business/errors"
 import { importService } from "@chatbotx.io/business/import"
 import { contactSources, genderTypes } from "@chatbotx.io/database/partials"
 import { z } from "zod"
@@ -12,16 +13,19 @@ import {
   possibleErrorsOnListingResource,
   possibleErrorsOnMutatingResource,
   possibleErrorsOnStartingContactImport,
+  possibleErrorsOnUpdatingContact,
   possibleErrorsOnUpsertingContact,
-  possibleErrorsOnWritingContactFields,
 } from "@/lib/orpc/orpc-error-helper"
 import { publicContactIdentifier } from "@/lib/public-api/contact-identifier"
 import {
+  assertMayUpsertContactForCaller,
+  callerCanViewEmailAndPhone,
   contactIdFor,
   contactScopeForCaller,
   maskContactForCaller,
 } from "@/lib/public-api/member-scope"
 import { workspaceTokenAuthAPIForScope } from "@/orpc"
+import { CONTACTS_SEARCH_TOKEN_PATH } from "../../lib/api-paths"
 import { withContactInboxProfiles } from "../../lib/contact-inbox-profiles"
 import { resolveContactAvatars } from "../../queries/resolve-contact-avatars"
 import {
@@ -37,6 +41,7 @@ import {
   countContactsPublicResponse,
   importContactsPublicResponse,
   listContactsPublicRequest,
+  updateContactPublicRequest,
 } from "../../schema/public/crud"
 import {
   contactResponse,
@@ -61,7 +66,7 @@ export const contactsCrudPublicRouter = {
       path: "/v1/contacts",
       summary: "List contacts",
       description:
-        "Use this to find contacts by name, keyword, or filter before inspecting one with `contacts.get` or sending a message with `contacts.sendMessage`. Supports `include` and `withCount` to shape the response. Call `contacts.listFilterFields` first to discover `contactFilter` fields, including custom fields.",
+        "Use this to find contacts by name, keyword, or filter before inspecting one with `contacts.get` or sending a message with `contacts.sendMessage`. Supports `include` and `withCount` to shape the response. Call `contacts.listFilterFields` first to discover `contactFilter` fields, including custom fields. Look a contact up by `contactId` or a channel id (WhatsApp ID, BSUID, PSID, IGSID, ...) with those filter fields. For a long filter (many ids) use `contacts.search`, which takes it in the request body.",
       tags: ["Contacts"],
       spec: mcpSpec({
         destructiveHint: false,
@@ -93,19 +98,17 @@ export const contactsCrudPublicRouter = {
       }
     }),
 
-  // Deprecated — use `contacts.list` instead (same filter shape, as a
-  // query-string request). Kept for backward compatibility with the
-  // pre-consolidation `/search` path; hidden from MCP/CLI tool listings.
+  // The route for long filters: the same filter as `contacts.list`, in the
+  // request body, so e.g. `in` with hundreds of ids is not capped by URL length.
   search: workspaceTokenAuthAPI
     .route({
       method: "POST",
-      path: "/v1/contacts/search",
+      path: CONTACTS_SEARCH_TOKEN_PATH,
       summary: "Search contacts with filter body",
       description:
-        "Deprecated — `contacts.list` accepts the identical `contactFilter` shape as a query-string request; this POST-with-body variant is kept only for callers that have not migrated.",
+        "Use this instead of `contacts.list` when the `contactFilter` is long, for example an `in` condition on `contactId` or a channel id such as `whatsappId` with hundreds of values (up to 500 per condition). Takes the identical `contactFilter` shape in the request body instead of the query string, and supports `include` and `withCount` the same way.",
       spec: mcpSpec({ hitlPolicy: "none", readOnlyHint: true }),
       tags: ["Contacts"],
-      deprecated: true,
     })
     .input(listContactsPublicRequest)
     .output(listContactsResponse)
@@ -212,11 +215,15 @@ export const contactsCrudPublicRouter = {
       const { contact } = await contactService.createWithInbox({
         workspaceId: context.workspace.id,
         input,
+        canViewEmailAndPhone: callerCanViewEmailAndPhone(context),
       })
-      return await contactService.findPublicContactOrFail({
-        id: contact.id,
-        workspaceId: context.workspace.id,
-      })
+      return maskContactForCaller(
+        context,
+        await contactService.findPublicContactOrFail({
+          id: contact.id,
+          workspaceId: context.workspace.id,
+        }),
+      )
     }),
 
   // Deprecated — use `contacts.list` with a `contactFilter` instead. Kept
@@ -235,13 +242,27 @@ export const contactsCrudPublicRouter = {
     .input(publicListContactsByCustomFieldRequest)
     .output(publicListContactsResponse)
     .errors(possibleErrorsOnListingResource)
-    .handler(
-      async ({ context, input }) =>
-        await contactService.listByCustomFieldValue({
-          ...input,
-          workspaceId: context.workspace.id,
-        }),
-    ),
+    .handler(async ({ context, input }) => {
+      // `email` / `phone` are lookups by a value a member without
+      // `emailAndPhone` may not see: the same 404 a miss gets.
+      if (
+        !callerCanViewEmailAndPhone(context) &&
+        (input.customFieldId === "email" || input.customFieldId === "phone")
+      ) {
+        throw notFoundException("Contact not found")
+      }
+      const result = await contactService.listByCustomFieldValue({
+        ...input,
+        workspaceId: context.workspace.id,
+        scope: await contactScopeForCaller(context),
+      })
+      return {
+        ...result,
+        data: result.data.map((contact) =>
+          maskContactForCaller(context, contact),
+        ),
+      }
+    }),
 
   import: workspaceTokenAuthAPI
     .route({
@@ -276,7 +297,7 @@ export const contactsCrudPublicRouter = {
       path: "/v1/contacts/{identifier}",
       summary: "Update contact fields",
       description:
-        "Overwrites the given standard and/or custom fields on the contact identified by `identifier`; fields omitted from the body are left unchanged. Keys that are not a standard field or a custom field id of this workspace are ignored.",
+        'Overwrites the given standard and/or custom fields on the contact identified by `identifier`; fields omitted from the body are left unchanged. Keys that are not a standard field or a custom field id of this workspace are ignored. The key `smsOptIn` (`"true"` or `"false"`, anything else is a 422) records the contact\'s SMS consent; nothing is sent over SMS to a contact until they are opted in.',
       successStatus: 204,
       tags: ["Contacts"],
     })
@@ -285,15 +306,32 @@ export const contactsCrudPublicRouter = {
         .object({
           identifier: publicContactIdentifier,
         })
-        .and(updateContactFieldRequest),
+        .and(updateContactPublicRequest),
     )
-    .errors(possibleErrorsOnWritingContactFields)
+    .errors(possibleErrorsOnUpdatingContact)
     .handler(async ({ context, input }) => {
-      const { identifier, ...fields } = input
+      const { identifier, smsOptIn, ...fields } = input
       const contactId = await contactIdFor(context, identifier)
+      if (smsOptIn !== undefined) {
+        await contactService.setSmsOptIn({
+          workspaceId: context.workspace.id,
+          id: contactId,
+          value: smsOptIn === "true",
+          source: "publicApi",
+          actor: { apiTokenId: context.apiToken?.id },
+        })
+      }
+      if (smsOptIn !== undefined && Object.keys(fields).length === 0) {
+        return
+      }
       await contactService.updateFieldsAndCustomFields(
-        { workspaceId: context.workspace.id, id: contactId },
+        {
+          workspaceId: context.workspace.id,
+          id: contactId,
+          canViewEmailAndPhone: callerCanViewEmailAndPhone(context),
+        },
         fields,
+        "operatorEntered",
       )
     }),
 
@@ -318,13 +356,18 @@ export const contactsCrudPublicRouter = {
         })
         .and(updateContactFieldRequest),
     )
-    .errors(possibleErrorsOnMutatingResource)
+    .errors(possibleErrorsOnUpdatingContact)
     .handler(async ({ context, input }) => {
       const { identifier, ...fields } = input
       const contactId = await contactIdFor(context, identifier)
       await contactService.updateFieldsAndCustomFields(
-        { workspaceId: context.workspace.id, id: contactId },
+        {
+          workspaceId: context.workspace.id,
+          id: contactId,
+          canViewEmailAndPhone: callerCanViewEmailAndPhone(context),
+        },
         fields,
+        "operatorEntered",
       )
     }),
 
@@ -450,11 +493,13 @@ export const contactsCrudPublicRouter = {
     .handler(async ({ context, input }) => {
       const workspaceId = context.workspace.id
       const { identifier, avatar, ...fields } = input
+      await assertMayUpsertContactForCaller(context, identifier)
 
       const { contact } = await contactService.upsertByIdentifier({
         workspaceId,
         identifier,
         avatar,
+        canViewEmailAndPhone: callerCanViewEmailAndPhone(context),
         source: contactSources.enum.api,
         data: {
           ...(fields.firstName !== undefined && {
@@ -469,9 +514,12 @@ export const contactsCrudPublicRouter = {
         },
       })
 
-      return await contactService.findPublicContactOrFail({
-        id: contact.id,
-        workspaceId,
-      })
+      return maskContactForCaller(
+        context,
+        await contactService.findPublicContactOrFail({
+          id: contact.id,
+          workspaceId,
+        }),
+      )
     }),
 }

@@ -12,10 +12,26 @@ export const HEAVY_WORKSPACE_TABLES = [
   "MetaCapiEvent",
   "AdsConversionEvent",
   "GoogleAdsConversionEvent",
+  "TiktokConversionEvent",
+  // Ordinary rollup tables of the conversion history (the raw rows are a
+  // hypertable, purged below): keyset-drained like the tables above.
+  "ConversionDailyStat",
+  "ConversionStatDirty",
+  "ConversionStatClaim",
+  // Replay keys of the Meta events (up to 92 days of keyed sends and import rows).
+  "ConversionIdempotencyKey",
+  // The order de-dup ledger: one row per (destination, order, event), drained
+  // before the orders it cascades from.
+  "ConversionOrderOccurrence",
+  // Per-contact conversion summary: cascades from Contact too, but is drained
+  // here in bounded keyset slices before the contacts go.
+  "ContactConversion",
   // Parent of the two conversion tables (SET NULL), so it drains after them.
   "ContactReferralEvent",
   "LeaderboardAuditLog",
   "LeaderboardParticipant",
+  // One short link per (tool, contact inbox | contact) a flow ever sent.
+  "ShortLink",
   "AIConversationEmbedding",
   "AIEmbedding",
   // Items before their run; mappings can reach tens of thousands per page.
@@ -33,12 +49,18 @@ export const HEAVY_WORKSPACE_TABLES = [
   // SET NULL, the series' is CASCADE), before the posts themselves.
   "SocialPostRecurrenceOccurrence",
   "SocialPostRecurrence",
+  // AI content plans: up to 30 lines each and never trimmed. Lines before their
+  // plan (CASCADE), both before the posts (a line's post link is SET NULL), so
+  // the post drain below sets no line to null one by one.
+  "SocialPostPlanItem",
+  "SocialPostPlan",
   // The dependents of a publish destination that cascade from it (feed members,
-  // target-set members, the posting schedule): drained in bounded batches before
+  // target-set members, the posting schedule, the AI profile): drained in bounded batches before
   // the targets and the binding, so the binding's own delete cascades nothing large.
   "SocialPostFeedDestination",
   "SocialPostTargetSetDestination",
   "PublishDestinationSchedule",
+  "PublishDestinationProfile",
   // Target media cascades from its target; targets drain before their
   // destination (RESTRICT) and before the post (CASCADE).
   // Parts cascade from their target too and drain first: a long thread is the
@@ -55,10 +77,16 @@ export const HEAVY_WORKSPACE_TABLES = [
   // Up to 10,000 per workspace; the post link is SET NULL, so order is free,
   // but draining them here keeps the final cascade small.
   "SocialPost",
+  // Provider reviews: one row per review the provider reported, with no FK
+  // to the conversations that anchor on it. Bounded batches by `workspaceId`
+  // through `Review_workspaceId_createdAt_id_idx`; both FKs are indexed.
+  "Review",
   // Every post of every connected page is synced (backfill), so this is a
   // high-volume table. Its topic links drain earlier (partitioned stage); the
   // targets that point at it (SET NULL) drained above, so no per-row SET NULL.
   "ChannelPost",
+  // Every AI image or video ever asked for, never trimmed; no table points at it.
+  "AiMediaJob",
   // Child of Conversation (cascade), so it drains before it.
   "MessageTranslation",
   // Child of Conversation (cascade), so it drains before it.
@@ -112,6 +140,13 @@ export const PARTITIONED_WORKSPACE_TABLES = [
     table: "ContactInfoCapture",
   },
   {
+    // No FKs: a workspace's page and campaign-parameter dictionary. Nothing
+    // in it points back at the workspace's other rows, so it drains in any order.
+    primaryKey: ["workspaceId", "id"],
+    selector: "workspace",
+    table: "ContactActivityTextReference",
+  },
+  {
     primaryKey: ["workspaceId", "hourBucket", "contactInboxId"],
     selector: "workspace",
     table: "ContactActiveHourly",
@@ -136,6 +171,8 @@ export const WORKSPACE_ANALYTICS_HYPERTABLES = [
   "AnalyticsContactEvent",
   "AnalyticsConversationEvent",
   "AnalyticsMessageEvent",
+  // Conversion history (13 months, `occurredAt` like the analytics tables).
+  "ConversionEvent",
 ] as const
 export const NO_FK_WORKSPACE_TABLES = [
   {
@@ -164,6 +201,10 @@ export const NO_FK_WORKSPACE_TABLES = [
   },
   {
     stage: "partitioned",
+    table: "ContactActivityTextReference",
+  },
+  {
+    stage: "partitioned",
     table: "ContactActiveHourly",
   },
   {
@@ -185,6 +226,9 @@ export const NO_FK_WORKSPACE_TABLES = [
   },
   { stage: "hypertable", table: "Message" },
   { stage: "hypertable", table: "Attachment" },
+  // Plain table (one row per conversation) kept by a Message trigger; drained
+  // after the hypertable above so no trigger can recreate a row mid-purge.
+  { stage: "ctid", table: "ConversationMessageFloor" },
   { stage: "retainedBilling", table: "WorkspaceMac" },
   {
     stage: "retainedBilling",

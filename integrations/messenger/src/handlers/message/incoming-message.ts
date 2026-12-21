@@ -23,7 +23,12 @@ import {
 } from "@chatbotx.io/utils/referral"
 import { z } from "zod"
 import { getMessageAttachmentEntity } from "../../apis/attachment"
+import { getMessageShares } from "../../apis/message"
 import { MessengerException } from "../../exception"
+import {
+  type ChannelOrder,
+  recognizeChannelOrder,
+} from "../../lib/channel-order"
 import { messengerTimestampToOccurredAt } from "../../lib/conversation-routing"
 import { type MessengerEcho, parseEcho } from "../../lib/echo"
 import { logger } from "../../lib/logger"
@@ -44,7 +49,7 @@ const toIncomingAttachment = (
   ctx: Context<MessengerAuthValue>,
   attachment: Parameters<typeof getMessageAttachmentEntity>[0]["attachment"],
 ): Promise<IncomingAttachment | undefined> => {
-  const url = attachment.payload.url
+  const url = attachment.payload?.url
   const pending =
     url &&
     isDeferrableAttachmentType(attachment.type) &&
@@ -69,10 +74,31 @@ const getMessageAttachments = async (
     // Facebook can send the same sticker/attachment twice in one message's
     // attachments array (same payload.url repeated) — dedupe before
     // downloading, otherwise it gets uploaded and stored as two attachments.
+    // During Meta's sticker transition a sticker also arrives as an `image`
+    // attachment with the same sticker_id: keep only the `sticker` one.
+    const stickers = message.attachments.filter(
+      (attachment) => attachment.type === "sticker",
+    )
     const seenUrls = new Set<string>()
     const uniqueAttachments = message.attachments.filter((attachment) => {
-      const url = attachment.payload.url
-      if (!url || seenUrls.has(url)) {
+      const url = attachment.payload?.url
+      if (!url) {
+        return false
+      }
+      if (
+        attachment.type === "image" &&
+        stickers.some(
+          (sticker) =>
+            Boolean(sticker.payload?.url) &&
+            ((attachment.payload?.sticker_id != null &&
+              String(attachment.payload.sticker_id) ===
+                String(sticker.payload?.sticker_id)) ||
+              url === sticker.payload?.url),
+        )
+      ) {
+        return false
+      }
+      if (seenUrls.has(url)) {
         return false
       }
       seenUrls.add(url)
@@ -99,11 +125,45 @@ const getMessageAttachments = async (
   }
 }
 
+/** A Page echo that is only a bare `fallback`: how Business Suite delivers an order. */
+const isBareFallbackEcho = (message: MessengerMessage): boolean => {
+  const [only, ...rest] = message.attachments ?? []
+  return (
+    message.is_echo === true &&
+    !message.text &&
+    rest.length === 0 &&
+    only?.type === "fallback" &&
+    !only.payload &&
+    !only.url
+  )
+}
+
+/**
+ * Looks the message up on Graph and returns the order it describes. Any
+ * failure (timeout, 429, 5xx, permission, not found, unexpected reply) reads as
+ * "not an order", so the message is still saved. Only the mid and the error
+ * name are logged: never the token or the URL.
+ */
+const lookupChannelOrder = async (
+  ctx: Context<MessengerAuthValue>,
+  mid: string,
+): Promise<ChannelOrder | null> => {
+  try {
+    return recognizeChannelOrder(await getMessageShares({ ctx, mid }))
+  } catch (error) {
+    logger.warn(
+      { mid, err: error instanceof Error ? error.name : "unknown" },
+      "Messenger order lookup failed; saving the message without an order",
+    )
+    return null
+  }
+}
+
 const getMessageLocation = (message: MessengerMessage) => {
   const location = message.attachments?.find(
     (attachment) => attachment.type === "location",
   )
-  const coordinates = location?.payload.coordinates
+  const coordinates = location?.payload?.coordinates
   const latitude = coordinates?.latitude ?? coordinates?.lat
   const longitude = coordinates?.longitude ?? coordinates?.long
   if (latitude == null || longitude == null) {
@@ -298,6 +358,7 @@ const getMessageEntity = async (
   let referralSource: string | null = null
   let referral: MessageReferral | null = null
   let buttonTitle: string | null = null
+  let channelOrder: ReceivedMessageResult["channelOrder"] = null
 
   const echo = parseEcho(messaging.message)
   const sourceId =
@@ -308,20 +369,48 @@ const getMessageEntity = async (
     sourceId,
   }
 
-  if (messaging.message) {
+  if (messaging.message?.mid) {
     const location = getMessageLocation(messaging.message)
+    const attachments = await getMessageAttachments(ctx, messaging.message)
+    // Meta may send an attachment with no payload ("For unsupported shares
+    // made by users to your Page a `fallback` with no payload might be sent").
+    // Keep the message and its text, and flag the content as unsupported.
+    const unsupported = messaging.message.attachments?.find(
+      (attachment) => attachment.type !== "template" && !attachment.payload,
+    )
+    const text = resolveMessageText(messaging.message, echo)
     message = {
       sourceId: messaging.message.mid,
       messageType:
         messaging.sender.id === ctx.auth.metadata.pageId
           ? messageTypes.enum.outgoing
           : messageTypes.enum.incoming,
-      text: resolveMessageText(messaging.message, echo),
+      text,
       contentType: location
         ? contentTypes.enum.location
         : contentTypes.enum.text,
-      contentAttributes: location ?? undefined,
-      attachments: await getMessageAttachments(ctx, messaging.message),
+      contentAttributes: unsupported
+        ? {
+            ...location,
+            type: "unsupported_content",
+            channelContentType: unsupported.type,
+            ...(unsupported.title?.trim()
+              ? { title: unsupported.title.trim() }
+              : {}),
+          }
+        : (location ?? undefined),
+      attachments,
+    }
+    if (isBareFallbackEcho(messaging.message)) {
+      const order = await lookupChannelOrder(ctx, messaging.message.mid)
+      if (order) {
+        // The webhook's own time is that of the same message.
+        channelOrder = {
+          ...order,
+          createdAt: messengerTimestampToOccurredAt(messaging.timestamp),
+        }
+        message.contentAttributes = { type: "channel_order", ...order }
+      }
     }
     quickReplyAction = messaging.message.quick_reply?.payload ?? null
     buttonTitle = messaging.message.quick_reply?.title ?? null
@@ -351,12 +440,12 @@ const getMessageEntity = async (
     buttonTitle = messaging.postback.title
   }
 
-  // Meta delivers the SAME ad referral through three different slots depending
-  // on the thread's state, and only ever one of them per event:
+  // Meta delivers the SAME ad referral through three different slots, one per
+  // event. One click can still produce two events (a `messaging_referrals`,
+  // then the customer's message), so consumers must expect it twice:
   //   - `messaging.referral`          -> `messaging_referrals`, existing thread
-  //   - `messaging.message.referral`  -> `messages`, NEW thread opened by the
-  //                                      ad where the user sends a message
-  //                                      straight away (the common CTM/CTD case)
+  //   - `messaging.message.referral`  -> `messages`, the user sends a message
+  //                                      after clicking the ad
   //   - `messaging.postback.referral` -> NEW thread opened via Get Started
   // Resolving all three in one place (rather than assigning at each parse site)
   // keeps the precedence explicit: an explicit referral event outranks one that
@@ -414,6 +503,7 @@ const getMessageEntity = async (
         ? echoOrigins.enum.thirdParty
         : echo.origin,
     echoAppId: echo.appId,
+    channelOrder,
     ...(threadControl ? { threadControl } : {}),
   }
 }

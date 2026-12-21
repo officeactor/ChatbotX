@@ -22,6 +22,75 @@ export type ThreadControlRole = z.infer<typeof threadControlRoles>
 export const threadControlActions = z.enum(["take", "release", "pass"])
 export type ThreadControlAction = z.infer<typeof threadControlActions>
 
+/**
+ * Where the stored `threadOwnerRole` of a contact inbox came from. Only a
+ * `metaEvent` or an `ourAction` is proof of the owner; `inferredLiveEveryone`
+ * was guessed while the agent answered everyone.
+ */
+export const threadOwnerRoleSources = z.enum([
+  "metaEvent",
+  "ourAction",
+  "inferredLiveEveryone",
+])
+export type ThreadOwnerRoleSource = z.infer<typeof threadOwnerRoleSources>
+
+/** The stored owner label with where it came from and when it was last observed. */
+export type OwnerRoleProvenance = {
+  source: ThreadOwnerRoleSource
+  observedAt: Date
+}
+
+/** Why ChatbotX took a thread back automatically. */
+export const threadRecoveryReasons = z.enum(["agentOff", "testOnlyNoReply"])
+export type ThreadRecoveryReason = z.infer<typeof threadRecoveryReasons>
+
+/**
+ * Written with every automatic take: the reason, and the ownership version
+ * (`threadControlUpdatedAt`, ISO string as it went through JSON; `null` when the
+ * thread had never observed routing) of the thread that was taken. A replay is
+ * allowed only while the thread still carries our take.
+ */
+export const threadRecoverySchema = z.object({
+  recoveryReason: threadRecoveryReasons,
+  takenThreadControlUpdatedAt: z.string().nullable(),
+})
+export type ThreadRecovery = z.infer<typeof threadRecoverySchema>
+
+/**
+ * How the channel provider's business AI left an `owned` thread, kept for the
+ * length of that ownership episode: `turnedOff` = we took it back after the AI
+ * was confirmed off, `handedOver` = the AI handed it back to this app. `null` =
+ * neither (never AI-owned, or a different owner took it since).
+ */
+export const threadAiExitReasons = z.enum(["turnedOff", "handedOver"])
+export type ThreadAiExitReason = z.infer<typeof threadAiExitReasons>
+
+/**
+ * What a transition does to `threadAiExitReason`. The value is decided by the
+ * UPDATE itself from the row it replaces, so two interleaved writers can never
+ * apply an outcome computed from a row that has since changed:
+ * - an exact redelivery (same event, same time) keeps the stored value;
+ * - `keepWhileOwned`: activity on the thread keeps the stored value while the
+ *   current row is an unexpired owned thread, otherwise it clears;
+ * - `requiresStoredAiOwner`: the value is written only while the current row is
+ *   an unexpired standby held by an AI role that Meta or we named (a hand-back
+ *   whose payload named no previous owner), otherwise it clears;
+ * - otherwise `reason` is written as is (null clears).
+ */
+export type ThreadAiExitDecision = {
+  reason: ThreadAiExitReason | null
+  keepWhileOwned?: boolean
+  requiresStoredAiOwner?: boolean
+}
+
+/**
+ * Outcome of the "no reply seen" watch on a contact inbox: `pending` while the
+ * 5 minute window runs, then `autoTaken` (we took the thread) or `flagged`
+ * (a take was not allowed). `null` = no watch.
+ */
+export const aiReplyWatchOutcomes = z.enum(["pending", "autoTaken", "flagged"])
+export type AiReplyWatchOutcome = z.infer<typeof aiReplyWatchOutcomes>
+
 /** Meta caps the free-form handover `metadata` note at 2000 characters. */
 export const THREAD_CONTROL_METADATA_MAX_LENGTH = 2000
 
@@ -63,6 +132,12 @@ export const THREAD_CONTROL_TRANSITIONS: Record<
 
 /** A thread returns to idle after 24h of WhatsApp-user inactivity. */
 export const THREAD_IDLE_AFTER_MS = 24 * 60 * 60 * 1000
+/**
+ * Owner evidence older than this, measured from the customer's latest message,
+ * is no evidence (see `resolveTakeBackDecision`; the inbox filter's SQL twin is
+ * `isOwnerEvidenceFreshSql`).
+ */
+export const OWNER_EVIDENCE_WINDOW_MS = 24 * 60 * 60 * 1000
 /** An inbox counts as multi-responder while routing traffic was seen within this window. */
 export const THREAD_CONTROL_INBOX_ACTIVE_MS = 30 * 24 * 60 * 60 * 1000
 /** Refresh `Inbox.threadControlSeenAt` at most once per this interval. */
@@ -223,6 +298,12 @@ export const routingRolesSnapshotSchema = z.object({
   isStandby: z.boolean(),
   /** ISO time of the last successful check. */
   checkedAt: z.string(),
+  /**
+   * ISO time of the last FAILED check, kept beside the last good answer. A
+   * snapshot is fresh only while no failure is newer than `checkedAt`; the next
+   * successful check replaces the whole snapshot, so it clears itself.
+   */
+  lastSyncFailedAt: z.string().optional(),
 })
 export type RoutingRolesSnapshot = z.infer<typeof routingRolesSnapshotSchema>
 

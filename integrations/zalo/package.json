@@ -8,7 +8,6 @@
     "@chatbotx.io/logger": "workspace:*",
     "@chatbotx.io/sdk": "workspace:*",
     "@chatbotx.io/utils": "workspace:*",
-    "cross-fetch": "catalog:",
     "image-size": "catalog:",
     "ky": "catalog:",
     "remeda": "catalog:",
@@ -25,6 +24,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./schema": "./src/schema/index.ts",
+    "./zns": "./src/api/zns.ts",
     "./test-handlers": "./src/test-handlers.ts"
   },
   "scripts": {

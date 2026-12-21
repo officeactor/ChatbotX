@@ -9,7 +9,11 @@ import {
 import { createId } from "@chatbotx.io/utils"
 import {
   describePublishingRules,
+  inferContentType,
+  isInferredContentType,
   measureText,
+  optionsForContentType,
+  ruleFor,
 } from "@chatbotx.io/utils/post-publishing"
 import { BaseService } from "../base.service"
 import {
@@ -17,6 +21,12 @@ import {
   notFoundException,
   validationException,
 } from "../errors"
+import { assertNotAiSeriesTemplate } from "./ai-series-template"
+import {
+  API_TOKEN_CALLER,
+  gateCaller,
+  type PostCaller,
+} from "./approval-transitions"
 import { cancelScheduledPost } from "./cancel"
 import { cloneSocialPostInTx } from "./clone"
 import { evaluateContent } from "./evaluate"
@@ -45,6 +55,7 @@ import {
 } from "./plan"
 import type {
   CreateSocialPostInput,
+  PostWriteHook,
   SocialPostContentInput,
   SocialPostCursor,
   SocialPostDto,
@@ -60,6 +71,7 @@ export { MAX_SOCIAL_POST_TARGETS } from "./plan"
 export const SOCIAL_POST_NOT_EDITABLE_CODE = "socialPostNotEditable"
 export const SOCIAL_POST_NOT_DELETABLE_CODE = "socialPostNotDeletable"
 export const IDEMPOTENCY_KEY_CONFLICT_CODE = "socialPostKeyConflict"
+export const SOCIAL_POST_CHANGED_MEANWHILE_CODE = "socialPostChangedMeanwhile"
 const MAX_IDEMPOTENCY_KEY_LENGTH = 200
 
 const notEditable = () =>
@@ -83,10 +95,13 @@ class SocialPostService extends BaseService {
       return null
     }
     if (existing.idempotencyRequestHash !== hash) {
-      throw conflictException(
+      const conflict = conflictException(
         "This idempotency key was already used with a different request",
         IDEMPOTENCY_KEY_CONFLICT_CODE,
       )
+      // Where the post made with the key is.
+      conflict.data = { socialPostId: existing.id }
+      throw conflict
     }
     return await this.get({ id: existing.id, workspaceId })
   }
@@ -244,6 +259,7 @@ class SocialPostService extends BaseService {
     const { content, hash, idempotencyKey, socialPostId } = prepared
     const inserted = await socialPostRepository.insertPost(
       {
+        aiStudio: input.aiStudio,
         createdById: input.createdById,
         createdVia: input.createdVia,
         id: socialPostId,
@@ -327,6 +343,37 @@ class SocialPostService extends BaseService {
    * imported are removed again when the edit is not stored.
    */
   async update(input: UpdateSocialPostInput): Promise<SocialPostDto> {
+    await assertNotAiSeriesTemplate({
+      socialPostId: input.id,
+      workspaceId: input.workspaceId,
+    })
+    return await this.applyUpdate(input)
+  }
+
+  /**
+   * Replaces the destinations of an AI series' template post. Only
+   * `aiSeriesService` calls it: the template is refused by `update`, and this
+   * is the one door that does not take a request type, so no caller's input can
+   * reach it.
+   */
+  async updateTemplateDestinations(input: {
+    /** The series' own writes, in the same transaction (after the post is locked and written). */
+    afterWrite: PostWriteHook
+    destinationIds: readonly string[]
+    id: string
+    workspaceId: string
+  }): Promise<SocialPostDto> {
+    return await this.applyUpdate({
+      afterWrite: input.afterWrite,
+      id: input.id,
+      targets: input.destinationIds.map((destinationId) => ({ destinationId })),
+      workspaceId: input.workspaceId,
+    })
+  }
+
+  private async applyUpdate(
+    input: UpdateSocialPostInput,
+  ): Promise<SocialPostDto> {
     const { workspaceId, id } = input
     if (input.targets) {
       assertShape({ targets: input.targets })
@@ -359,11 +406,12 @@ class SocialPostService extends BaseService {
 
     const session = new MediaImportSession(workspaceId)
     let stored = false
+    let version: Date | undefined
     try {
       const shared = input.media ? await session.resolve(input.media) : null
       const resolved = planned ? await materialise(session, planned) : null
 
-      await db.transaction((tx) =>
+      version = await db.transaction((tx) =>
         this.applyEditInTx(tx, {
           input,
           linkPatch,
@@ -378,10 +426,16 @@ class SocialPostService extends BaseService {
         await session.cleanup()
       }
     }
-    return await this.get({ id, workspaceId })
+    const post = await this.get({ id, workspaceId })
+    // The version THIS edit wrote: someone else's edit may already be in what
+    // was just read, and the caller must not take it for its own.
+    return { ...post, updatedAt: version ?? post.updatedAt }
   }
 
-  /** The edit's writes, under the post's row lock; throws when nothing may change any more. */
+  /**
+   * The edit's writes, under the post's row lock; throws when nothing may change
+   * any more. Returns the `updatedAt` the post has after them.
+   */
   private async applyEditInTx(
     tx: DatabaseClient,
     edit: {
@@ -392,7 +446,7 @@ class SocialPostService extends BaseService {
       shared: Awaited<ReturnType<MediaImportSession["resolve"]>> | null
       topicIds: string[] | null
     },
-  ): Promise<void> {
+  ): Promise<Date | undefined> {
     const { input, linkPatch, resolved, shared, topicIds } = edit
     const { workspaceId, id } = input
     const locked = await socialPostRepository.lockForUpdate(
@@ -401,6 +455,22 @@ class SocialPostService extends BaseService {
     )
     if (!locked) {
       throw notFoundException("Post not found")
+    }
+    // Anyone edits the content of a post that waits for a person; once a
+    // person approved it only a member can.
+    gateCaller(
+      locked.approvalState,
+      input.caller ?? API_TOKEN_CALLER,
+      "content",
+    )
+    if (
+      input.onlyIfUnchangedSince &&
+      locked.updatedAt.getTime() !== input.onlyIfUnchangedSince.getTime()
+    ) {
+      throw conflictException(
+        "The post changed since it was read",
+        SOCIAL_POST_CHANGED_MEANWHILE_CODE,
+      )
     }
     // Lock order is post, then destinations (sorted), then target rows: the
     // same as scheduling and the posting-schedule reflow, which take a
@@ -439,6 +509,17 @@ class SocialPostService extends BaseService {
       throw notEditable()
     }
     if (shared) {
+      if (!resolved) {
+        await this.retypeForNewFiles(tx, {
+          hadLink: Boolean(locked.linkUrl),
+          hasLink: Boolean(
+            linkPatch === undefined ? locked.linkUrl : linkPatch,
+          ),
+          shared,
+          socialPostId: id,
+          workspaceId,
+        })
+      }
       await socialPostRepository.deletePostMedia(
         { socialPostId: id, workspaceId },
         tx,
@@ -480,6 +561,71 @@ class SocialPostService extends BaseService {
       )
     }
     await input.afterWrite?.(tx, id)
+    const written = await socialPostRepository.lockForUpdate(
+      { id, workspaceId },
+      tx,
+    )
+    return written?.updatedAt
+  }
+
+  /**
+   * New shared files without a new set of destinations: a destination whose
+   * type only followed the old files follows the new ones (an Instagram draft
+   * saved before its video becomes a reel). A type the network does not publish
+   * is not taken over. Runs before the old files go.
+   */
+  private async retypeForNewFiles(
+    tx: DatabaseClient,
+    input: {
+      hadLink: boolean
+      hasLink: boolean
+      shared: Parameters<typeof specsOfRows>[0]
+      socialPostId: string
+      workspaceId: string
+    },
+  ): Promise<void> {
+    const { hadLink, hasLink, shared, socialPostId, workspaceId } = input
+    const scope = { postIds: [socialPostId], workspaceId }
+    const before = specsOfRows(
+      await socialPostRepository.listPostMedia(scope, tx),
+    )
+    const after = specsOfRows(shared)
+    for (const target of await socialPostRepository.listTargets(scope, tx)) {
+      const { provider } = target
+      const contentType = inferContentType({
+        hasLink,
+        media: after,
+        provider,
+      })
+      const follows =
+        !target.overridesMedia &&
+        isInferredContentType(target.contentType, {
+          hasLink: hadLink,
+          media: before,
+          provider,
+        })
+      if (
+        follows &&
+        contentType !== target.contentType &&
+        ruleFor(provider, contentType)?.enabled
+      ) {
+        await socialPostRepository.updateTarget(
+          {
+            id: target.id,
+            patch: {
+              contentType,
+              options: optionsForContentType(
+                provider,
+                contentType,
+                target.options,
+              ),
+            },
+            workspaceId,
+          },
+          tx,
+        )
+      }
+    }
   }
 
   /** The shared files an edit's destinations are checked against: the ones it names, else the stored ones. */
@@ -633,6 +779,10 @@ class SocialPostService extends BaseService {
    * cancelled and their queue slots freed; the post stays as history).
    */
   async delete(input: { id: string; workspaceId: string }): Promise<void> {
+    await assertNotAiSeriesTemplate({
+      socialPostId: input.id,
+      workspaceId: input.workspaceId,
+    })
     const deleted = await socialPostRepository.deleteDraft(input)
     if (deleted) {
       return
@@ -652,14 +802,20 @@ class SocialPostService extends BaseService {
 
   /** A new draft with the same content, destinations, files and topics, and no schedule. */
   async duplicate(input: {
+    caller?: PostCaller
     createdById: string | null
     createdVia: CreateSocialPostInput["createdVia"]
     id: string
     workspaceId: string
   }): Promise<SocialPostDto> {
     const newId = createId()
+    await assertNotAiSeriesTemplate({
+      socialPostId: input.id,
+      workspaceId: input.workspaceId,
+    })
     await db.transaction(async (tx) => {
       await cloneSocialPostInTx(tx, {
+        caller: input.caller,
         createdById: input.createdById,
         createdVia: input.createdVia,
         newId,

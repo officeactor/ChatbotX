@@ -214,13 +214,16 @@ describe("channel policy", () => {
       instagram: stepSupport.unsupported,
       messenger: stepSupport.unsupported,
       omnichannel: stepSupport.full,
+      sms: stepSupport.unsupported,
       smtp: stepSupport.unsupported,
       telegram: stepSupport.unsupported,
       threads: stepSupport.unsupported,
       tiktok: stepSupport.unsupported,
+      voice: stepSupport.unsupported,
       webchat: stepSupport.unsupported,
       whatsapp: stepSupport.full,
       zalo: stepSupport.unsupported,
+      zaloPersonal: stepSupport.unsupported,
       line: stepSupport.unsupported,
     })
   })

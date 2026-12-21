@@ -55,11 +55,12 @@ const conversationService = {
   markUnread: vi.fn(),
   setFollowed: vi.fn(),
   setBotEnabledByIds: vi.fn(),
+  applyOrderMark: vi.fn(),
 }
 vi.mock("@chatbotx.io/business", () => ({
   conversationMemberScope: {
     resolve: vi.fn(),
-    allows: () => true,
+    allows: vi.fn(() => true),
     where: () => undefined,
   },
   conversationService,
@@ -72,6 +73,9 @@ vi.mock("@chatbotx.io/business", () => ({
 vi.mock("@chatbotx.io/channel-registry/thread-control", () => ({
   requestConversationThreadControl: vi.fn(),
   syncConversationThreadOwner: vi.fn(),
+}))
+vi.mock("@chatbotx.io/channel-registry/coexist/contact-resync", () => ({
+  resyncConversationMessages: vi.fn(),
 }))
 
 const findConversation = vi.fn()
@@ -89,6 +93,9 @@ vi.mock("@/lib/workspace-quota", () => ({
 }))
 
 await import("@/features/conversations/api/public")
+const { disableBotPublicRequest, conversationIdPathParam } = await import(
+  "@/features/conversations/schema/public"
+)
 
 const findProcedure = (method: string, path: string) => {
   const found = capturedProcedures.find(
@@ -124,7 +131,7 @@ describe("GET /v1/conversations/{id}", () => {
 
     expect(findConversation).toHaveBeenCalledWith(
       { id: "1", workspaceId: "ws-1" },
-      { publicUrls: true },
+      { publicUrls: true, includeEmailAndPhone: true },
     )
     expect(result).toEqual({ data: { id: "1" } })
   })
@@ -179,6 +186,71 @@ describe("POST /v1/conversations/{id}/archive", () => {
       },
     })
     expect(result).toEqual({ success: true })
+  })
+})
+
+describe.each([
+  { path: "mark-order", marked: true },
+  { path: "unmark-order", marked: false },
+])("POST /v1/conversations/{id}/$path", ({ path, marked }) => {
+  const procedure = findProcedure("POST", `/v1/conversations/{id}/${path}`)
+
+  test("resolves the conversation inside the workspace and answers the state the service returns", async () => {
+    const conversation = { id: "1", sourceId: "post-1:comment-1" }
+    const orderMarkedAt = marked ? new Date("2026-12-01T00:00:00Z") : null
+    conversationService.findByOrFail.mockResolvedValueOnce(conversation)
+    conversationService.applyOrderMark.mockResolvedValueOnce({ orderMarkedAt })
+
+    const result = await procedure.handler?.({ context, input: { id: "1" } })
+
+    expect(conversationService.findByOrFail).toHaveBeenCalledWith({
+      where: { id: "1", workspaceId: "ws-1" },
+    })
+    expect(conversationService.applyOrderMark).toHaveBeenCalledWith({
+      workspaceId: "ws-1",
+      conversation,
+      marked,
+    })
+    expect(result).toEqual({ orderMarkedAt })
+  })
+
+  test("a conversation outside the caller's member scope is not found and never reaches the service", async () => {
+    conversationService.findByOrFail.mockResolvedValueOnce({
+      id: "4",
+      sourceId: "post-1:comment-1",
+    })
+    const { conversationMemberScope } = await import("@chatbotx.io/business")
+    vi.mocked(conversationMemberScope.allows).mockReturnValueOnce(false)
+
+    await expect(
+      procedure.handler?.({ context, input: { id: "4" } }),
+    ).rejects.toThrow()
+    expect(conversationService.applyOrderMark).not.toHaveBeenCalled()
+  })
+
+  test("a conversation outside the workspace never reaches the service", async () => {
+    conversationService.findByOrFail.mockRejectedValueOnce(
+      new Error("Conversation not found"),
+    )
+
+    await expect(
+      procedure.handler?.({ context, input: { id: "2" } }),
+    ).rejects.toThrow("Conversation not found")
+    expect(conversationService.applyOrderMark).not.toHaveBeenCalled()
+  })
+
+  test("a refusal of the service (direct conversation) is not swallowed", async () => {
+    conversationService.findByOrFail.mockResolvedValueOnce({
+      id: "3",
+      sourceId: null,
+    })
+    conversationService.applyOrderMark.mockRejectedValueOnce(
+      new Error("orderMarkNotSupported"),
+    )
+
+    await expect(
+      procedure.handler?.({ context, input: { id: "3" } }),
+    ).rejects.toThrow("orderMarkNotSupported")
   })
 })
 
@@ -308,6 +380,7 @@ describe("POST /v1/conversations/{id}/enable-bot", () => {
 
 describe("POST /v1/conversations/{id}/disable-bot", () => {
   const procedure = findProcedure("POST", "/v1/conversations/{id}/disable-bot")
+  const input = disableBotPublicRequest.and(conversationIdPathParam)
 
   test("delegates to conversationService.setBotEnabledByIds without an actor", async () => {
     const result = await procedure.handler?.({
@@ -319,6 +392,8 @@ describe("POST /v1/conversations/{id}/disable-bot", () => {
       workspaceId: "ws-1",
       ids: ["1"],
       botEnabled: false,
+      botPauseReason: "manual",
+      botPauseDuration: undefined,
       triggerContext: {
         triggerSource: "api",
         triggerHandler: "disableBotAction",
@@ -326,5 +401,29 @@ describe("POST /v1/conversations/{id}/disable-bot", () => {
       },
     })
     expect(result).toEqual({ success: true })
+  })
+
+  test("passes a chosen botPauseDuration through", async () => {
+    await procedure.handler?.({
+      context,
+      input: { id: "1", botPauseDuration: { unit: "forever" } },
+    })
+
+    expect(conversationService.setBotEnabledByIds).toHaveBeenCalledWith(
+      expect.objectContaining({ botPauseDuration: { unit: "forever" } }),
+    )
+  })
+
+  test("accepts a call with only the path parameter", () => {
+    expect(input.safeParse({ id: "1" }).success).toBe(true)
+  })
+
+  test.each([
+    { unit: "hours" },
+    { unit: "hours", amount: 0 },
+    { unit: "days", amount: 366 },
+    { unit: "weeks", amount: 1 },
+  ])("rejects the invalid duration %j", (botPauseDuration) => {
+    expect(input.safeParse({ id: "1", botPauseDuration }).success).toBe(false)
   })
 })

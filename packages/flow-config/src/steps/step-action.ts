@@ -77,6 +77,8 @@ export const stepTypes = z.enum([
   "markEmailVerified",
   "optInEmail",
   "optOutEmail",
+  "optInSms",
+  "optOutSms",
 
   // Utilities/Tools (U_)
   "getDataFromJson",
@@ -146,6 +148,7 @@ export const stepTypes = z.enum([
   "facebookCustomAudience",
   "sendMetaCapiEvent",
   "sendGoogleAdsConversion",
+  "sendTiktokEvent",
   "setMessengerUserPersistentMenu",
   "enableMessengerComposer",
   "disableMessengerComposer",
@@ -154,6 +157,13 @@ export const stepTypes = z.enum([
 
   // More options
   "findPlacesNearMe",
+
+  // Zalo personal account operations
+  "zaloPersonalFindUser",
+  "zaloPersonalFriendRequest",
+  // Voice
+  "voiceHangUp",
+  "voiceTransferCall",
 ])
 
 export type StepType = z.infer<typeof stepTypes>
@@ -162,6 +172,8 @@ export const disabledCopyActionTypes = [
   stepTypes.enum.markEmailVerified,
   stepTypes.enum.optInEmail,
   stepTypes.enum.optOutEmail,
+  stepTypes.enum.optInSms,
+  stepTypes.enum.optOutSms,
 ]
 
 export const hiddenActionsStepTypes = [

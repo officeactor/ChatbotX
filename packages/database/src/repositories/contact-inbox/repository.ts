@@ -6,6 +6,7 @@ import {
   and,
   type DatabaseClient,
   db,
+  desc,
   eq,
   exists,
   getTableColumns,
@@ -18,9 +19,13 @@ import {
 } from "../../client"
 import {
   eventsOutrankedBy,
+  type OwnerRoleProvenance,
   THREAD_CONTROL_TRANSITIONS,
+  type ThreadAiExitDecision,
   type ThreadControlEvent,
   type ThreadControlRole,
+  type ThreadRecovery,
+  threadControlRoles,
 } from "../../partials/thread-control"
 import { adConversationPredicate } from "../../queries/ad-referral"
 import {
@@ -29,6 +34,10 @@ import {
   bulkEligibilityWhere,
 } from "../../queries/ai-handover-bulk-eligibility"
 import { googleClickPredicate } from "../../queries/google-click"
+import {
+  isOwnerEvidenceFreshSql,
+  isThreadControlActiveSql,
+} from "../../queries/thread-control"
 import type { AdsConversionChannel } from "../../schema"
 import {
   type ContactInboxIdentityChangeReason,
@@ -206,6 +215,19 @@ const contactInboxWorkspaceRowColumns = {
   sourceId: contactInboxModel.sourceId,
 } satisfies Record<keyof ContactInboxWorkspaceRow, unknown>
 
+/** What a Conversions API send needs from the contact inbox of its destination. */
+export type DestinationContactInboxRow = Pick<
+  ContactInboxModel,
+  "id" | "contactId" | "sourceId" | "referral"
+>
+
+const destinationContactInboxColumns = {
+  id: contactInboxModel.id,
+  contactId: contactInboxModel.contactId,
+  sourceId: contactInboxModel.sourceId,
+  referral: contactInboxModel.referral,
+} satisfies Record<keyof DestinationContactInboxRow, unknown>
+
 /** A contact inbox that carries a Google Ads Click-to-Message click. */
 export type GoogleClickInboxRow = Pick<
   ContactInboxModel,
@@ -229,6 +251,53 @@ export type ContactInboxBySourceIdRow = Pick<
   "id" | "sourceId" | "lastIncomingMessageAt" | "createdAt"
 >
 
+const threadAiExitReasonSql = (
+  input: ApplyThreadControlTransitionInput,
+  decision: ThreadAiExitDecision,
+): SQL => {
+  const table = contactInboxModel
+  const at = sql`${input.occurredAt.toISOString()}::timestamptz`
+  const isActive = isThreadControlActiveSql(table, at)
+  const value =
+    decision.reason === null
+      ? sql`NULL::"threadAiExitReason"`
+      : sql`${decision.reason}::"threadAiExitReason"`
+  let fresh: SQL = value
+  if (decision.keepWhileOwned) {
+    fresh = sql`(CASE WHEN ${table.threadControlState} = 'owned' AND ${isActive} THEN ${table.threadAiExitReason} END)`
+  } else if (decision.requiresStoredAiOwner) {
+    fresh = sql`(CASE WHEN ${table.threadControlState} = 'standby' AND ${isActive} AND ${table.threadOwnerRole} = ${threadControlRoles.enum.ai_agent} AND ${table.threadOwnerRoleSource} IN ('metaEvent', 'ourAction') AND ${isOwnerEvidenceFreshSql(table)} THEN ${value} END)`
+  }
+  return sql`(CASE WHEN ${table.threadControlLastEvent} = ${input.event} AND ${table.threadControlUpdatedAt} = ${at} THEN ${table.threadAiExitReason} ELSE ${fresh} END)`
+}
+
+/**
+ * The owner a standby row keeps through an unnamed delivery, read from the row
+ * the UPDATE replaces. The role always stays; its provenance (source and
+ * observation time) stays too, except when the CHANNEL expiry of the row has
+ * passed at the event time: that expiry is cleared by the same transition
+ * (`deriveThreadOwnerExpiresAt`), which would make evidence of the ended episode
+ * look current to the 24h freshness rule (`isOwnerEvidenceFreshSql`). Only a row
+ * with a channel expiry is affected, and none of them is role-based: the expiry
+ * is Messenger's (every WhatsApp row has `NULL`, so its evidence is only ever
+ * judged by age), and a Messenger thread is labelled only as the AI agent, whose
+ * label without provenance reads as "no evidence" (`ownerEvidenceOf`), never as a
+ * partner's fresh legacy label; the take-back of that channel decides by the
+ * owner's app id, and it never infers a label (`clearInferredOwnerLabels` reads
+ * `inferredLiveEveryone` rows only).
+ */
+const inheritedStandbyOwnerSql = (input: ApplyThreadControlTransitionInput) => {
+  const table = contactInboxModel
+  const isStandby = sql`${table.threadControlState} = 'standby'`
+  const expiredAt = sql`${table.threadOwnerExpiresAt} IS NOT NULL AND ${table.threadOwnerExpiresAt} <= ${input.occurredAt.toISOString()}::timestamptz`
+  const isEvidenceKept = sql`${isStandby} AND NOT (${expiredAt})`
+  return {
+    threadOwnerRole: sql`(CASE WHEN ${isStandby} THEN ${table.threadOwnerRole} END)`,
+    threadOwnerRoleSource: sql`(CASE WHEN ${isEvidenceKept} THEN ${table.threadOwnerRoleSource} END)`,
+    threadOwnerRoleObservedAt: sql`(CASE WHEN ${isEvidenceKept} THEN ${table.threadOwnerRoleObservedAt} END)`,
+  }
+}
+
 export type ApplyThreadControlTransitionInput = {
   id: string
   workspaceId: string
@@ -243,12 +312,40 @@ export type ApplyThreadControlTransitionInput = {
   ownerAppId?: string | null
   /** App id of the owner BEFORE the event (the return target); null when unknown. */
   previousOwnerAppId?: string | null
+  /** Role of the owner BEFORE the event (role-based channels); null when unknown. */
+  previousOwnerRole?: ThreadControlRole | null
   /**
    * Channel-reported expiry of the non-owned thread. `undefined` keeps the
    * stored value, `null` clears it, a Date sets it. A refinement of the state,
    * not part of ownership identity, so it is never in the transition guard.
    */
   threadOwnerExpiresAt?: Date | null | undefined
+  /**
+   * Where `ownerRole` came from and when it was observed. Written in the same
+   * guarded UPDATE as the role, so a stale event never leaves a label behind;
+   * absent/null clears both columns (no role, or one with no provenance).
+   */
+  ownerRoleProvenance?: OwnerRoleProvenance | null
+  /**
+   * Set only by an automatic take-back. Every other applied transition clears
+   * it (absent/null), so a replay can never outlive the take it belongs to.
+   */
+  recovery?: ThreadRecovery | null
+  /**
+   * How the channel's business AI left the thread (`threadAiExitReason`),
+   * resolved INSIDE the guarded UPDATE against the CURRENT row, never against a
+   * snapshot read earlier (see `ThreadAiExitDecision`). `undefined` leaves the
+   * column alone.
+   */
+  aiExit?: ThreadAiExitDecision
+  /**
+   * Keep the owner the CURRENT row holds instead of writing `ownerRole` and
+   * `ownerRoleProvenance`: a standby row keeps its role, source and observation
+   * time as they are (other states keep none). For an unnamed standby delivery,
+   * whose owner was read earlier. Whether that evidence is still fresh is the
+   * reader's rule (`isOwnerEvidenceFreshSql`), not the writer's.
+   */
+  inheritStandbyOwner?: boolean
   /** Meta event time for webhook events, `now` for our own calls. */
   occurredAt: Date
 }
@@ -310,6 +407,37 @@ const bulkConversationJoin = (workspaceId: string) =>
  * Rows read to find two DIFFERENT contacts with one name: a contact can have
  * several connections on an inbox, so a bare `limit 2` could hold one person twice.
  */
+
+type NewestForDestinationInput = {
+  workspaceId: string
+  inboxId: string
+  contactId: string
+  requireCtwaClid: boolean
+}
+
+const newestForDestinationQuery = (
+  input: NewestForDestinationInput,
+  tx: DatabaseClient,
+) =>
+  tx
+    .select(destinationContactInboxColumns)
+    .from(contactInboxModel)
+    .innerJoin(
+      inboxModel,
+      and(
+        eq(inboxModel.id, contactInboxModel.inboxId),
+        eq(inboxModel.workspaceId, input.workspaceId),
+      ),
+    )
+    .where(
+      and(
+        eq(contactInboxModel.inboxId, input.inboxId),
+        eq(contactInboxModel.contactId, input.contactId),
+        input.requireCtwaClid ? ctwaReferralCondition() : undefined,
+      ),
+    )
+    .orderBy(mostRecentMessageFirst(), desc(contactInboxModel.id))
+    .limit(1)
 
 export const contactInboxRepository = {
   async updateIdentityGuarded(
@@ -597,6 +725,110 @@ export const contactInboxRepository = {
   },
 
   /**
+   * One contact's newest contact inbox on a destination, `lastMessageAt DESC`
+   * then `id DESC`, workspace-scoped through `Inbox`. With `requireCtwaClid`
+   * only a contact inbox carrying a click-to-WhatsApp click qualifies (the one
+   * thing a WhatsApp business-messaging event cannot be sent without).
+   */
+  async findNewestForDestination(
+    input: NewestForDestinationInput,
+    tx: DatabaseClient = db,
+  ): Promise<DestinationContactInboxRow | null> {
+    const [row] = await newestForDestinationQuery(input, tx)
+
+    return row ?? null
+  },
+
+  /**
+   * `findNewestForDestination` for many contacts at once: each contact's newest
+   * contact inbox on the destination (`lastMessageAt DESC`, then `id DESC`), one
+   * query whatever the number of contacts.
+   */
+  async listNewestForDestinationByContacts(
+    input: {
+      workspaceId: string
+      inboxId: string
+      contactIds: string[]
+      requireCtwaClid: boolean
+    },
+    tx: DatabaseClient = db,
+  ): Promise<DestinationContactInboxRow[]> {
+    if (input.contactIds.length === 0) {
+      return []
+    }
+    return await tx
+      .selectDistinctOn(
+        [contactInboxModel.contactId],
+        destinationContactInboxColumns,
+      )
+      .from(contactInboxModel)
+      .innerJoin(
+        inboxModel,
+        and(
+          eq(inboxModel.id, contactInboxModel.inboxId),
+          eq(inboxModel.workspaceId, input.workspaceId),
+        ),
+      )
+      .where(
+        and(
+          eq(contactInboxModel.inboxId, input.inboxId),
+          inArray(contactInboxModel.contactId, input.contactIds),
+          input.requireCtwaClid ? ctwaReferralCondition() : undefined,
+        ),
+      )
+      .orderBy(
+        contactInboxModel.contactId,
+        mostRecentMessageFirst(),
+        desc(contactInboxModel.id),
+      )
+  },
+
+  /**
+   * The contact inboxes of the destination whose channel-side id (`sourceId`: a
+   * Messenger PSID, an Instagram IGSID, a WhatsApp `wa_id`) is one of the given
+   * ids, workspace-scoped through `Inbox`, in one query whatever the number of
+   * ids. With several rows for one id the most recent chat wins.
+   */
+  async listForDestinationBySourceIds(
+    input: {
+      workspaceId: string
+      inboxId: string
+      sourceIds: string[]
+      requireCtwaClid: boolean
+    },
+    tx: DatabaseClient = db,
+  ): Promise<DestinationContactInboxRow[]> {
+    if (input.sourceIds.length === 0) {
+      return []
+    }
+    return await tx
+      .selectDistinctOn(
+        [contactInboxModel.sourceId],
+        destinationContactInboxColumns,
+      )
+      .from(contactInboxModel)
+      .innerJoin(
+        inboxModel,
+        and(
+          eq(inboxModel.id, contactInboxModel.inboxId),
+          eq(inboxModel.workspaceId, input.workspaceId),
+        ),
+      )
+      .where(
+        and(
+          eq(contactInboxModel.inboxId, input.inboxId),
+          inArray(contactInboxModel.sourceId, input.sourceIds),
+          input.requireCtwaClid ? ctwaReferralCondition() : undefined,
+        ),
+      )
+      .orderBy(
+        contactInboxModel.sourceId,
+        mostRecentMessageFirst(),
+        desc(contactInboxModel.id),
+      )
+  },
+
+  /**
    * The click recorded on one contact inbox, workspace-scoped through `Inbox`.
    * `null` when the inbox does not exist in the workspace or carries no click —
    * the attribution gate for every Google Ads conversion.
@@ -735,13 +967,13 @@ export const contactInboxRepository = {
    * Channel-generalized sibling of `listWhatsappCtwaInboxesByContacts`
    * (Phase 3): every whatsapp/messenger/instagram contact-inbox for a batch
    * of contacts that carries ads attribution, paired with the integration
-   * that owns it. Used by `enqueueTagAppliedEvaluationsBulk` — a tag is
+   * that owns it. Used by the rule-occurrence engine (`resolveRuleEventTargetsByContact`) — a tag is
    * attached to a *contact*, not a specific conversation, so this fans out
    * to every ad-attributed inbox the contact has across all 3 ads-eligible
    * channels. WhatsApp keys attribution on `referral.ctwaClid`; messenger/
    * instagram have no click-id equivalent, so they key on
    * `referral.adId` + `referral.source === "ADS"` (see
-   * `adsConversionEventRepository.findAttributionByAdReferral`). Three
+   * `adsConversionEventRepository.findAttributionsByAdReferral`). Three
    * per-channel queries — generated by iterating `adEligibleInboxChannelConfigs`
    * — run in parallel and are merged in JS: the join target (integration
    * table) differs per channel, which does not fit a single typed Drizzle
@@ -785,6 +1017,29 @@ export const contactInboxRepository = {
     )
 
     return perChannelRows.flat()
+  },
+
+  /**
+   * Whether the contact has a contact inbox of this channel keyed by exactly
+   * this source id. A webchat guest's placeholder email is its guest
+   * conversation id, which is also that inbox's source id.
+   */
+  async existsByContactChannelSourceId(
+    input: { contactId: string; channel: string; sourceId: string },
+    tx: DatabaseClient = db,
+  ): Promise<boolean> {
+    const [row] = await tx
+      .select({ id: contactInboxModel.id })
+      .from(contactInboxModel)
+      .where(
+        and(
+          eq(contactInboxModel.contactId, input.contactId),
+          eq(contactInboxModel.channel, input.channel),
+          eq(contactInboxModel.sourceId, input.sourceId),
+        ),
+      )
+      .limit(1)
+    return row !== undefined
   },
 
   /**
@@ -1042,8 +1297,17 @@ export const contactInboxRepository = {
         threadOwnerRole: input.ownerRole,
         threadOwnerAppId: input.ownerAppId ?? null,
         threadPreviousOwnerAppId: input.previousOwnerAppId ?? null,
+        threadPreviousOwnerRole: input.previousOwnerRole ?? null,
         threadControlUpdatedAt: input.occurredAt,
         threadControlLastEvent: input.event,
+        threadOwnerRoleSource: input.ownerRoleProvenance?.source ?? null,
+        threadOwnerRoleObservedAt:
+          input.ownerRoleProvenance?.observedAt ?? null,
+        threadRecovery: input.recovery ?? null,
+        ...(input.inheritStandbyOwner ? inheritedStandbyOwnerSql(input) : {}),
+        ...(input.aiExit === undefined
+          ? {}
+          : { threadAiExitReason: threadAiExitReasonSql(input, input.aiExit) }),
         ...(input.threadOwnerExpiresAt === undefined
           ? {}
           : { threadOwnerExpiresAt: input.threadOwnerExpiresAt }),
@@ -1090,6 +1354,7 @@ export const contactInboxRepository = {
       ownerRole: ThreadControlRole | null
       previousOwnerAppId?: string | null
       threadOwnerExpiresAt?: Date | null | undefined
+      ownerRoleProvenance?: OwnerRoleProvenance | null
       occurredAt: Date
     },
     tx: DatabaseClient = db,
@@ -1099,6 +1364,11 @@ export const contactInboxRepository = {
       .set({
         threadControlState: THREAD_CONTROL_TRANSITIONS.inboundReceived,
         threadOwnerRole: input.ownerRole,
+        threadOwnerRoleSource: input.ownerRoleProvenance?.source ?? null,
+        threadOwnerRoleObservedAt:
+          input.ownerRoleProvenance?.observedAt ?? null,
+        threadRecovery: null,
+        threadAiExitReason: null,
         threadOwnerAppId: null,
         threadPreviousOwnerAppId: input.previousOwnerAppId ?? null,
         threadControlUpdatedAt: input.occurredAt,

@@ -2,7 +2,7 @@
 
 import { mkdir, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
-
+import { CONTACT_ACTIVITY_FILTERS } from "@chatbotx.io/database/partials"
 import {
   type JSONSchema,
   OpenAPIGenerator,
@@ -10,7 +10,7 @@ import {
 } from "@orpc/openapi"
 import { ZodToJsonSchemaConverter } from "@orpc/zod/zod4"
 import { beforeAll, describe, expect, test, vi } from "vitest"
-import { IDEMPOTENCY_EXEMPT_READ_PATHS } from "@/lib/idempotency/constants"
+import { IDEMPOTENCY_EXEMPT_PATHS } from "@/lib/idempotency/constants"
 
 // `@/routers/public` transitively imports every feature's `api/public.ts`,
 // which pulls in `@chatbotx.io/database/client` (opens a real `pg.Pool` at
@@ -449,7 +449,7 @@ describe("public API spec — operation naming guard", () => {
     }
   })
 
-  test("every non-channel operation requires only workspace-token schemes, except the mobile-only ones", () => {
+  test("every non-channel operation requires only workspace-token schemes, except the mobile-only and account-only ones", () => {
     // The `/v1/me` surface and the realtime connect token only work with a
     // native mobile app access token (a workspace API token or MCP token has no
     // member identity there), so they declare that scheme and the CLI/MCP
@@ -471,6 +471,12 @@ describe("public API spec — operation naming guard", () => {
     for (const op of nonChannelOps) {
       if (mobileOnlyPaths.has(op.path)) {
         expect(op.security).toEqual([{ mobileAppToken: [] }])
+      } else if (
+        op.path === "/v1/workspaces" ||
+        op.path.startsWith("/v1/workspaces/")
+      ) {
+        // Account-level: only an account API token acts for an account.
+        expect(op.security).toEqual([{ accountApiToken: [] }])
       } else {
         expect(op.security).toBeUndefined()
       }
@@ -511,9 +517,9 @@ describe("public API spec — operation naming guard", () => {
       "contacts.listMessages",
       "contacts.getMessage",
       "contacts.refreshProfile",
-      // Deprecated aliases sharing `contacts.list`'s response schema
-      // (`contactResponse`/`listContactsResponse`/`publicListContactsResponse`)
-      // — same pre-existing leak, not new.
+      // `contacts.search` (POST-body variant of `contacts.list`) and the
+      // deprecated `contacts.findByCustomField` share its response schema —
+      // same pre-existing leak, not new.
       "contacts.search",
       "contacts.findByCustomField",
       "conversations.list",
@@ -595,6 +601,8 @@ describe("public API spec — operation naming guard", () => {
       "messages.list",
       "messages.create",
       "messages.get",
+      // `reviews.reply` returns the queued reply as `messageResourceWithRelations`.
+      "reviews.reply",
       "savedReplies.create",
       "savedReplies.get",
       "savedReplies.update",
@@ -644,6 +652,8 @@ describe("public API spec — operation naming guard", () => {
   // "retry the operation-id" instead of "retry the messaging ad".
   const ALLOWED_BARE_PATH_PARAM_NAMES = new Set([
     "channel",
+    // `conversionDestinations.get`: the key `conversionDestinations.list` returns.
+    "destinationKey",
     "id",
     "identifier",
     "idOrName",
@@ -720,6 +730,19 @@ describe("public API spec — operation naming guard", () => {
       .map((op) => op.operationId)
 
     expect(mismatched).toEqual([])
+  })
+})
+
+describe("public API spec — messages.create attachments", () => {
+  // The CLI sends a flag as JSON only when its schema is a plain array (or
+  // anyOf/oneOf), and API users should not see "must be absent" fields.
+  test("lists `attachments` as one plain array and no must-be-absent fields", () => {
+    const body = operations.find(
+      (operation) => operation.operationId === "messages.create",
+    )?.bodySchema
+    expect(body?.properties?.attachments?.type).toBe("array")
+    expect(body?.properties?.attachments?.allOf).toBeUndefined()
+    expect(JSON.stringify(body)).not.toContain("Must be absent")
   })
 })
 
@@ -1082,9 +1105,7 @@ describe("public API spec — declared codes match what the mapper throws", () =
     const writeMethods = ["POST", "PUT", "PATCH", "DELETE"]
     const writesMissingCodes = procedures
       .filter((procedure) => writeMethods.includes(procedure.method))
-      .filter(
-        (procedure) => !IDEMPOTENCY_EXEMPT_READ_PATHS.has(procedure.routePath),
-      )
+      .filter((procedure) => !IDEMPOTENCY_EXEMPT_PATHS.has(procedure.routePath))
       .map((procedure) => ({
         path: procedure.path,
         absent: idempotencyCodes.filter(
@@ -1304,5 +1325,62 @@ describe("public API spec — AI file processing runs", () => {
     expect(
       JSON.stringify(responseSchemasByOperationId["aiFiles.reindex"]),
     ).toContain("coalesced")
+  })
+})
+
+describe("public API spec — workspace settings time format", () => {
+  test("settings get and update document the timeDisplayFormat enum", () => {
+    const update = operations.find(
+      (op) => op.operationId === "workspaceSettings.update",
+    )
+    const input = update?.bodySchema?.properties?.timeDisplayFormat
+    const output = (
+      responseSchemasByOperationId["workspaceSettings.get"] as {
+        properties?: Record<string, { enum?: string[]; description?: string }>
+      }
+    ).properties?.timeDisplayFormat
+
+    expect(input?.enum).toEqual(["24-hour", "12-hour"])
+    expect(update?.bodySchema?.required ?? []).not.toContain(
+      "timeDisplayFormat",
+    )
+    expect(output?.enum).toEqual(["24-hour", "12-hour"])
+    expect(output?.description).toContain("Inbox")
+  })
+})
+
+describe("public API spec — filter value listings", () => {
+  const parametersOf = (operationId: string) =>
+    (operations.find((op) => op.operationId === operationId)?.parameters ?? [])
+      .map((parameter) => parameter.name)
+      .sort()
+
+  test("every value source a contact filter field names is a public operation", () => {
+    const operationIds = new Set(operations.map((op) => op.operationId))
+    const missing = Object.entries(CONTACT_ACTIVITY_FILTERS).flatMap(
+      ([field, config]) =>
+        "valueSourceOperation" in config &&
+        !operationIds.has(config.valueSourceOperation)
+          ? [`${field}: ${config.valueSourceOperation}`]
+          : [],
+    )
+
+    expect(missing).toEqual([])
+  })
+
+  test("website sources take a reference type, a prefix search and a cursor page", () => {
+    expect(parametersOf("conversations.listWebsiteSources")).toEqual([
+      "cursor",
+      "perPage",
+      "referenceType",
+      "search",
+    ])
+  })
+
+  test("referral ads take a platform and carry it in every row", () => {
+    expect(parametersOf("ads.listReferralAds")).toContain("provider")
+    expect(
+      JSON.stringify(responseSchemasByOperationId["ads.listReferralAds"]),
+    ).toContain('"provider"')
   })
 })

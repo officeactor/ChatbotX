@@ -1,20 +1,7 @@
-import {
-  automatedResponseService,
-  isKeywordMediaFileType,
-} from "@chatbotx.io/automated-response"
-import {
-  conversationService,
-  getContactInputAttachments,
-} from "@chatbotx.io/business"
-import { emit } from "@chatbotx.io/event-bus"
-import {
-  IntegrationJobAction,
-  type IntegrationJobReceiveMessage,
-  integrationQueue,
-} from "@chatbotx.io/worker-config"
-import { resolveIncomingTextRouting } from "../routing"
+import type { IntegrationJobReceiveMessage } from "@chatbotx.io/worker-config"
 import { dispatchStoryAutomation } from "../story-automation-dispatch"
 import { receiveMessage } from "./received-message"
+import { routeIncomingInput } from "./route-incoming-input"
 import { recordWhatsappCallPermissionReply } from "./whatsapp-call-permission-reply"
 
 /**
@@ -30,6 +17,15 @@ export async function processIncomingMessage(
   if (!received) {
     return
   }
+  await routeReceivedMessage(received)
+  // The last step, after every early return of the routing: see
+  // `recordConversionOccurrences`.
+  await received.recordConversionOccurrences()
+}
+
+async function routeReceivedMessage(
+  received: NonNullable<Awaited<ReturnType<typeof receiveMessage>>>,
+): Promise<void> {
   const {
     message,
     postbackAction,
@@ -72,14 +68,8 @@ export async function processIncomingMessage(
     return
   }
 
-  // An image/file message has contentType "text" — only its
-  // `attachments` array distinguishes it; a shared location has
-  // contentType "location".
   const isFromContact =
     isNotPostbackOrQuickReply && message.senderType === "contact"
-  const inputAttachments = getContactInputAttachments(message)
-  const hasAttachment = inputAttachments.length > 0
-  const isLocation = message.contentType === "location"
 
   if (
     isFromContact &&
@@ -92,82 +82,12 @@ export async function processIncomingMessage(
     return
   }
 
-  const attachmentFileTypes = inputAttachments.map(
-    (attachment) => attachment.fileType,
-  )
-  const routing = await resolveIncomingTextRouting({
+  await routeIncomingInput({
     conversation,
-    hasActionableInput: Boolean(
-      isFromContact && (message.text || hasAttachment || isLocation),
-    ),
-    hasText: Boolean(isFromContact && message.text),
-    hasKeywordMedia: Boolean(
-      isFromContact && attachmentFileTypes.some(isKeywordMediaFileType),
-    ),
-    isConversationActive: (conversation) =>
-      conversationService.ensureActive(conversation),
+    message,
+    inboxChannel,
+    inboxId,
+    isFromContact,
+    isNotPostbackOrQuickReply,
   })
-
-  // Messages without content, not from the contact, or media no
-  // keyword matched get no response (postback/quickReply are
-  // tracked in their own handlers).
-  const trackNoResponse = () =>
-    emit("analytics:dashboard", {
-      eventType: "message:bot_received",
-      workspaceId: message.workspaceId,
-      conversationId: message.conversationId,
-      channel: inboxChannel,
-      inboxId,
-      messageId: message.id,
-      occurredAt: new Date(),
-      hasResponse: false,
-      responseType: "none",
-      routeType: "fallback",
-      result: "fallback",
-      aiProvider: "none",
-      metadata: {
-        latency: 0,
-        fallbackReason: message.text ? "not_from_contact" : "no_content",
-      },
-    })
-
-  if (routing.type === "challenge") {
-    await integrationQueue.add(
-      IntegrationJobAction.runChallenge,
-      {
-        type: IntegrationJobAction.runChallenge,
-        data: {
-          conversationId: routing.conversation.id,
-          contactInboxId: message.contactInboxId,
-          messageId: message.id,
-          messageCreatedAt: message.createdAt,
-          challenge: routing.challenge,
-        },
-      },
-      {
-        jobId: `questionnaire-challenge-${routing.conversation.id}-${message.id}`,
-      },
-    )
-  } else if (routing.type === "automatedResponse") {
-    const enqueued = await automatedResponseService.enqueue({
-      conversationId: routing.conversation.id,
-      contactInboxId: message.contactInboxId,
-      messageId: message.id,
-      messageText: message.text ?? "",
-      attachmentFileTypes,
-      workspaceId: routing.conversation.workspaceId,
-    })
-    if (!enqueued) {
-      await trackNoResponse()
-    }
-  } else if (routing.type === "handoffReentry") {
-    await automatedResponseService.enqueueHandoffReentry({
-      conversationId: routing.conversation.id,
-      contactInboxId: message.contactInboxId,
-      messageId: message.id,
-      workspaceId: routing.conversation.workspaceId,
-    })
-  } else if (isNotPostbackOrQuickReply) {
-    await trackNoResponse()
-  }
 }

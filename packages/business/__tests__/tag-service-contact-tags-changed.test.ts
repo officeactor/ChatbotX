@@ -46,6 +46,10 @@ const mockDb = {
   },
 }
 
+vi.mock("@chatbotx.io/database/repositories/contact-tags-changed", () => ({
+  markContactTagsChanged: vi.fn().mockResolvedValue(undefined),
+}))
+
 vi.mock("@chatbotx.io/database/client", () => ({
   db: mockDb,
   findOrFail: vi.fn(async () => ({})),
@@ -121,9 +125,8 @@ vi.mock("../src/tag/sync.service", () => ({
 }))
 vi.mock("../src/ads-conversion/service", () => ({
   adsConversionService: {
-    enqueueTagAppliedEvaluationsBulk: vi.fn(async () => undefined),
-    enqueueTagAppliedEvaluationsForInbox: vi.fn(async () => undefined),
-    isEligibleChannel: () => false,
+    recordRuleOccurrences: vi.fn(async () => []),
+    enqueuePendingConversionEvents: vi.fn(async () => undefined),
   },
 }))
 

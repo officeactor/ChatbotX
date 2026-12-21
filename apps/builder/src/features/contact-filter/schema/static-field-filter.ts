@@ -1,14 +1,25 @@
 import {
   CONTACT_ACTIVITY_FILTERS,
+  contactBotPauseKindFilterValues,
+  contactBotResumesAtOperators,
+  contactBotStateFilterValues,
   isContactActivityFilterField,
   type OperatorType,
   operatorTypes,
+  orderStatuses,
   parseContactActivityReferences,
+  reviewRecommendationFilters,
 } from "@chatbotx.io/database/partials"
 import { zodBigintIdAsString } from "@chatbotx.io/utils"
+import {
+  exactMatchValueIssue,
+  getExactMatchField,
+  MAX_CONTACT_IDENTIFIER_LENGTH,
+} from "@chatbotx.io/utils/contact-identifier"
 import { normalizeForMatch } from "@chatbotx.io/utils/normalize-for-match"
 import { z } from "zod"
 import { isChannelPostId } from "@/features/channel-posts/schema"
+import type { ContactFilterSurface } from "./definitions"
 import { sampleStringSchema } from "./shared"
 
 const VALUELESS_OPERATORS = [
@@ -34,6 +45,14 @@ const PRESENCE_SET_OPERATORS = [
   operatorTypes.enum.isEmpty,
 ] as const satisfies readonly OperatorType[]
 
+// Has any, has none, or in / not in the chosen pages.
+const ANY_OR_SET_OPERATORS = [
+  operatorTypes.enum.isNotEmpty,
+  operatorTypes.enum.isEmpty,
+  operatorTypes.enum.in,
+  operatorTypes.enum.notIn,
+] as const satisfies readonly OperatorType[]
+
 const IN_OPERATORS = [
   operatorTypes.enum.in,
   operatorTypes.enum.notIn,
@@ -41,6 +60,14 @@ const IN_OPERATORS = [
 
 const BOOLEAN_OPERATORS = [
   operatorTypes.enum.eq,
+  operatorTypes.enum.isEmpty,
+] as const satisfies readonly OperatorType[]
+
+// "Transferred to human": yes / no, or paused of the chosen kinds.
+const BOOLEAN_OR_SET_OPERATORS = [
+  operatorTypes.enum.eq,
+  operatorTypes.enum.in,
+  operatorTypes.enum.notIn,
   operatorTypes.enum.isEmpty,
 ] as const satisfies readonly OperatorType[]
 
@@ -114,6 +141,24 @@ const STATIC_ID_SET_RULES: Record<string, IdSetRule> = {
   },
 }
 
+// Fields whose value is a set of fixed values; anything else is a 4xx.
+const STATIC_ENUM_VALUE_RULES: Record<string, readonly string[]> = {
+  orderStatus: orderStatuses.options,
+  reviewRecommendation: reviewRecommendationFilters.options,
+  botState: contactBotStateFilterValues.options,
+}
+
+// Like the above, but only for `in` / `notIn`; the other operators of the field
+// take their own values.
+const STATIC_SET_ENUM_VALUE_RULES: Record<string, readonly string[]> = {
+  conversationTransferredToHuman: contactBotPauseKindFilterValues.options,
+}
+
+const isEnumValueSet = (value: unknown, allowed: readonly string[]) =>
+  Array.isArray(value) &&
+  value.length > 0 &&
+  value.every((item) => typeof item === "string" && allowed.includes(item))
+
 const isUniqueIdSet = (value: unknown, rule: IdSetRule) =>
   Array.isArray(value) &&
   value.length > 0 &&
@@ -152,6 +197,15 @@ const STATIC_OPERATOR_RULES: Record<string, readonly OperatorType[]> = {
   keywordsReceived: SET_OPERATORS,
   completedWhatsAppFlows: SET_OPERATORS,
   clickedAd: SET_OPERATORS,
+  clickedAdProvider: SET_OPERATORS,
+  visitedWebPage: SET_OPERATORS,
+  visitedWebParam: SET_OPERATORS,
+  privateReplyReceived: SET_OPERATORS,
+  originatedFromAd: SET_OPERATORS,
+  originatedFromAdProvider: SET_OPERATORS,
+  originatedFromWebPage: SET_OPERATORS,
+  originatedFromWebParam: SET_OPERATORS,
+  channelOrderCreated: ANY_OR_SET_OPERATORS,
   emailSent: SET_OPERATORS,
   emailDelivered: SET_OPERATORS,
   emailOpened: SET_OPERATORS,
@@ -170,7 +224,7 @@ const STATIC_OPERATOR_RULES: Record<string, readonly OperatorType[]> = {
 
   subscribedToBroadcast: BOOLEAN_OPERATORS,
   interactedInLast24h: BOOLEAN_OPERATORS,
-  conversationTransferredToHuman: BOOLEAN_OPERATORS,
+  conversationTransferredToHuman: BOOLEAN_OR_SET_OPERATORS,
   followUp: BOOLEAN_OPERATORS,
   archived: BOOLEAN_OPERATORS,
   blocked: BOOLEAN_OPERATORS,
@@ -179,8 +233,10 @@ const STATIC_OPERATOR_RULES: Record<string, readonly OperatorType[]> = {
   unread: BOOLEAN_OPERATORS,
   emailWasVerified: NON_NULLABLE_BOOLEAN_OPERATORS,
   optedInForEmail: NON_NULLABLE_BOOLEAN_OPERATORS,
+  optedInForSms: NON_NULLABLE_BOOLEAN_OPERATORS,
   fromCtwaAd: BOOLEAN_OPERATORS,
   fromGoogleAd: BOOLEAN_OPERATORS,
+  fromTiktokAd: BOOLEAN_OPERATORS,
   followsBusinessOnInstagram: BOOLEAN_OPERATORS,
   businessFollowsUserOnInstagram: BOOLEAN_OPERATORS,
   verifiedAccountOnInstagram: BOOLEAN_OPERATORS,
@@ -191,6 +247,12 @@ const STATIC_OPERATOR_RULES: Record<string, readonly OperatorType[]> = {
   phone: TEXT_FREE_OPERATORS,
   hasContactInfo: PRESENCE_SET_OPERATORS,
   ctwaConversion: PRESENCE_SET_OPERATORS,
+  orderStatus: PRESENCE_SET_OPERATORS,
+  reviewRecommendation: PRESENCE_SET_OPERATORS,
+  botState: IN_OPERATORS,
+  botResumesAt: contactBotResumesAtOperators,
+  orderMarked: BOOLEAN_OPERATORS,
+  commentedDuringLive: BOOLEAN_OPERATORS,
   lastUserInput: TEXT_FREE_OPERATORS,
   timezone: BASE_OPERATORS,
 
@@ -206,6 +268,7 @@ const STATIC_OPERATOR_RULES: Record<string, readonly OperatorType[]> = {
   lastSent: DATE_OPERATORS,
   lastSeen: DATE_OPERATORS,
   lastInteraction: DATE_PRESENCE_OPERATORS,
+  firstMessageAt: DATE_PRESENCE_OPERATORS,
 }
 
 /**
@@ -218,10 +281,15 @@ const STATIC_OPERATOR_RULES: Record<string, readonly OperatorType[]> = {
 export const enabledOperatorsForStaticField = (
   field: string,
 ): readonly OperatorType[] =>
-  STATIC_OPERATOR_RULES[field] ?? TEXT_FREE_OPERATORS
+  getExactMatchField(field)?.operators ??
+  STATIC_OPERATOR_RULES[field] ??
+  TEXT_FREE_OPERATORS
 
 const isValuelessOperator = (operator: OperatorType): boolean =>
   (VALUELESS_OPERATORS as readonly OperatorType[]).includes(operator)
+
+const isSetOperator = (operator: OperatorType): boolean =>
+  operator === operatorTypes.enum.in || operator === operatorTypes.enum.notIn
 
 const isIntervalOperator = (operator: OperatorType): boolean =>
   operator === operatorTypes.enum.isBetween ||
@@ -233,8 +301,28 @@ const hasValue = (value: unknown): boolean =>
       value.every((item) => typeof item === "string" && item)
     : typeof value === "string" && value.length > 0
 
-export const staticFieldFilter = <T extends string>(field: T) =>
-  z
+type StaticFieldFilterOptions = {
+  /** Where the condition is used; defaults to `contacts`. */
+  surface?: ContactFilterSurface
+}
+
+// An id is not free text: the schema bounds it by `MAX_CONTACT_IDENTIFIER_LENGTH`
+// (what can be stored and arrive inbound), not the 255 of a typed text value.
+const identifierValueSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MAX_CONTACT_IDENTIFIER_LENGTH)
+
+export const staticFieldFilter = <T extends string>(
+  field: T,
+  { surface = "contacts" }: StaticFieldFilterOptions = {},
+) => {
+  const exactMatchField = getExactMatchField(field)
+  const valueSchema = exactMatchField
+    ? identifierValueSchema
+    : sampleStringSchema
+  return z
     .object({
       field: z
         .literal(field)
@@ -246,9 +334,9 @@ export const staticFieldFilter = <T extends string>(field: T) =>
       ),
       value: z
         .union([
-          sampleStringSchema,
-          z.array(sampleStringSchema),
-          z.tuple([sampleStringSchema, sampleStringSchema]),
+          valueSchema,
+          z.array(valueSchema),
+          z.tuple([valueSchema, valueSchema]),
         ])
         .optional()
         .describe(
@@ -256,8 +344,7 @@ export const staticFieldFilter = <T extends string>(field: T) =>
         ),
     })
     .superRefine((condition, ctx) => {
-      const enabledOperators =
-        STATIC_OPERATOR_RULES[field] ?? TEXT_FREE_OPERATORS
+      const enabledOperators = enabledOperatorsForStaticField(field)
       if (!enabledOperators.includes(condition.operator)) {
         ctx.addIssue({
           code: "custom",
@@ -268,6 +355,21 @@ export const staticFieldFilter = <T extends string>(field: T) =>
       }
 
       if (isValuelessOperator(condition.operator)) {
+        return
+      }
+
+      if (exactMatchField) {
+        // The flow Condition step resolves `{{variables}}` before matching, so a
+        // placeholder is a value there; every other surface rejects it, as an
+        // unresolved one would match nobody.
+        const message = exactMatchValueIssue(field, exactMatchField, {
+          operator: condition.operator,
+          value: condition.value,
+          allowPlaceholders: surface === "flowCondition",
+        })
+        if (message) {
+          ctx.addIssue({ code: "custom", message, path: ["value"] })
+        }
         return
       }
 
@@ -283,20 +385,35 @@ export const staticFieldFilter = <T extends string>(field: T) =>
         return
       }
 
-      if (isContactActivityFilterField(field)) {
-        if (
-          !parseContactActivityReferences(
-            CONTACT_ACTIVITY_FILTERS[field],
-            condition.value,
-          )
-        ) {
+      const enumValues =
+        STATIC_ENUM_VALUE_RULES[field] ??
+        (isSetOperator(condition.operator)
+          ? STATIC_SET_ENUM_VALUE_RULES[field]
+          : undefined)
+      if (enumValues) {
+        if (!isEnumValueSet(condition.value, enumValues)) {
           ctx.addIssue({
             code: "custom",
-            message: `Values must be ${CONTACT_ACTIVITY_FILTERS[field].valueFormat} ids${
-              CONTACT_ACTIVITY_FILTERS[field].fixedValues.length > 0
-                ? ` or ${CONTACT_ACTIVITY_FILTERS[field].fixedValues.join(", ")}`
-                : ""
-            } (one to 500)`,
+            message: `Values must be one or more of: ${enumValues.join(", ")}`,
+            path: ["value"],
+          })
+        }
+        return
+      }
+
+      if (isContactActivityFilterField(field)) {
+        const config = CONTACT_ACTIVITY_FILTERS[field]
+        if (!parseContactActivityReferences(config, condition.value)) {
+          const fixedValues = Object.keys(config.fixedReferences)
+          const accepted = [
+            ...(config.valueFormat === "fixed"
+              ? []
+              : [`${config.valueFormat} ids`]),
+            ...fixedValues,
+          ]
+          ctx.addIssue({
+            code: "custom",
+            message: `Values must be ${accepted.join(" or ")} (one to 500)`,
             path: ["value"],
           })
         }
@@ -337,3 +454,4 @@ export const staticFieldFilter = <T extends string>(field: T) =>
         })
       }
     })
+}

@@ -63,6 +63,11 @@ vi.mock("@chatbotx.io/database/repositories/workspace", () => ({
     findByIdForUpdate,
   },
 }))
+// The workspace-lifecycle chain reaches the SMS service, which pulls in the
+// connection store bindings (they need the real schema).
+vi.mock("../src/integration-sms/service", () => ({
+  integrationSmsService: {},
+}))
 vi.mock("../src/resource-deletion-log/service", () => ({
   resourceDeletionLogService,
 }))
@@ -119,6 +124,7 @@ vi.mock("../src/workspace-usage/service", () => ({ workspaceUsageService }))
 
 vi.mock("../src/workspace-member/service", () => ({
   workspaceMemberService,
+  WORKSPACE_ROW_CACHE_VERSION: "v2",
   workspaceMemberCacheTag: (userId: string) =>
     `users:${userId}:workspace-members`,
   workspaceRosterCacheTag: (workspaceId: string) =>
@@ -1111,6 +1117,29 @@ describe("workspaceService.updateSettings", () => {
 
     expect(setUpdate).toHaveBeenCalledWith({ capiLimitedDataUse: false })
   })
+
+  test("writes the time display format when given", async () => {
+    setUpdate.mockClear()
+
+    await workspaceService.updateSettings({
+      id: "ws-1",
+      data: { timeDisplayFormat: "12-hour" },
+    })
+
+    expect(setUpdate).toHaveBeenCalledWith({ timeDisplayFormat: "12-hour" })
+  })
+
+  test("a save that leaves the time display format out does not touch it", async () => {
+    setUpdate.mockClear()
+
+    await workspaceService.updateSettings({
+      id: "ws-1",
+      data: { brandColor: "#112233" },
+    })
+
+    expect(setUpdate).toHaveBeenCalledWith({ brandColor: "#112233" })
+    expect(setUpdate.mock.calls[0]?.[0]).not.toHaveProperty("timeDisplayFormat")
+  })
 })
 
 describe("WorkspaceService.setLogoIfEmpty", () => {
@@ -1405,5 +1434,21 @@ describe("WorkspaceService.resolveWorkspaceTenant", () => {
         hostTenantId: "1",
       }),
     ).resolves.toBe("1")
+  })
+})
+
+const VERSIONED_WORKSPACE_KEY = /^workspaces:v\d+:/
+
+describe("WorkspaceService.find cache key", () => {
+  test("is versioned so rows cached before a column was added are not served, while the tag stays unversioned", async () => {
+    const { withCache } = await import("@chatbotx.io/redis")
+
+    await workspaceService.find({ where: { id: "ws-1" } as never })
+
+    const [key, , options] = vi.mocked(withCache).mock.calls.at(-1) ?? []
+    expect(key).toMatch(VERSIONED_WORKSPACE_KEY)
+    expect(options?.dynamicTags?.({ id: "ws-1" } as never)).toEqual([
+      "workspaces:ws-1",
+    ])
   })
 })

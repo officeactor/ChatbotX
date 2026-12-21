@@ -29,13 +29,18 @@ import type {
 } from "@chatbotx.io/database/types"
 import { getPaginationWithDefaults } from "@chatbotx.io/database/utils"
 import { createId } from "@chatbotx.io/utils"
-import { isPostManagementChannel } from "@chatbotx.io/utils/channel"
+import { isPostSyncChannel } from "@chatbotx.io/utils/channel"
 import { BaseService } from "../base.service"
 import {
   releaseParkedChannelPostSync,
   resetChannelPostSyncAfterAuthChange,
 } from "../channel-post/sync-reset"
-import { channelLimitReachedException, notFoundException } from "../errors"
+import {
+  channelLimitReachedException,
+  limitReachedFor,
+  notFoundException,
+} from "../errors"
+import { projectIntegrationSms } from "../integration-sms/resource"
 import { projectIntegrationSmtp } from "../integration-smtp/resource"
 import { logger } from "../logger"
 import { quotaEnforcementService } from "../quota-enforcement/service"
@@ -83,9 +88,22 @@ class InboxService extends BaseService {
     integrationThreads: true,
     integrationZalo: true,
     integrationLine: true,
+    integrationZaloPersonal: true,
     integrationTelegram: true,
     integrationSmtp: true,
     integrationTiktok: true,
+    integrationVoice: true,
+    integrationSms: true,
+  }
+
+  /**
+   * `withIntegrations` plus the SMS number's Messaging Service row, which holds
+   * the encrypted Twilio Auth Token. Only workspace teardown needs it; the
+   * result must never reach a client (use `withIntegrations` + `projectIntegrationSms`).
+   */
+  static readonly withIntegrationsAndSmsService = {
+    ...InboxService.withIntegrations,
+    integrationSms: { with: { service: true } },
   }
 
   /**
@@ -122,7 +140,10 @@ class InboxService extends BaseService {
     const limit = input.perPage ?? 10
     const pageCount = Math.ceil(totalRows / limit)
 
-    return { data: projectIntegrationSmtp(data), pageCount }
+    return {
+      data: projectIntegrationSms(projectIntegrationSmtp(data)),
+      pageCount,
+    }
   }
 
   /**
@@ -141,7 +162,7 @@ class InboxService extends BaseService {
       with: InboxService.integrationsWith(input.includes),
     })
 
-    return { data: projectIntegrationSmtp(data) }
+    return { data: projectIntegrationSms(projectIntegrationSmtp(data)) }
   }
 
   /**
@@ -170,7 +191,7 @@ class InboxService extends BaseService {
       where: {
         workspaceId,
       },
-      with: InboxService.withIntegrations,
+      with: InboxService.withIntegrationsAndSmsService,
     })
   }
 
@@ -520,12 +541,12 @@ class InboxService extends BaseService {
     return { inbox, wasCreated: true }
   }
 
-  /** A post-management inbox gets its post-sync row with the inbox, in the same transaction. */
+  /** An inbox whose posts are synced gets its post-sync row with the inbox, in the same transaction. */
   private async ensurePostSyncRow(
     inbox: Pick<InboxModel, "channel" | "id" | "workspaceId">,
     tx: DatabaseClient,
   ): Promise<void> {
-    if (!isPostManagementChannel(inbox.channel)) {
+    if (!isPostSyncChannel(inbox.channel)) {
       return
     }
     await channelPostSyncRepository.ensureRows(
@@ -545,7 +566,11 @@ class InboxService extends BaseService {
       metric: "channels",
     })
     if (!consumed.ok) {
-      throw channelLimitReachedException()
+      throw limitReachedFor(
+        consumed.level,
+        "channels",
+        channelLimitReachedException,
+      )
     }
   }
 
@@ -640,7 +665,11 @@ class InboxService extends BaseService {
       metric: "channels",
     })
     if (!consumed.ok) {
-      throw channelLimitReachedException()
+      throw limitReachedFor(
+        consumed.level,
+        "channels",
+        channelLimitReachedException,
+      )
     }
 
     try {
@@ -765,6 +794,20 @@ class InboxService extends BaseService {
     const { id, tx = db } = props
     return await tx.query.inboxModel.findFirst({
       where: { id },
+      with: { integrationWhatsapp: true },
+    })
+  }
+
+  /** One inbox of the workspace with its WhatsApp number, if it has one. */
+  async findWithIntegrationWhatsappById(props: {
+    id: string
+    workspaceId: string
+  }): Promise<
+    | (InboxModel & { integrationWhatsapp: IntegrationWhatsappModel | null })
+    | undefined
+  > {
+    return await db.query.inboxModel.findFirst({
+      where: { id: props.id, workspaceId: props.workspaceId },
       with: { integrationWhatsapp: true },
     })
   }

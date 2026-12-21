@@ -73,6 +73,14 @@ const contactInboxBySource = async (world: RoutingWorld, sourceId: string) =>
     where: { inboxId: world.inboxId, sourceId },
   })
 
+/** How the provider's business AI left the thread, as stored (what the inbox filter reads). */
+const exitReasonOf = async (world: RoutingWorld) =>
+  (
+    await db.query.contactInboxModel.findFirst({
+      where: { id: world.contact.contactInboxId },
+    })
+  )?.threadAiExitReason ?? null
+
 /** We start as owner: the customer's first message routed to us. */
 const ownedWorld = async () => {
   const world = await buildRoutingWorld()
@@ -780,6 +788,415 @@ describe.skipIf(!hasThrowawayDatabase())(
       })
     })
 
+    // ---------------------------------------------------------------- lazy take-back
+    describe("lazy take-back from Meta AI (Meta Business Agent switched off)", () => {
+      /** Meta AI is primary but announces nothing: only the agent's own state tells. */
+      const withAgent = async (state: {
+        live: boolean
+        /** The read fails: the agent's state is unknown. */
+        isUnknown?: boolean
+      }) => {
+        const { metaBusinessAgentService } = await import(
+          "@chatbotx.io/business"
+        )
+        vi.spyOn(metaBusinessAgentService, "readLiveness").mockImplementation(
+          () => {
+            if (state.isUnknown) {
+              return Promise.resolve("unknown")
+            }
+            return Promise.resolve(state.live ? "live" : "notLive")
+          },
+        )
+        vi.spyOn(
+          metaBusinessAgentService,
+          "readDisablement",
+        ).mockImplementation(() => {
+          if (state.isUnknown) {
+            return Promise.resolve("unknown")
+          }
+          return Promise.resolve(state.live ? "notDisabled" : "disabled")
+        })
+      }
+      // The take gate is fail-closed: it needs a fresh routing snapshot with a
+      // take role. The refresh it runs inline reads this scripted answer.
+      beforeEach(() => {
+        respondGraph("/routing_roles", {
+          roles: ["escalation"],
+          is_standby: true,
+        })
+      })
+      const queued = () =>
+        vi.spyOn(integrationQueue, "add").mockResolvedValue(undefined as never)
+      const takeBackJobs = (added: ReturnType<typeof queued>) =>
+        added.mock.calls.filter(([name]) => name === "aiHandoverTakeBack")
+
+      test("standby with Meta AI primary and no handover, then the agent is switched off: take, then replay as an owner delivery", async () => {
+        const world = await buildRoutingWorld()
+        const agent = { live: true }
+        await withAgent(agent)
+        const added = queued()
+        try {
+          await standbyInbound(world, "Hello, anyone?")
+          // The thread is Meta AI's, though Meta sent no handover: recorded from the agent's state.
+          expect(await stateOf(world)).toMatchObject({
+            state: "standby",
+            ownerRole: "ai_agent",
+          })
+          // While the agent answers nothing is taken back.
+          expect(takeBackJobs(added)).toHaveLength(0)
+
+          agent.live = false
+          await standbyInbound(world, "Still there?")
+          const [[, job]] = takeBackJobs(added)
+          const { runAiHandoverTakeBack } = await import(
+            "../../src/integration/handlers/ai-handover-take-back"
+          )
+          await runAiHandoverTakeBack(
+            (job as { data: Parameters<typeof runAiHandoverTakeBack>[0] }).data,
+          )
+
+          expect(lastThreadControlBody()).toMatchObject({ action: "take" })
+          expect(await stateOf(world)).toMatchObject({
+            state: "owned",
+            lastEvent: "taken",
+          })
+          // The agent was confirmed off: the take-back is recorded for the inbox filter.
+          expect(await exitReasonOf(world)).toBe("turnedOff")
+          const replays = added.mock.calls.filter(
+            ([name]) => name === "incomingMessage",
+          )
+          expect(replays).toHaveLength(1)
+          const payload = (
+            replays[0]?.[1] as {
+              data: {
+                payload: { raw: { entry: { changes: { field: string }[] }[] } }
+              }
+            }
+          ).data.payload
+          expect(payload.raw.entry[0]?.changes[0]?.field).toBe("messages")
+        } finally {
+          added.mockRestore()
+          vi.restoreAllMocks()
+        }
+      })
+
+      test("the agent is switched off and the customer writes again more than 24h later: the thread is still taken back and replayed", async () => {
+        const world = await buildRoutingWorld()
+        const agent = { live: true }
+        await withAgent(agent)
+        const added = queued()
+        try {
+          await standbyInbound(world, "Hello, anyone?")
+          expect(await stateOf(world)).toMatchObject({
+            state: "standby",
+            ownerRole: "ai_agent",
+          })
+
+          agent.live = false
+          // WhatsApp has no expiry, so the stored standby reads idle after 24h.
+          vi.setSystemTime(Date.now() + 25 * 60 * 60 * 1000)
+          expect((await stateOf(world)).state).toBe("idle")
+
+          await standbyInbound(world, "Back after a day")
+          expect(await stateOf(world)).toMatchObject({
+            state: "standby",
+            ownerRole: "ai_agent",
+          })
+          const [[, job]] = takeBackJobs(added)
+          const { runAiHandoverTakeBack } = await import(
+            "../../src/integration/handlers/ai-handover-take-back"
+          )
+          await runAiHandoverTakeBack(
+            (job as { data: Parameters<typeof runAiHandoverTakeBack>[0] }).data,
+          )
+
+          expect(lastThreadControlBody()).toMatchObject({ action: "take" })
+          expect(await stateOf(world)).toMatchObject({
+            state: "owned",
+            lastEvent: "taken",
+          })
+          expect(
+            added.mock.calls.filter(([name]) => name === "incomingMessage"),
+          ).toHaveLength(1)
+        } finally {
+          added.mockRestore()
+          vi.restoreAllMocks()
+        }
+      })
+
+      test("the replay enqueue fails right after our take: the retry still recognises the thread as taken from the agent and replays it", async () => {
+        const world = await buildRoutingWorld()
+        const agent = { live: true }
+        await withAgent(agent)
+        const added = queued()
+        try {
+          await standbyInbound(world, "Hello, anyone?")
+          agent.live = false
+          await standbyInbound(world, "Still there?")
+          const [[, job]] = takeBackJobs(added)
+          const { runAiHandoverTakeBack } = await import(
+            "../../src/integration/handlers/ai-handover-take-back"
+          )
+          const data = (
+            job as { data: Parameters<typeof runAiHandoverTakeBack>[0] }
+          ).data
+
+          added.mockImplementation(((name: string) =>
+            name === "incomingMessage"
+              ? Promise.reject(new Error("redis down"))
+              : Promise.resolve(undefined)) as never)
+          await expect(runAiHandoverTakeBack(data)).rejects.toThrow(
+            "redis down",
+          )
+          // Our own take recorded the role it took the thread from.
+          expect(await stateOf(world)).toMatchObject({
+            state: "owned",
+            lastEvent: "taken",
+            previousOwnerRole: "ai_agent",
+          })
+
+          added.mockResolvedValue(undefined as never)
+          await runAiHandoverTakeBack(data)
+          // The failed attempt and the retry that went through.
+          expect(
+            added.mock.calls.filter(([name]) => name === "incomingMessage"),
+          ).toHaveLength(2)
+          // No second take: the retry went straight to the replay.
+          expect(graphCalls("/thread_control")).toHaveLength(1)
+        } finally {
+          added.mockRestore()
+          vi.restoreAllMocks()
+        }
+      })
+
+      test("Meta failing while a thread enters standby: standby is recorded anyway, the next delivery once Meta answers labels it, and the agent being switched off then takes it back", async () => {
+        const world = await buildRoutingWorld()
+        const agent = { live: true, isUnknown: true }
+        await withAgent(agent)
+        const added = queued()
+        try {
+          await standbyInbound(world, "first")
+          // Nothing throws and the standby transition is on the thread (the send gate is closed).
+          expect(await stateOf(world)).toMatchObject({
+            state: "standby",
+            ownerRole: null,
+          })
+
+          agent.isUnknown = false
+          await standbyInbound(world, "second")
+          expect(await stateOf(world)).toMatchObject({
+            state: "standby",
+            ownerRole: "ai_agent",
+          })
+
+          agent.live = false
+          await standbyInbound(world, "third")
+          // The first delivery (Meta failing) queued a delayed re-check of its
+          // own; the take-back of this delivery is the newest job.
+          const [, job] = takeBackJobs(added).at(-1) ?? []
+          const { runAiHandoverTakeBack } = await import(
+            "../../src/integration/handlers/ai-handover-take-back"
+          )
+          await runAiHandoverTakeBack(
+            (job as { data: Parameters<typeof runAiHandoverTakeBack>[0] }).data,
+          )
+          expect((await stateOf(world)).state).toBe("owned")
+        } finally {
+          added.mockRestore()
+          vi.restoreAllMocks()
+        }
+      })
+
+      test("the agent's state unreadable when the customer writes after a disable: the take-back is deferred, never dropped, and replays once the disable is confirmed", async () => {
+        const world = await buildRoutingWorld()
+        const agent = { live: true, isUnknown: false }
+        await withAgent(agent)
+        const added = queued()
+        try {
+          await standbyInbound(world, "hello")
+          expect((await stateOf(world)).ownerRole).toBe("ai_agent")
+
+          agent.live = false
+          agent.isUnknown = true
+          await standbyInbound(world, "still there?")
+          // Deferred: one delayed re-check, nothing taken yet.
+          const jobs = takeBackJobs(added)
+          expect(jobs).toHaveLength(1)
+          expect(jobs[0]?.[2]).toMatchObject({
+            delay: 45_000,
+            jobId: expect.stringContaining("-recheck-1"),
+          })
+          expect(graphCalls("/thread_control")).toHaveLength(0)
+
+          agent.isUnknown = false
+          const { runAiHandoverTakeBack } = await import(
+            "../../src/integration/handlers/ai-handover-take-back"
+          )
+          await runAiHandoverTakeBack(
+            (
+              jobs[0]?.[1] as {
+                data: Parameters<typeof runAiHandoverTakeBack>[0]
+              }
+            ).data,
+          )
+
+          expect(lastThreadControlBody()).toMatchObject({ action: "take" })
+          expect(await stateOf(world)).toMatchObject({
+            state: "owned",
+            lastEvent: "taken",
+          })
+          expect(
+            added.mock.calls.filter(([name]) => name === "incomingMessage"),
+          ).toHaveLength(1)
+        } finally {
+          added.mockRestore()
+          vi.restoreAllMocks()
+        }
+      })
+
+      test("the next Meta AI thread of the same contact is labelled again after a take-back (a stale stored role is irrelevant)", async () => {
+        const world = await buildRoutingWorld()
+        const agent = { live: true }
+        await withAgent(agent)
+        const added = queued()
+        const { runAiHandoverTakeBack } = await import(
+          "../../src/integration/handlers/ai-handover-take-back"
+        )
+        const takeBack = async () => {
+          const jobs = takeBackJobs(added)
+          const [, job] = jobs.at(-1) ?? []
+          await runAiHandoverTakeBack(
+            (job as { data: Parameters<typeof runAiHandoverTakeBack>[0] }).data,
+          )
+        }
+        try {
+          // Thread 1: Meta AI, agent off, taken back (stored owner role becomes escalation).
+          await standbyInbound(world, "first")
+          agent.live = false
+          await standbyInbound(world, "first, again")
+          await takeBack()
+          expect(await stateOf(world)).toMatchObject({
+            state: "owned",
+            ownerRole: "escalation",
+          })
+          // The conversation ends; the agent is switched on again.
+          await threadAction(world, "release")
+          expect((await stateOf(world)).state).toBe("idle")
+          agent.live = true
+
+          // Thread 2 is Meta AI's again and is labelled, despite the stale role.
+          await standbyInbound(world, "second thread")
+          expect(await stateOf(world)).toMatchObject({
+            state: "standby",
+            ownerRole: "ai_agent",
+          })
+          agent.live = false
+          const before = takeBackJobs(added).length
+          await standbyInbound(world, "second thread, again")
+          expect(takeBackJobs(added)).toHaveLength(before + 1)
+          await takeBack()
+          expect((await stateOf(world)).state).toBe("owned")
+        } finally {
+          added.mockRestore()
+          vi.restoreAllMocks()
+        }
+      })
+
+      test("a thread already standby with no known owner is asked again on a later delivery (one cached read) and labelled once the agent is live", async () => {
+        const world = await buildRoutingWorld()
+        const agent = { live: false }
+        await withAgent(agent)
+        const { metaBusinessAgentService } = await import(
+          "@chatbotx.io/business"
+        )
+        const added = queued()
+        try {
+          await standbyInbound(world, "first")
+          const readLiveness = vi.mocked(metaBusinessAgentService.readLiveness)
+          expect(readLiveness).toHaveBeenCalledTimes(1)
+          expect((await stateOf(world)).ownerRole).toBeNull()
+
+          agent.live = true
+          await standbyInbound(world, "second")
+
+          expect(readLiveness).toHaveBeenCalledTimes(2)
+          expect(await stateOf(world)).toMatchObject({
+            state: "standby",
+            ownerRole: "ai_agent",
+          })
+        } finally {
+          added.mockRestore()
+          vi.restoreAllMocks()
+        }
+      })
+
+      const runLatestTakeBack = async (added: ReturnType<typeof queued>) => {
+        const { runAiHandoverTakeBack } = await import(
+          "../../src/integration/handlers/ai-handover-take-back"
+        )
+        const [, job] = takeBackJobs(added).at(-1) ?? []
+        await runAiHandoverTakeBack(
+          (job as { data: Parameters<typeof runAiHandoverTakeBack>[0] }).data,
+        )
+      }
+
+      test("a standby thread with an unknown owner while the agent is off is taken (owner-evidence rule: unclear whose chat it is, take it back)", async () => {
+        const world = await buildRoutingWorld()
+        await withAgent({ live: false })
+        const added = queued()
+        try {
+          await standbyInbound(world, "Hello?")
+          await standbyInbound(world, "Anyone?")
+          expect(await stateOf(world)).toMatchObject({
+            state: "standby",
+            ownerRole: null,
+          })
+          expect(takeBackJobs(added).length).toBeGreaterThan(0)
+
+          await runLatestTakeBack(added)
+
+          // The fresh snapshot (take role) lets the evidence rule decide: no evidence = take.
+          expect(lastThreadControlBody()).toMatchObject({ action: "take" })
+          expect(await stateOf(world)).toMatchObject({
+            state: "owned",
+            lastEvent: "taken",
+          })
+        } finally {
+          added.mockRestore()
+          vi.restoreAllMocks()
+        }
+      })
+
+      test("the routing snapshot cannot be refreshed: the take is refused (fail closed), no thread_control call, the thread stays standby and is flagged for a person", async () => {
+        const world = await buildRoutingWorld()
+        await withAgent({ live: false })
+        const added = queued()
+        try {
+          // No stored snapshot and Meta fails the one inline refresh.
+          failGraphNext("/routing_roles", {
+            code: 2,
+            message: "Service unavailable",
+          })
+          await standbyInbound(world, "Hello?")
+          await runLatestTakeBack(added)
+
+          expect(graphCalls("/routing_roles")).toHaveLength(1)
+          expect(graphCalls("/thread_control")).toHaveLength(0)
+          expect(await stateOf(world)).toMatchObject({
+            state: "standby",
+            ownerRole: null,
+          })
+          const row = await db.query.contactInboxModel.findFirst({
+            where: { id: world.contact.contactInboxId },
+          })
+          expect(row?.aiReplyWatchOutcome).toBe("flagged")
+        } finally {
+          added.mockRestore()
+          vi.restoreAllMocks()
+        }
+      })
+    })
+
     // ---------------------------------------------------------------- roles
     describe("routing roles (GET /{phone_number_id}/routing_roles)", () => {
       const sync = async (world: RoutingWorld) => {
@@ -899,12 +1316,18 @@ describe.skipIf(!hasThrowawayDatabase())(
         const { integrationWhatsappService } = await import(
           "@chatbotx.io/business"
         )
-        expect(
-          await integrationWhatsappService.findRoutingRolesByInbox({
-            inboxId: world.inboxId,
-            workspaceId: world.workspaceId,
-          }),
-        ).toEqual(before)
+        // The roles are kept; the failed check is recorded beside them.
+        const after = await integrationWhatsappService.findRoutingRolesByInbox({
+          inboxId: world.inboxId,
+          workspaceId: world.workspaceId,
+        })
+        expect(after).toMatchObject({
+          enabled: before.enabled,
+          roles: before.roles,
+          isStandby: before.isStandby,
+          checkedAt: before.checkedAt,
+        })
+        expect(after?.lastSyncFailedAt).toBeTruthy()
       })
     })
 
@@ -1002,6 +1425,69 @@ describe.skipIf(!hasThrowawayDatabase())(
         expect(first.jobs[0]?.opts.jobId).toBe(second.jobs[0]?.opts.jobId)
         await runJobs([...first.jobs, ...second.jobs])
         expect((await stateOf(world)).state).toBe("owned")
+      })
+
+      test("an AI hand-back records handedOver; activity keeps it; a redelivery changes nothing; a new take clears it", async () => {
+        const world = await buildRoutingWorld()
+        await standbyInbound(world, "Need help")
+        expect(await exitReasonOf(world)).toBeNull()
+        const passed = handover(world, "control_passed", {
+          previous_owner_role: "ai_agent",
+          new_owner_role: "customer_service",
+        })
+        const first = await postWebhook(passed)
+        const second = await postWebhook(passed)
+        await runJobs([...first.jobs, ...second.jobs])
+        expect((await stateOf(world)).state).toBe("owned")
+        expect(await exitReasonOf(world)).toBe("handedOver")
+
+        await inbound(world, "thanks")
+        expect(await exitReasonOf(world)).toBe("handedOver")
+
+        await deliver(
+          handover(world, "control_taken", {
+            previous_owner_role: "customer_service",
+            new_owner_role: "escalation",
+          }),
+        )
+        expect((await stateOf(world)).state).toBe("standby")
+        expect(await exitReasonOf(world)).toBeNull()
+      })
+
+      test("a hand-back from another partner, or from an owner nobody named, is never handedOver", async () => {
+        const partner = await buildRoutingWorld()
+        await standbyInbound(partner, "Need help")
+        await deliver(
+          handover(partner, "control_passed", {
+            previous_owner_role: "escalation",
+            new_owner_role: "customer_service",
+          }),
+        )
+        expect((await stateOf(partner)).state).toBe("owned")
+        expect(await exitReasonOf(partner)).toBeNull()
+
+        const unnamed = await buildRoutingWorld()
+        await standbyInbound(unnamed, "Need help")
+        await deliver(
+          handover(unnamed, "control_passed", {
+            new_owner_role: "customer_service",
+          }),
+        )
+        expect((await stateOf(unnamed)).state).toBe("owned")
+        expect(await exitReasonOf(unnamed)).toBeNull()
+      })
+
+      test("an older control_passed processed after a newer owner delivery loses and records no reason", async () => {
+        const world = await buildRoutingWorld()
+        await standbyInbound(world, "Need help")
+        const passed = handover(world, "control_passed", {
+          previous_owner_role: "ai_agent",
+          new_owner_role: "customer_service",
+        })
+        await inbound(world, "newer")
+        await deliver(passed)
+        expect((await stateOf(world)).state).toBe("owned")
+        expect(await exitReasonOf(world)).toBeNull()
       })
 
       test("D-6 an older control_taken processed after a newer owner delivery loses", async () => {

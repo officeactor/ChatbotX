@@ -15,6 +15,7 @@ type McpHitlPolicy =
   | "confirm_outbound"
 interface McpOperationMeta {
   alwaysVisible?: boolean
+  deleteOperation?: boolean
   destructiveHint?: boolean
   hitlPolicy?: McpHitlPolicy
   idempotentHint?: boolean
@@ -49,6 +50,9 @@ const WORKSPACE_TOKEN_SECURITY_SCHEMES = new Set([
   "bearerAuth",
   "developerAccessToken",
   "tokenInSearchParams",
+  // Account tokens are bearer tokens too: account-level operations
+  // (`/v1/workspaces`) must reach CLI/MCP users, who hold exactly one.
+  "accountApiToken",
 ])
 
 /**
@@ -107,7 +111,14 @@ export interface DynamicTool {
   annotations: DynamicToolAnnotations
   baseUrl: string
   bodyParamNames: string[]
+  /** `x-mcp.deleteOperation`; without it, an HTTP DELETE. */
+  deleteOperation: boolean
   description: string
+  /**
+   * The route says `visibility: "hidden"`. `visibility` cannot tell that apart
+   * from a route that says nothing.
+   */
+  explicitlyHidden: boolean
   hitlPolicy: McpHitlPolicy
   inputSchema: {
     type: "object"
@@ -241,6 +252,38 @@ function buildToolDescription(
   return parts.length > 0 ? parts.join("\n\n") : (operation.operationId ?? "")
 }
 
+/**
+ * The fields of a body that is one of several shapes (a `kind` picks which), as
+ * one flat list. A field the shapes describe differently takes any of them; only
+ * a field every shape requires is required.
+ */
+const mergeUnionFields = (
+  variants: readonly OpenAPISchemaObject[],
+): { properties: Record<string, OpenAPISchemaObject>; required: string[] } => {
+  const byName = new Map<string, OpenAPISchemaObject[]>()
+  for (const variant of variants) {
+    for (const [name, schema] of Object.entries(variant.properties ?? {})) {
+      const known = byName.get(name) ?? []
+      const isKnown = known.some(
+        (item) => JSON.stringify(item) === JSON.stringify(schema),
+      )
+      byName.set(name, isKnown ? known : [...known, schema])
+    }
+  }
+  const [first, ...others] = variants
+  return {
+    properties: Object.fromEntries(
+      [...byName].map(([name, schemas]) => [
+        name,
+        schemas.length === 1 ? schemas[0] : { anyOf: schemas },
+      ]),
+    ),
+    required: (first?.required ?? []).filter((name) =>
+      others.every((variant) => variant.required?.includes(name)),
+    ),
+  }
+}
+
 const resolveBodySchema = (
   bodySchema: OpenAPISchemaObject | undefined,
 ):
@@ -283,17 +326,8 @@ const resolveBodySchema = (
     return
   }
 
-  const properties: Record<string, OpenAPISchemaObject> = {}
-  for (const branch of variants) {
-    for (const [key, value] of Object.entries(branch.properties ?? {})) {
-      properties[key] = value
-    }
-  }
-  // Branch requirements are intentionally omitted: per-property anyOf wrappers
-  // would be more precise, but are noisier for an LLM tool schema.
-  return Object.keys(properties).length > 0
-    ? { properties, required: [] }
-    : undefined
+  const fields = mergeUnionFields(variants)
+  return Object.keys(fields.properties).length > 0 ? fields : undefined
 }
 
 function buildInputSchema(operation: OpenAPIOperation): {
@@ -391,6 +425,8 @@ function parseOperation(
     annotations,
     baseUrl,
     bodyParamNames,
+    deleteOperation: meta?.deleteOperation ?? method.toUpperCase() === "DELETE",
+    explicitlyHidden: meta?.visibility === "hidden",
     description: buildToolDescription(operation, meta, annotations),
     hitlPolicy,
     inputSchema,

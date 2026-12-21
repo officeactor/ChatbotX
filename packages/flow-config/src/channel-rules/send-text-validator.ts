@@ -31,6 +31,9 @@ export const sendTextValidator = {
   [channelTypes.enum.messenger]: sendTextStepSchema.superRefine(
     refineSendTextLengthForChannel(channelTypes.enum.messenger),
   ),
+  [channelTypes.enum.sms]: sendTextStepSchema.superRefine(
+    refineSendTextLengthForChannel(channelTypes.enum.sms),
+  ),
   [channelTypes.enum.smtp]: sendTextStepSchema.superRefine(
     refineSendTextLengthForChannel(channelTypes.enum.smtp),
   ),
@@ -51,5 +54,8 @@ export const sendTextValidator = {
   ),
   [channelTypes.enum.zalo]: sendTextStepSchema.superRefine(
     refineSendTextLengthForChannel(channelTypes.enum.zalo),
+  ),
+  [channelTypes.enum.zaloPersonal]: sendTextStepSchema.superRefine(
+    refineSendTextLengthForChannel(channelTypes.enum.zaloPersonal),
   ),
 } satisfies ChannelValidatorMap

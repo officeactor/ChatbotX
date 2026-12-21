@@ -14,9 +14,9 @@ On startup the server fetches `{CHATBOTX_API_URL}/public-spec.json` and register
 Remote MCP clients should authenticate through OAuth 2.1. The production endpoints are
 `https://app.chatbotx.io/mcp/messages` for Streamable HTTP and
 `https://app.chatbotx.io/mcp/sse` for legacy SSE — the same URL for every account, so it
-works for any MCP client. ChatGPT and Codex use the separate OpenAI profile
-at `https://app.chatbotx.io/mcp/openai` (see [OpenAI profile](#openai-profile)); the Claude
-directory connector and plugin use the Claude profile at `https://app.chatbotx.io/mcp/claude`
+works for any MCP client, ChatGPT, Codex and Claude included, and it is the only endpoint that
+reaches the full tool catalog. The directory plugins use reduced profiles instead:
+`/mcp/openai` (see [OpenAI profile](#openai-profile)) and `/mcp/claude`
 (see [Claude profile](#claude-profile)). The user picks the target workspace on
 the consent screen, and every token the client holds acts on that workspace; to switch,
 disconnect and connect again. Only workspace owners and `superAdmin` members can authorize.
@@ -72,6 +72,14 @@ Every `tools/list` definition also includes a human-readable `title` and explici
 | `token_get` | Get the calling token's workspace id, permission (`read_only`/`full`), and scopes — check before attempting a write. |
 | `schemas_flow_spec` | Get the JSON Schema for the `spec` object `flows_publish`/`flows_update_draft`/`flows_validate` accept — the authoritative reference for every flow step type. |
 
+### Posts AI quick start
+
+Posts AI tools are not in the default set; reach them with `search_tools` (query `posts ai`) and `call_tool`. Three steps for an agent that writes posts for a shop owner:
+
+1. Create a workspace API token with the `posts` scope (Settings > API tokens) and add the MCP server as above.
+2. Call `social_posts_ai_get_status`: it says whether an AI is connected, which pages can publish and why one cannot, and what to do next (`nextSteps`, each with a link or a tool); `aiInUse` names the AI each job uses (`social_posts_ai_get_ai_choices` shows what it can be changed to, `social_posts_ai_update_ai_choices` changes one job for the whole workspace). Nothing is paid for.
+3. Call `social_posts_ai_create_draft_post` with one sentence, for example `{"prompt":"giới thiệu cà phê muối, đăng tối nay"}` (the sentence and every other field are optional). It returns a saved draft with the text per page, a suggested time and `missing`, what the owner still has to do. It never schedules or publishes: schedule with `social_posts_update` (`scheduledAt`) or publish with `social_posts_publish`.
+
 ## Available tools
 
 Tool names are derived from the OpenAPI `operationId` converted to `snake_case` (e.g. `tags.list` → `tags_list`). The current default set has 53 tools:
@@ -122,6 +130,27 @@ Tool names are derived from the OpenAPI `operationId` converted to `snake_case` 
 | `connect_sessions_get` | Get connect session |
 
 For `connections_create` with `provider: "api"`, the response includes a one-time `secret.token`. Store it before discarding the response; it is never retrievable again.
+
+OAuth sessions complete automatically when their callback returns exactly one
+selectable target. If several targets are selectable, poll
+`connect_sessions_get` until `awaiting_selection`, discover the hidden
+`connect_sessions_connect_targets` operation with `search_tools`, and call it
+with the chosen target IDs.
+
+Instagram Unified Login is configured by a platform administrator in
+**Admin → Platform credentials → Instagram**. Its optional
+`unifiedLoginConfigId` is Meta's Login for Business `config_id`; leaving it
+empty preserves the legacy direct Instagram OAuth flow. The Meta configuration
+must issue a non-expiring Business Integration System User token because the
+current Instagram integration neither refreshes user tokens nor rotates
+expiring system-user tokens.
+Channels connected earlier by direct Instagram Login keep reconnecting through
+their own Instagram app; their webhooks need the optional Instagram Login app
+secret in the same settings. When that Instagram Login app (App ID + secret)
+is also filled in, both logins are offered: pass `config: {"loginType":
+"direct"}` or `{"loginType": "unified"}` to `connections_create` with
+`provider: "instagram"` (default: `unified`). A login the platform does not
+offer fails with `instagramLoginUnavailable`.
 
 ### Contacts
 
@@ -209,7 +238,7 @@ Operations whose `security` names no workspace-token scheme are not tools at all
 
 ## OpenAI profile
 
-A second, fixed profile serves OpenAI clients (ChatGPT, Codex) from the same process.
+A second, fixed profile serves the OpenAI directory plugin (ChatGPT, Codex) from the same process.
 
 | | Default profile | OpenAI profile |
 | --- | --- | --- |
@@ -248,23 +277,38 @@ A third fixed profile is the surface submitted to Anthropic's connector and plug
 | Route below the base path | `/messages` | `/claude` |
 | Public path | `/mcp/messages` | `/mcp/claude` |
 | OAuth resource and audience | `<origin>/mcp` | `<origin>/mcp/claude` |
-| Tools | Scope-filtered default set plus `search_tools`, `call_tool`, `get_guide` | 50 API tools (33 read, 17 write) plus `get_guide`, scope-filtered |
+| Tools | Scope-filtered default set plus `search_tools`, `call_tool`, `get_guide` | 50 API tools (33 read, 17 write) plus `get_guide`, scope-filtered; [catalog tools](#catalog-tools) unless `CHATBOTX_MCP_CLAUDE_CATALOG=off` |
 
 The tool list is `src/profiles/claude-contract.ts`. Unlike the OpenAI profile, tools are served from the live OpenAPI spec and executed exactly like the default profile (same argument handling, `_confirm` approval step and API error details); only the allow-list is fixed. The builder test `public-spec-mcp.test.ts` fails when a profile tool stops being default-visible, and when a new default-visible operation is neither added to the profile nor listed in `CLAUDE_EXCLUDED_TOOLS`.
 
 Directory rules this profile enforces (https://claude.com/docs/connectors/building/review-criteria):
 
-- No catch-all tool: no `search_tools` or `call_tool`, so every operation is its own tool and reads and writes are separate. An operation outside the allow-list is `Unknown tool`, even with a valid token.
+- No catch-all tool: no `search_tools` or `call_tool`, so every operation is its own tool and reads and writes are separate. An operation outside the allow-list is `Unknown tool`, even with a valid token. The optional catalog tools are split by risk the same way.
 - Every tool has a `title`. A read is `readOnlyHint: true`; anything that changes data is `destructiveHint: true`, whatever the route metadata says, so Claude asks the user before each write.
 - Descriptions never name an operation outside the profile, and the guides name only profile tools.
 - OAuth bearer tokens only, with audience `/mcp/claude`; the transport rules match the OpenAI profile. Origins come from `CHATBOTX_MCP_CLAUDE_ALLOWED_ORIGINS`; Claude's hosted apps and Claude Code connect server-side without one.
 - Left out: connecting channels (`connection_providers_list`, `connections_create`, `connect_sessions_get`), which is done in the app.
+- `token_get` returns `canDelete` next to `permission` and `scopes`: `false` only for a `read_only` token. An older builder that omits it is treated as unknown.
+
+### Catalog tools
+
+`CHATBOTX_MCP_CLAUDE_CATALOG` adds tools that reach the public operations outside the fixed list (`src/profiles/claude-catalog.ts`). They are split by risk, so no tool accepts both safe and unsafe methods; the catalog never includes hidden operations, `CLAUDE_EXCLUDED_TOOLS`, operations outside the token's scopes, or the named profile tools.
+
+Levels of `CHATBOTX_MCP_CLAUDE_CATALOG`:
+
+- `off`: no catalog tools.
+- `read`: `api_search`, `api_describe`, `api_read` (all `readOnlyHint: true`).
+- `write` (default): the three above, plus `api_write` (creates and updates; not listed for a `read_only` token) and `api_delete` (deletes; not listed when `token_get` says `canDelete: false`) — both `destructiveHint: true`.
+
+- An operation's kind (read, write or delete) decides the only tool that runs it: a delete is any operation the builder marks `x-mcp.deleteOperation` or any HTTP `DELETE`; a read is read-only, not destructive and not behind an outbound or destructive confirmation; everything else is a write. Each running tool refuses the other kinds and names the right one.
+- `api_write` and `api_delete` keep the profile's safety: OAuth credentials only, the `CONFIRMATION_REQUIRED` step (`_confirm: true` goes inside `arguments`), scope filtering, the same-route path check, and transport-only field removal. API errors reach the caller unchanged.
+- A delete needs the same approval step as a write (`CONFIRMATION_REQUIRED`, then `_confirm: true` inside `arguments`) and runs only within the user's own workspace permissions. `api_delete` is not listed for a `read_only` token (`canDelete: false`).
 
 ## White-label
 
 One MCP server serves every white-label tenant, so nothing a client or model sees names the platform: the server name defaults to `mcp`, instructions, guides and errors use neutral wording, and guide resources use `guides://<name>` URIs. `__tests__/white-label-surface.test.ts` and `claude-profile.test.ts` fail on any `chatbotx` text in that surface.
 
-The MCP endpoint and its OAuth sign-in currently live on the platform host only (`MCP_PUBLIC_URL`, `BETTER_AUTH_URL`). On a white-label domain the builder's **Settings → Integrations → MCP connector** page shows an "not available on this domain" notice instead of connect URLs, and keeps the grants list so existing authorizations can be revoked. Serving MCP per custom domain needs a per-host OAuth issuer and resource; that is tracked as a separate change.
+With `CHATBOTX_MCP_MULTI_HOST=true` the default profile (`/mcp/messages`, `/mcp/sse`) is also served on reseller custom domains: each domain is its own OAuth issuer and resource (`https://<domain>/mcp`), taken from `X-Forwarded-Host` / `X-Forwarded-Proto`, and an OAuth token only authenticates on the origin it was issued for. The `/mcp/openai` and `/mcp/claude` profiles stay platform-only (404 elsewhere). The builder decides the tenant: a host with no active tenant never verifies a token. See `docs/mcp-oauth.md`.
 
 ## Prerequisites
 
@@ -296,7 +340,7 @@ claude mcp add mcp -t http -s user \
 }
 ```
 
-**ChatGPT / Codex:** add `https://app.chatbotx.io/mcp/openai`
+**ChatGPT / Codex:** add `https://app.chatbotx.io/mcp/messages`
 as a custom connector. ChatGPT completes OAuth in the browser.
 
 **OpenClaw:** `openclaw plugins install clawhub:@chatbotx/chatbotx`, then
@@ -417,10 +461,12 @@ cp .env.example .env
 | `CHATBOTX_MCP_PORT` | SSE server port | `3333` | No |
 | `CHATBOTX_MCP_BASE_PATH` | Prefix of every route (`<base>/messages`, `<base>/sse`, `<base>/openai`, `<base>/claude`). Empty when the proxy strips `/mcp`; `/mcp` when it forwards `/mcp/*` unchanged. Replaces `CHATBOTX_MCP_MESSAGES_PATH` and `CHATBOTX_MCP_SSE_PATH`; the server refuses to start while either is still set. | `""` | No (production: `/mcp`) |
 | `CHATBOTX_MCP_CORS_ORIGIN` | CORS origin allowed to call the SSE/HTTP endpoints | `*` | No |
+| `CHATBOTX_MCP_MULTI_HOST` | Serve the default profile on reseller custom domains (origin from `X-Forwarded-Host`/`-Proto`; requires `CHATBOTX_MCP_PUBLIC_URL`) | `false` | No |
 | `CHATBOTX_MCP_SERVER_NAME` | Display name sent to AI clients | `mcp` (brand-neutral for white-label) | No |
 | `CHATBOTX_MCP_SERVER_INSTRUCTIONS` | Instructions sent to AI clients on connect (helps ChatGPT know when to call tools) | built-in default | No |
 | `CHATBOTX_MCP_ALLOWED_ORIGINS` | Comma-separated Origins allowed on the OpenAI endpoint. | `https://chatgpt.com,https://chat.openai.com` |
 | `CHATBOTX_MCP_CLAUDE_ALLOWED_ORIGINS` | Comma-separated Origins allowed on the Claude endpoint. | `https://claude.ai,https://claude.com` |
+| `CHATBOTX_MCP_CLAUDE_CATALOG` | Catalog tools on the Claude endpoint: `off`, `read` (search, describe, read) or `write` (adds `api_write` and `api_delete`). See [Catalog tools](#catalog-tools). | `write` |
 | `CHATBOTX_MCP_SESSION_IDLE_TTL_MS` | Idle time after which an HTTP session is closed and evicted (all transports). | `1800000` |
 | `CHATBOTX_MCP_RATE_LIMIT_PER_MINUTE` | Requests per minute per credential on every MCP route; `0` disables. See [Rate limits](#rate-limits). | `600` | No |
 | `CHATBOTX_MCP_AUTH_FAILURE_LIMIT_PER_MINUTE` | Rejected credentials per minute per client IP before that IP is refused; `0` disables. Needs `CHATBOTX_MCP_TRUSTED_PROXY_HOPS`. | `0` | No |

@@ -4,24 +4,29 @@ import {
   tenantService,
 } from "@chatbotx.io/business"
 import type { ChannelType } from "@chatbotx.io/database/partials"
+import { availableInstagramLoginTypes } from "@chatbotx.io/integration-instagram/apis/login-type"
 import { getIdFromParams } from "@chatbotx.io/utils"
 import { notFound, redirect } from "next/navigation"
 import InboxSelectCard from "@/features/inboxes/components/inbox-select-card"
 import { CreateApiForm } from "@/features/integration-api/components/create-api-form"
 import { InstagramLoginSelect } from "@/features/integration-instagram/components/instagram-login-select"
 import { LineConnect } from "@/features/integration-line/components/line-connect"
+import { SmsConnect } from "@/features/integration-sms/components/sms-connect"
 import { TelegramConnect } from "@/features/integration-telegram/components/telegram-connect"
 import { generateThreadsRedirectUri } from "@/features/integration-threads/libs/oauth"
 import { generateTiktokRedirectUri } from "@/features/integration-tiktok/libs/tiktok"
+import { VoiceConnect } from "@/features/integration-voice/components/voice-connect"
 import { SimpleCreateWebchat } from "@/features/integration-webchat/simple-create-webchat"
 import WhatsappCreate from "@/features/integration-whatsapp/components/whatsapp-create"
-import { WHATSAPP_OAUTH_CALLBACK_PATH } from "@/features/integration-whatsapp/libs/embedded-signup"
+import { loadWhatsappSessionResult } from "@/features/integration-whatsapp/libs/session-result"
+import { connectWhatsappResultSchema } from "@/features/integration-whatsapp/schema"
 import { generateZaloRedirectUri } from "@/features/integration-zalo/libs/zalo"
+import { ZALO_PERSONAL_CONNECT_PARAM } from "@/features/integration-zalo-personal/lib/constants"
 import { continuesInstallIntent } from "@/features/templates/lib/install-intent-marker"
 import { requireWorkspacePermission } from "@/lib/auth/require-workspace-permission"
 import { getCurrentUserId } from "@/lib/auth/utils"
 import { resolvePlatformOwnerId } from "@/lib/platform-credential-owner"
-import { buildProviderCallbackUrl } from "@/lib/provider-origin"
+import { resolveRequestTenantId } from "@/lib/tenant/request-tenant"
 import {
   CREATE_CHANNEL_ERROR_MESSAGE_KEYS,
   isCreateChannelErrorCode,
@@ -35,10 +40,16 @@ type CreateChannelPageProps = {
   searchParams: Promise<{
     channel?: string | null
     workspaceId?: string | null
+    connectSession?: string | null
+    /** Set by the WhatsApp start route when the connect could not start. */
+    connectError?: string | null
+    connectExisting?: string | null
     /** Set by the OAuth callback / SSO-reuse route when the first-channel workspace could not be created (plan limit). */
     error?: string | null
     /** Set when a template's share page opened this flow. */
     fromTemplate?: string | null
+    /** `channel=instagram-direct` only: the login picked in the Add Instagram dialog, passed on to the start route. */
+    login?: string | null
   }>
 }
 
@@ -46,9 +57,9 @@ export default async function CreateChannelPage(props: CreateChannelPageProps) {
   const searchParams = await props.searchParams
   const workspaceId = getIdFromParams(searchParams, "workspaceId")
 
-  if (workspaceId) {
-    await requireWorkspacePermission(workspaceId, "superAdmin")
-  }
+  const access = workspaceId
+    ? await requireWorkspacePermission(workspaceId, "superAdmin")
+    : undefined
 
   const selectedChannel = searchParams.channel
 
@@ -77,8 +88,12 @@ export default async function CreateChannelPage(props: CreateChannelPageProps) {
   // hidden channel keeps working unaffected.
   // `filterPreviewChannels` layers the pending-provider-approval allowlist
   // (Threads) on top of that policy — same UI-only semantics.
+  // Keyed by the workspace's tenant; with no workspace yet, by the host's, which
+  // is where the new workspace will be created.
+  const tenantId =
+    access?.targetWorkspace.tenantId ?? (await resolveRequestTenantId())
   const visibleChannels = await filterPreviewChannels(
-    await tenantService.resolveVisibleChannels(platformOwnerId),
+    await tenantService.resolveVisibleChannels({ tenantId }),
   )
   const isVisible = (channel: ChannelType) => visibleChannels.includes(channel)
 
@@ -88,6 +103,29 @@ export default async function CreateChannelPage(props: CreateChannelPageProps) {
 
   if (selectedChannel === "line" && isVisible("line")) {
     return <LineConnect autoOpen={true} workspaceId={workspaceId} />
+  }
+
+  // A personal Zalo account is connected by QR into an existing workspace:
+  // the channel settings page opens the QR dialog.
+  if (
+    selectedChannel === "zaloPersonal" &&
+    workspaceId &&
+    isVisible("zaloPersonal")
+  ) {
+    redirect(
+      `/space/${workspaceId}/settings/channels/zaloPersonal?${ZALO_PERSONAL_CONNECT_PARAM}=1`,
+    )
+  }
+
+  // Voice connects numbers into an existing workspace (one inbox per number),
+  // so it is offered only once a workspace exists.
+  if (selectedChannel === "voice" && isVisible("voice") && workspaceId) {
+    return <VoiceConnect autoOpen={true} workspaceId={workspaceId} />
+  }
+
+  // SMS connects numbers into an existing workspace, like Voice.
+  if (selectedChannel === "sms" && isVisible("sms") && workspaceId) {
+    return <SmsConnect autoOpen={true} workspaceId={workspaceId} />
   }
 
   if (selectedChannel === "webchat" && isVisible("webchat")) {
@@ -138,14 +176,33 @@ export default async function CreateChannelPage(props: CreateChannelPageProps) {
   ])
 
   if (selectedChannel === "whatsapp" && whatsapp && isVisible("whatsapp")) {
-    const oauthCallbackUrl = await buildProviderCallbackUrl(
-      whatsapp,
-      WHATSAPP_OAUTH_CALLBACK_PATH,
-    )
+    // A session only exists inside a workspace; a failed start may come back without one.
+    const restored = await loadWhatsappSessionResult({
+      sessionId: workspaceId ? searchParams.connectSession : undefined,
+      startError: searchParams.connectError,
+      workspaceId: workspaceId ?? "",
+      purpose: "connect",
+      schema: connectWhatsappResultSchema,
+    })
+    // The choice the connect started with: its session's, or the failed start's own query.
+    const connectExisting = restored?.returnUrl
+      ? new URL(restored.returnUrl, "https://return.invalid").searchParams.get(
+          "connectExisting",
+        )
+      : searchParams.connectExisting
+    const initialConnectResult = restored && {
+      result: restored.result,
+      error:
+        restored.result || restored.status === "cancelled"
+          ? undefined
+          : ("connectFailed" as const),
+      errorMessage: restored.errorMessage,
+      errorKey: restored.startErrorKey,
+      connectExisting: connectExisting === "1",
+    }
     return (
       <WhatsappCreate
-        oauthCallbackUrl={oauthCallbackUrl}
-        settings={whatsapp.publicConfig}
+        initialConnectResult={initialConnectResult}
         workspaceId={workspaceId}
       />
     )
@@ -174,7 +231,12 @@ export default async function CreateChannelPage(props: CreateChannelPageProps) {
   }
 
   if (selectedChannel === "instagram" && instagram && isVisible("instagram")) {
-    return <InstagramLoginSelect workspaceId={workspaceId} />
+    return (
+      <InstagramLoginSelect
+        loginTypes={availableInstagramLoginTypes(instagram.config)}
+        workspaceId={workspaceId}
+      />
+    )
   }
 
   if (
@@ -182,7 +244,14 @@ export default async function CreateChannelPage(props: CreateChannelPageProps) {
     instagram &&
     isVisible("instagram")
   ) {
-    redirect(withWorkspaceQuery("/channels/instagram", workspaceId))
+    const query = new URLSearchParams()
+    if (workspaceId) {
+      query.set("workspaceId", workspaceId)
+    }
+    if (searchParams.login) {
+      query.set("login", searchParams.login)
+    }
+    redirect(`/channels/instagram${query.size > 0 ? `?${query}` : ""}`)
   }
 
   // `instagram-facebook` is a login-flavor route discriminator, not its own
@@ -230,15 +299,28 @@ export default async function CreateChannelPage(props: CreateChannelPageProps) {
     configuredChannels.push("instagram")
   }
 
-  const errorMessageKey = isCreateChannelErrorCode(searchParams.error)
-    ? CREATE_CHANNEL_ERROR_MESSAGE_KEYS[searchParams.error]
+  // `connectError` is a WhatsApp start's, shown here when its card is gone (no credential).
+  const errorCode = searchParams.error ?? searchParams.connectError
+  const errorMessageKey = isCreateChannelErrorCode(errorCode)
+    ? CREATE_CHANNEL_ERROR_MESSAGE_KEYS[errorCode]
     : undefined
 
   return (
     <InboxSelectCard
       configuredChannels={configuredChannels}
       errorMessageKey={errorMessageKey}
-      offeredChannels={visibleChannels}
+      offeredChannels={
+        // Without a workspace there is nowhere to scan a Zalo account into,
+        // and Voice and SMS connect numbers into an existing workspace.
+        workspaceId
+          ? visibleChannels
+          : visibleChannels.filter(
+              (channel) =>
+                channel !== "zaloPersonal" &&
+                channel !== "voice" &&
+                channel !== "sms",
+            )
+      }
     />
   )
 }

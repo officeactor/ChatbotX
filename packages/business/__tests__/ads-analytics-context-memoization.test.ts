@@ -2,9 +2,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest"
 
 // HIGH-4: buildFacebookAdsContext (credential fetch + AES decrypt) must be
 // resolved at most once per multi-account fan-out, not once per account.
-// Unlike the other analytics test files, the mocked getCachedAdInsights /
-// getCachedDailyAdInsights below actually call the `getContext` thunk they
-// are given — mirroring the real implementation in
+// Unlike the other analytics test files, the mocked getCachedAdInsights below
+// actually calls the `getContext` thunk it is given — mirroring the real implementation in
 // integration-facebook-ads/graph-reads.ts — so this test can assert the
 // memoization the SUT (`ads-analytics/service.ts`) is responsible for.
 //
@@ -25,10 +24,8 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("../src/ads-conversion", () => ({
-  adsConversionService: {
-    getCtwaFunnel: mocks.getCtwaFunnel,
-    getCtwaFunnelTimeseries: mocks.getCtwaFunnelTimeseries,
-  },
+  getCtwaFunnel: mocks.getCtwaFunnel,
+  getCtwaFunnelTimeseries: mocks.getCtwaFunnelTimeseries,
   isAdsEligibleChannel: (channel: unknown) =>
     channel === "whatsapp" ||
     channel === "messenger" ||
@@ -67,16 +64,13 @@ vi.mock("../src/integration-facebook-ads/graph-reads", () => ({
   getCachedAdAccounts: mocks.getCachedAdAccounts,
   getCachedAdInsights: async (input: {
     adAccountId: string
+    timeIncrement?: 1
     getContext: () => Promise<unknown>
   }) => {
     await input.getContext()
-    return [{ ad_id: `ad-${input.adAccountId}`, spend: "1.00" }]
-  },
-  getCachedDailyAdInsights: async (input: {
-    adAccountId: string
-    getContext: () => Promise<unknown>
-  }) => {
-    await input.getContext()
+    if (!input.timeIncrement) {
+      return [{ ad_id: `ad-${input.adAccountId}`, spend: "1.00" }]
+    }
     return [
       {
         ad_id: `ad-${input.adAccountId}`,
@@ -131,6 +125,30 @@ describe("analytics context memoization (HIGH-4)", () => {
     })
 
     expect(mocks.buildFacebookAdsContext).toHaveBeenCalledTimes(1)
+  })
+
+  test("a dashboard range that starts before the 13-month history is moved up to its start, not rejected", async () => {
+    await adsAnalyticsService.getOverview({
+      workspaceId: "ws-1",
+      from: "2020-01-01",
+      to: "2020-01-11",
+      channel: "whatsapp",
+    })
+    await adsAnalyticsService.getTimeseries({
+      workspaceId: "ws-1",
+      from: "2020-01-01",
+      to: "2020-01-03",
+      channel: "whatsapp",
+    })
+
+    const floor = new Date()
+    floor.setUTCMonth(floor.getUTCMonth() - 14)
+    for (const call of [
+      mocks.getCtwaFunnel.mock.calls.at(-1),
+      mocks.getCtwaFunnelTimeseries.mock.calls.at(-1),
+    ]) {
+      expect(call?.[0].since.getTime()).toBeGreaterThan(floor.getTime())
+    }
   })
 
   test("never resolves the context when there is no Facebook Ads integration", async () => {

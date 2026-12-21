@@ -7,6 +7,7 @@ export const integrationTypes = z.enum([
   "claude",
   "deepseek",
   "drip",
+  "elevenlabs",
   "facebookAds",
   "gemini",
   "getResponse",
@@ -28,13 +29,17 @@ export const integrationTypes = z.enum([
   "openaiCompatible",
   "openrouter",
   "outlookCalendar",
+  "seedance",
   "sendGrid",
+  "sms",
   "smtp",
   "telegram",
+  "voice",
   "tiktok",
   "webchat",
   "whatsapp",
   "zalo",
+  "zaloPersonal",
 ])
 export type IntegrationType = z.infer<typeof integrationTypes>
 

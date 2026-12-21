@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto"
 import { automatedResponseService } from "@chatbotx.io/automated-response"
-import { broadcastService, contactActivityService } from "@chatbotx.io/business"
+import {
+  broadcastService,
+  contactActivityService,
+  resolveSmsDeliveryTarget,
+} from "@chatbotx.io/business"
 import { and, db, eq } from "@chatbotx.io/database/client"
+import { channelTypes } from "@chatbotx.io/database/partials"
 import { createMessageRepository } from "@chatbotx.io/database/repositories"
 import { contactsOnBroadcastsModel } from "@chatbotx.io/database/schema"
 import type {
@@ -35,6 +40,7 @@ import {
   SdkException,
   type Variables,
 } from "@chatbotx.io/sdk"
+import { conversationKindOfSource } from "@chatbotx.io/utils/conversation"
 import type { SendFrom } from "@chatbotx.io/utils/send-from"
 import {
   type BotResponseTrackingContext,
@@ -45,6 +51,7 @@ import {
   type IntegrationJobSendFlowQuickReply,
   integrationQueue,
   type NodeVisits,
+  type SmsDirectDelivery,
 } from "@chatbotx.io/worker-config"
 import {
   detectConversationAndContactInbox,
@@ -75,6 +82,7 @@ import {
   armQuickReplySettings,
   clearQuickReplyChallengeOnTap,
   clearQuickReplyPendingOnFlowEntry,
+  clearVoiceStepChallengeOnTap,
 } from "./quick-reply-settings"
 import { executeRichActions } from "./rich-response/action-executor"
 import { richButtonPayloadSchema } from "./rich-response/button-payload"
@@ -151,6 +159,22 @@ export { seekConnectedNode, sendFlow } from "./flow-utils"
 const CONTINUES_AFTER_BRANCH_STEP_TYPES: ReadonlySet<StepType> =
   new Set<StepType>([stepTypes.enum.getUserData])
 
+/**
+ * Steps whose handler dispatches another run itself (a matched case, a split
+ * bucket, a node jump, another flow) and forward the run's `commentAnchor` to
+ * it. A Start Another Flow / Node step also lets this run carry on through its
+ * Continue output, so an unspent `private` anchor would be owned by two runs and
+ * both would call Meta's comment_id private reply, which accepts one per comment.
+ * The dispatched run owns it; the rest of this run continues with it spent.
+ */
+const ANCHOR_HANDOFF_STEP_TYPES: ReadonlySet<StepType> = new Set<StepType>([
+  stepTypes.enum.condition,
+  stepTypes.enum.splitTraffic,
+  stepTypes.enum.startAnotherNode,
+  stepTypes.enum.startExternalFlow,
+  stepTypes.enum.startExternalNode,
+])
+
 type ExecuteStepsAndQuickRepliesProps = {
   conversation: ConversationModel
   contactInbox: ContactInboxModel
@@ -181,6 +205,8 @@ type ExecuteStepsAndQuickRepliesProps = {
   commentAnchor?: CommentAnchor
   appointmentId?: string
   flowExecutionKey?: string
+  /** When the job running this node was due (`jobScheduledAt`); not part of any payload. */
+  scheduledAt?: Date
   /** See `IntegrationJobRunFlowNode["data"]["thenSendFlow"]`. */
   thenSendFlow?: SendFlowJobData
   /** See `IntegrationJobRunFlowNode["data"]["branchedNodeId"]`. */
@@ -227,6 +253,7 @@ const getFlowJobEntityId = (value: FlowJobEntityRef): string =>
 
 type FlowExecutionOptions = {
   flowExecutionKey?: string
+  scheduledAt?: Date
 }
 
 function resolveFlowExecutionKey(
@@ -254,6 +281,18 @@ const createFlowActionWarningContext = (data: {
   contactInboxId: getFlowJobEntityId(data.contactInboxId),
   action: data.action,
 })
+
+/** A review thread takes public replies only: a flow would answer the reviewer by DM. */
+const isReviewConversationRefused = (
+  conversation: Pick<ConversationModel, "id" | "sourceId">,
+  handler: string,
+): boolean => {
+  if (conversationKindOfSource(conversation.sourceId) !== "review") {
+    return false
+  }
+  logger.warn({ conversationId: conversation.id, handler }, "reviewFlowRefused")
+  return true
+}
 
 export const runFlowNode = async (
   props: IntegrationJobRunFlowNode["data"],
@@ -324,6 +363,9 @@ export const runFlowNode = async (
       conversationId: props.conversationId,
       contactInboxId: props.contactInboxId,
     })
+  if (isReviewConversationRefused(conversation, "runFlowNode")) {
+    return
+  }
   const { flowVersion, useLatestFlowVersion } = await detectFlowVersion({
     flowId: props.flowId,
     flowVersionId: props.flowVersionId,
@@ -403,6 +445,7 @@ export const runFlowNode = async (
       appointmentId: props.appointmentId,
       sentByUserId: props.sentByUserId,
       flowExecutionKey,
+      scheduledAt: options?.scheduledAt,
       thenSendFlow: props.thenSendFlow,
       branchedNodeId: props.branchedNodeId,
     })
@@ -439,6 +482,77 @@ export async function runStepsAndQuickReplies(
   const result = await runNodeSteps(props, chain)
   await chain.finish()
   return result
+}
+
+/**
+ * How a node's step is delivered. A node authored for SMS (`chooseChannel` =
+ * `sms`) texts the contact even when the run is on another channel (a
+ * Messenger flow); every other node uses the run's own contact inbox.
+ *
+ * - The contact has its own SMS contact inbox: the step runs on it, like any
+ *   SMS conversation.
+ * - Otherwise the step stays on the run's contact inbox and carries
+ *   `smsDirect`: the text goes to the contact's phone number from the
+ *   workspace SMS number, and no SMS contact inbox is created. Replies to such
+ *   a text do not reach this run, so only Send Text is delivered this way.
+ *
+ * `null` means the step is skipped (no phone, no connected SMS number, or a
+ * step that cannot go direct); it is never sent on the run's channel. Only
+ * message steps move: actions and the node's continuation stay on the run's
+ * contact inbox.
+ */
+async function resolveStepDelivery(
+  props: ExecuteStepsAndQuickRepliesProps,
+  step: BaseStepSchema,
+): Promise<{
+  contactInbox: ContactInboxModel
+  smsDirect?: SmsDirectDelivery
+} | null> {
+  const beforeStep = props.details.beforeStep
+  const nodeChannel =
+    beforeStep?.stepType === stepTypes.enum.chooseChannel &&
+    "channel" in beforeStep
+      ? beforeStep.channel
+      : undefined
+  if (
+    nodeChannel !== channelTypes.enum.sms ||
+    props.contactInbox.channel === channelTypes.enum.sms ||
+    !MESSAGE_PRODUCING_STEP_TYPES.has(step.stepType)
+  ) {
+    return { contactInbox: props.contactInbox }
+  }
+  const logContext = {
+    conversationId: props.conversation.id,
+    flowId: props.flowVersion.flowId,
+    nodeId: props.targetNodeId,
+    stepId: step.id,
+    stepType: step.stepType,
+  }
+  const target = await resolveSmsDeliveryTarget({
+    workspaceId: props.conversation.workspaceId,
+    contactId: props.conversation.contactId,
+  })
+  if (!target) {
+    logger.warn(
+      logContext,
+      "SMS node has no phone number or SMS number to send through; skipping the step",
+    )
+    return null
+  }
+  if (target.kind === "contactInbox") {
+    return { contactInbox: target.contactInbox }
+  }
+  if (step.stepType !== stepTypes.enum.sendText) {
+    logger.warn(
+      logContext,
+      "Only Send Text can be texted to a contact without an SMS conversation; skipping the step",
+    )
+    return null
+  }
+  return {
+    contactInbox: props.contactInbox,
+    smsDirect: { inboxId: target.inboxId, to: target.to },
+  }
 }
 
 async function runNodeSteps(
@@ -595,22 +709,35 @@ async function runNodeSteps(
     const isContinuingBranchStep = CONTINUES_AFTER_BRANCH_STEP_TYPES.has(
       currentStep.stepType,
     )
-    const result = await executeMultipleSteps(
-      {
-        ...props,
-        nodeVisits,
-        commentAnchor: remainingAnchor,
-        quickReplies:
-          quickReplyCarrier?.id === currentStep.id ? quickReplies : undefined,
-        steps: [currentStep],
-      },
-      isContinuingBranchStep
-        ? { shouldDeferContinuingBranch: true }
-        : // A branch that ends this node's run carries the pending continuation.
-          { thenSendFlow: props.thenSendFlow },
-    )
+    const delivery = await resolveStepDelivery(props, currentStep)
+    const result = delivery
+      ? await executeMultipleSteps(
+          {
+            ...props,
+            contactInbox: delivery.contactInbox,
+            ...(delivery.smsDirect ? { smsDirect: delivery.smsDirect } : {}),
+            nodeVisits,
+            commentAnchor: remainingAnchor,
+            quickReplies:
+              quickReplyCarrier?.id === currentStep.id
+                ? quickReplies
+                : undefined,
+            steps: [currentStep],
+            precedesStepQuestion: details.steps
+              .slice(startIdx + 1)
+              .some((s) => s.stepType === stepTypes.enum.getUserData),
+          },
+          isContinuingBranchStep
+            ? { shouldDeferContinuingBranch: true }
+            : // A branch that ends this node's run carries the pending continuation.
+              { thenSendFlow: props.thenSendFlow },
+        )
+      : undefined
     remainingAnchor = result?.commentAnchor
     branchTargetNodeId = result?.branchTargetNodeId ?? branchTargetNodeId
+    if (result?.delayNextMs) {
+      chain.delayNext(result.delayNextMs)
+    }
     if (result?.deferredBranch) {
       chain.deferBranch(result.deferredBranch)
     }
@@ -813,11 +940,18 @@ async function* executeMultipleStepsGenerator(
     const isMessageProducingStep = MESSAGE_PRODUCING_STEP_TYPES.has(
       step.stepType as StepType,
     )
-    const stepAnchor = isMessageProducingStep ? anchorAvailable : undefined
 
+    // Every step receives the anchor, not only a message-producing one: a
+    // routing step (condition, split traffic, a node jump, a success/error
+    // branch, a heavy step's continuation) dispatches the next node itself
+    // and must carry the anchor on. Handing it `undefined` made a public-reply
+    // flow that starts with a Condition send its reply as a plain DM, which
+    // the channel refused and nothing recorded. Only a message-producing step
+    // or a hand-off step (`ANCHOR_HANDOFF_STEP_TYPES`) marks a private one
+    // spent (below); any other step leaves it for the next message.
     const rawResult = await flowStepHandlers[step.stepType as StepType]?.({
       ...rest,
-      commentAnchor: stepAnchor,
+      commentAnchor: anchorAvailable,
       step: stepWithNodeId,
     })
 
@@ -848,8 +982,11 @@ async function* executeMultipleStepsGenerator(
     // spent anchor and the guard rejected a follow-up for a private reply that
     // was never actually sent. Must stay after the `await` above; the branch
     // dispatch below reads `anchorAvailable`.
+    const handedAnchorOff = ANCHOR_HANDOFF_STEP_TYPES.has(
+      step.stepType as StepType,
+    )
     if (
-      isMessageProducingStep &&
+      (isMessageProducingStep || handedAnchorOff) &&
       result.status !== "error" &&
       anchorAvailable?.replyChannel === "private" &&
       !anchorAvailable.spent
@@ -1128,9 +1265,17 @@ async function runFlowAction(
       conversationId: data.conversationId,
       contactInboxId: data.contactInboxId,
     })
+  if (isReviewConversationRefused(conversation, "runFlowAction")) {
+    return
+  }
   // Every tap ends a pending quick reply retry, whatever it then resolves to.
   await clearQuickReplyChallengeOnTap({
     workspaceId: conversation.workspaceId,
+    conversation,
+  })
+  await clearVoiceStepChallengeOnTap({
+    workspaceId: conversation.workspaceId,
+    channel: contactInbox.channel,
     conversation,
   })
   const flowExecutionKey = resolveFlowExecutionKey(options, {
@@ -1204,7 +1349,7 @@ async function runFlowAction(
         flowVersionId: parsedAction.flowVersionId,
         nodeId: parsedAction.nodeId,
       },
-      { flowExecutionKey },
+      { flowExecutionKey, scheduledAt: options?.scheduledAt },
     )
     return
   }
@@ -1335,6 +1480,7 @@ async function runFlowAction(
       startedByContactMessage:
         data.webhookType !== IntegrationJobAction.messageStatus,
       flowExecutionKey,
+      scheduledAt: options?.scheduledAt,
     })
     if (data.messageId) {
       emit("analytics:dashboard", {

@@ -26,6 +26,7 @@ import {
   IntegrationJobAction,
   integrationQueue,
   type NodeVisits,
+  type SmsDirectDelivery,
 } from "@chatbotx.io/worker-config"
 import { waitForChatJobCompletion } from "../utils/message"
 
@@ -54,6 +55,15 @@ export type ExecuteMultipleStepsProps = {
   commentAnchor?: CommentAnchor
   appointmentId?: string
   flowExecutionKey?: string
+  /**
+   * A later step of the node being run is a Get User Data question; message
+   * steps pass it on so voice listens for the answer while they are spoken.
+   */
+  precedesStepQuestion?: boolean
+  /** When the job running these steps was due (`jobScheduledAt`); never part of a payload. */
+  scheduledAt?: Date
+  /** A Send Text texted straight to the contact's phone (see `ChatJobSendFlowStep`). */
+  smsDirect?: SmsDirectDelivery
 }
 
 export type ExecuteStepProps<T> = Omit<ExecuteMultipleStepsProps, "steps"> & {
@@ -82,10 +92,12 @@ export type HeavyStepProps<T> = ExecuteStepProps<T> & {
  * `assertCommentPrivateReplyFollowUpDeliverable` never ran. Both failed
  * silently. Do not replace this with a derived list again.
  *
- * `true` here means the step both RECEIVES the run's `commentAnchor` and may
- * CLAIM it. A step that sends but cannot carry the anchor must stay `false` —
- * claiming without forwarding burns the comment's single anchored DM on a send
- * that never used it.
+ * `true` here means the step may CLAIM the run's `commentAnchor`. Every step
+ * receives it (a routing step has to carry it on to the next node), but only
+ * these, and the hand-off steps in `ANCHOR_HANDOFF_STEP_TYPES` (`flow.ts`),
+ * mark a `private` one spent. A step that sends but cannot carry the
+ * anchor must stay `false` — claiming without forwarding burns the comment's
+ * single anchored DM on a send that never used it.
  *
  * A separate list, `CHANNEL_DELIVERABLE_STEP_TYPES` (`chat/handlers/
  * send-flow-step.ts`), decides which step payloads that handler can actually
@@ -176,6 +188,8 @@ export const STEP_PRODUCES_MESSAGE: Record<StepType, boolean> = {
   markEmailVerified: false,
   optInEmail: false,
   optOutEmail: false,
+  optInSms: false,
+  optOutSms: false,
 
   // Utilities/Tools (U_)
   getDataFromJson: false,
@@ -245,14 +259,21 @@ export const STEP_PRODUCES_MESSAGE: Record<StepType, boolean> = {
   facebookCustomAudience: false,
   sendMetaCapiEvent: false,
   sendGoogleAdsConversion: false,
+  sendTiktokEvent: false,
   setMessengerUserPersistentMenu: false,
   enableMessengerComposer: false,
   disableMessengerComposer: false,
+  voiceHangUp: false,
+  voiceTransferCall: false,
   setMessengerPersona: false,
   updateMessengerContactData: false,
 
   // More options — sends a whatsappLocation without the comment anchor.
   findPlacesNearMe: false,
+
+  // Zalo personal: a lookup and a friend request, never a chat message.
+  zaloPersonalFindUser: false,
+  zaloPersonalFriendRequest: false,
 }
 
 /**

@@ -107,3 +107,85 @@ describe("perform action More options menu", () => {
     )
   })
 })
+
+describe("perform action Voice group", () => {
+  test("voice actions include Voice -> Hang up and exclude Messenger", () => {
+    const groups = performActionMenus(t, "voice")
+    expect(
+      groups.find((g) => g.label === "flows.actions.voice")?.children,
+    ).toContainEqual(expect.objectContaining({ stepType: "voiceHangUp" }))
+    expect(
+      groups.find((g) => g.label === "flows.actions.voice")?.children,
+    ).toContainEqual(
+      expect.objectContaining({
+        label: "flows.actions.voiceTransferCall",
+        stepType: "voiceTransferCall",
+      }),
+    )
+    expect(groups.some((g) => g.label === "flows.actions.messenger")).toBe(
+      false,
+    )
+  })
+
+  test("messenger actions have no Voice group", () => {
+    expect(
+      performActionMenus(t, "messenger").some(
+        (g) => g.label === "flows.actions.voice",
+      ),
+    ).toBe(false)
+  })
+})
+
+describe("ad-event steps follow the node's channel", () => {
+  const offered = (channel?: string) =>
+    performActionMenus(t, channel).map((item) => item.stepType)
+
+  test("a Zalo node offers Google Ads but not Meta", () => {
+    expect(offered("zalo")).toContain(stepTypes.enum.sendGoogleAdsConversion)
+    expect(offered("zalo")).not.toContain(stepTypes.enum.sendMetaCapiEvent)
+  })
+
+  test("an Instagram node offers Meta but not Google Ads", () => {
+    expect(offered("instagram")).toContain(stepTypes.enum.sendMetaCapiEvent)
+    expect(offered("instagram")).not.toContain(
+      stepTypes.enum.sendGoogleAdsConversion,
+    )
+  })
+
+  test("a Telegram node offers neither", () => {
+    expect(offered("telegram")).not.toContain(stepTypes.enum.sendMetaCapiEvent)
+    expect(offered("telegram")).not.toContain(
+      stepTypes.enum.sendGoogleAdsConversion,
+    )
+  })
+
+  test("an omnichannel or unset node offers both", () => {
+    for (const channel of ["omnichannel", undefined]) {
+      expect(offered(channel)).toContain(stepTypes.enum.sendMetaCapiEvent)
+      expect(offered(channel)).toContain(stepTypes.enum.sendGoogleAdsConversion)
+    }
+  })
+})
+
+describe("perform action SMS group", () => {
+  const smsGroup = (channel?: string) =>
+    performActionMenus(t, channel).find(
+      (item) => item.label === "flows.actions.sms",
+    )
+
+  test.each([
+    "messenger",
+    "voice",
+  ])("%s actions include the SMS group", (channel) => {
+    expect(smsGroup(channel)?.children).toEqual([
+      expect.objectContaining({
+        label: "flows.actions.optInSms",
+        stepType: stepTypes.enum.optInSms,
+      }),
+      expect.objectContaining({
+        label: "flows.actions.optOutSms",
+        stepType: stepTypes.enum.optOutSms,
+      }),
+    ])
+  })
+})

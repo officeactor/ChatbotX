@@ -58,3 +58,97 @@ describe("loadOpenApiSpecForCli with a cache from an older CLI", () => {
     ])
   })
 })
+
+describe("loadOpenApiSpecForCli body params", () => {
+  test("PATCH /v1/workspace/settings exposes timeDisplayFormat as a body flag", async () => {
+    const apiUrl = "https://spec.example.com/api"
+    const spec = {
+      servers: [{ url: apiUrl }],
+      paths: {
+        "/v1/workspace/settings": {
+          patch: {
+            operationId: "workspaceSettings.update",
+            summary: "Update workspace settings",
+            requestBody: {
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      timeDisplayFormat: {
+                        type: "string",
+                        enum: ["24-hour", "12-hour"],
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => spec })),
+    )
+
+    const [update] = await loadOpenApiSpecForCli(apiUrl, true)
+    vi.unstubAllGlobals()
+
+    expect(update?.commandName).toBe("workspace:settings:update")
+    expect(update?.bodyParamNames).toEqual(["timeDisplayFormat"])
+    expect(update?.inputSchema.properties.timeDisplayFormat).toMatchObject({
+      enum: ["24-hour", "12-hour"],
+    })
+  })
+
+  test("a body that is one of several shapes registers every field, and requires what all of them do", async () => {
+    const schema = {
+      oneOf: [
+        {
+          properties: {
+            kind: { const: "image" },
+            postText: { type: "string" },
+          },
+          required: ["kind", "postText"],
+        },
+        {
+          properties: {
+            kind: { const: "aiVideo" },
+            prompt: { type: "string" },
+          },
+          required: ["kind", "prompt"],
+        },
+      ],
+    }
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        json: async () => ({
+          paths: {
+            "/v1/posts/ai/media": {
+              post: {
+                operationId: "socialPostsAi.createMedia",
+                requestBody: { content: { "application/json": { schema } } },
+              },
+            },
+          },
+        }),
+        ok: true,
+      }),
+    )
+
+    const [created] = await loadOpenApiSpecForCli(
+      "https://api.example.com/api",
+      true,
+    )
+
+    expect(created?.bodyParamNames).toEqual(["kind", "postText", "prompt"])
+    expect(created?.inputSchema.required).toEqual(["kind"])
+    expect(created?.inputSchema.properties.kind).toEqual({
+      anyOf: [{ const: "image" }, { const: "aiVideo" }],
+    })
+    vi.unstubAllGlobals()
+  })
+})

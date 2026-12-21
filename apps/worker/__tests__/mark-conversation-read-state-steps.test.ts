@@ -245,6 +245,7 @@ describe("stepDisableBot", () => {
     )
     await stepDisableBot({
       conversation,
+      step: {},
       ...extra,
     } as Parameters<typeof stepDisableBot>[0])
   }
@@ -259,9 +260,34 @@ describe("stepDisableBot", () => {
     expect(mocks.disableBotState).toHaveBeenCalledWith(
       expect.objectContaining({
         workspaceId: "ws-1",
+        botPauseReason: "flow",
         reopenUnansweredHumanReplyWindow: true,
       }),
     )
+  })
+
+  test("passes the step's botPauseDuration to the pause", async () => {
+    await run({ step: { botPauseDuration: { unit: "forever" } } })
+
+    expect(mocks.disableBotState).toHaveBeenCalledWith(
+      expect.objectContaining({ botPauseDuration: { unit: "forever" } }),
+    )
+  })
+
+  test("an invalid step botPauseDuration falls back to the default pause", async () => {
+    await run({ step: { botPauseDuration: { unit: "hours" } } })
+
+    expect(
+      mocks.disableBotState.mock.calls[0]?.[0].botPauseDuration,
+    ).toBeUndefined()
+  })
+
+  test("sends no duration when the step has none", async () => {
+    await run({ step: {} })
+
+    expect(
+      mocks.disableBotState.mock.calls[0]?.[0].botPauseDuration,
+    ).toBeUndefined()
   })
 
   test.each([

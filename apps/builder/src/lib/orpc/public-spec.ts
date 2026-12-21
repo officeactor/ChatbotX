@@ -1,4 +1,5 @@
 import type { OpenAPIGenerator } from "@orpc/openapi"
+import { isDeleteOperation } from "@/lib/workspace/delete-operations"
 import {
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_RETENTION_HOURS,
@@ -23,6 +24,8 @@ export const CHANNEL_API_TOKEN_SCHEME = "channelApiToken"
 
 export const MOBILE_APP_TOKEN_SCHEME = "mobileAppToken"
 
+export const ACCOUNT_API_TOKEN_SCHEME = "accountApiToken"
+
 export const PUBLIC_SECURITY_SCHEMES = {
   ...WORKSPACE_TOKEN_SECURITY_SCHEMES,
   [CHANNEL_API_TOKEN_SCHEME]: {
@@ -36,6 +39,12 @@ export const PUBLIC_SECURITY_SCHEMES = {
     bearerFormat: "JWT",
     description:
       "A native mobile app access token (JWT, 10 minutes) from POST /api/auth/mobile/token (grants: password, exchange_code, refresh_token, and id_token for native Sign in with Apple). Acts as the signed-in workspace member; workspace-scoped operations also need the x-workspace-id header.",
+  },
+  [ACCOUNT_API_TOKEN_SCHEME]: {
+    type: "http",
+    scheme: "bearer",
+    description:
+      "An account API token (`cbx_acc_…`) created in Account settings. Acts as its owner across every workspace they own: account-level operations (`/v1/workspaces`) need only the token; workspace-level operations also need the `x-workspace-id` header and the matching grant on the token.",
   },
 } as const
 
@@ -52,6 +61,15 @@ const CHANNEL_API_TOKEN_SECURITY: Record<string, string[]>[] = [
 const MOBILE_APP_TOKEN_SECURITY: Record<string, string[]>[] = [
   { [MOBILE_APP_TOKEN_SCHEME]: [] },
 ]
+
+const ACCOUNT_API_TOKEN_SECURITY: Record<string, string[]>[] = [
+  { [ACCOUNT_API_TOKEN_SCHEME]: [] },
+]
+
+// Account-level operations: only an account API token acts for an account, so
+// a workspace API token or MCP token is refused and the document must not
+// advertise them as workspace-token operations.
+const ACCOUNT_API_TOKEN_PATH_PREFIX = "/v1/workspaces"
 
 // Paths under this prefix require a channel API token, never a workspace
 // token — the document-level `security` (workspace-token schemes) does not
@@ -193,6 +211,12 @@ export function withChannelApiTokenSecurity(spec: PublicSpecDocument) {
     if (path.startsWith(CHANNEL_API_TOKEN_PATH_PREFIX)) {
       operation.security = CHANNEL_API_TOKEN_SECURITY
     }
+    if (
+      path === ACCOUNT_API_TOKEN_PATH_PREFIX ||
+      path.startsWith(`${ACCOUNT_API_TOKEN_PATH_PREFIX}/`)
+    ) {
+      operation.security = ACCOUNT_API_TOKEN_SECURITY
+    }
     if (MOBILE_APP_TOKEN_ONLY_PATHS.has(path)) {
       operation.security = MOBILE_APP_TOKEN_SECURITY
     }
@@ -207,7 +231,7 @@ export function withChannelApiTokenSecurity(spec: PublicSpecDocument) {
  * never silently becomes unguarded when a new public procedure is added.
  */
 export function withMcpHitlPolicy(spec: PublicSpecDocument) {
-  forEachOperation(spec, (_, method, operation) => {
+  forEachOperation(spec, (path, method, operation) => {
     if (!HITL_HTTP_METHODS.has(method)) {
       return
     }
@@ -218,6 +242,7 @@ export function withMcpHitlPolicy(spec: PublicSpecDocument) {
       inferHitlPolicy(method, operation.operationId, existing?.readOnlyHint)
     operation["x-mcp"] = {
       ...existing,
+      ...(isDeleteOperation(method, path) ? { deleteOperation: true } : {}),
       ...(hitlPolicy === "confirm_destructive" &&
       existing?.destructiveHint === undefined
         ? { destructiveHint: true }

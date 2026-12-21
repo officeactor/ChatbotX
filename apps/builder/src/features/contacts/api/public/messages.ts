@@ -19,8 +19,11 @@ import {
   possibleErrorsOnMutatingResource,
   possibleErrorsOnSendingMessage,
   possibleErrorsOnTranslatedSend,
+  smsOptInRequired,
+  voiceSendNotSupported,
 } from "@/lib/orpc/orpc-error-helper"
 import { publicContactIdentifier } from "@/lib/public-api/contact-identifier"
+import { PUBLIC_LIST_MAX_PER_PAGE } from "@/lib/public-api/list"
 import {
   assertMemberMayStartFlow,
   contactIdFor,
@@ -54,6 +57,7 @@ async function resolveReadConversationId(props: {
     : await conversationService.findByContactWithInboxes({
         contactId,
         workspaceId,
+        includeReviews: true,
       })
   if (!conversation) {
     throw notFoundException("Conversation not found")
@@ -68,7 +72,7 @@ export const contactsMessagesPublicRouter = {
       path: "/v1/contacts/{identifier}/messages",
       summary: "Send message to contact",
       description:
-        "Delivers a text, media, catalog product message (`products`, on channels with product messages such as WhatsApp; ids from `products.listSendable`) or post (`channelPost`, on channels that can send posts: Instagram sends the post card, Messenger a text with the post's name and link; ids from `channelPostManagement.list` with `shareableOnly=true`). For SMTP, this opens a new email thread; use `messages.create` with `conversationId` to reply in an existing thread. A send past the channel's messaging window is refused up front with `messagingWindowClosed` (409); on WhatsApp send a template with `messages.sendWhatsappTemplate` instead. Delivery is asynchronous: if the channel finally rejects the message (after any retries), it is removed from the conversation — reading it by id then returns 404 — and the error is written to the workspace Error Log (`errorLogs.list`). Only messages a member sends from the Inbox are kept with their error.",
+        "Delivers a text, media, catalog product message (`products`, on channels with product messages such as WhatsApp; ids from `products.listSendable`) or post (`channelPost`, on channels that can send posts: Instagram sends the post card, Messenger a text with the post's name and link; ids from `channelPostManagement.list` with `shareableOnly=true`). To send files, create an upload with `messages.createAttachmentUpload`, PUT the bytes to its `uploadUrl`, then pass `attachments: [{ uploadId }, { mediaFileId }]` (1 to 10, in this order, with or without `text`; refused with `attachmentUploadInvalid`, 422, when an upload cannot be sent). For SMTP, this opens a new email thread; use `messages.create` with `conversationId` to reply in an existing thread. A send past the channel's messaging window is refused up front with `messagingWindowClosed` (409); on WhatsApp send a template with `messages.sendWhatsappTemplate` instead. Delivery is asynchronous: if the channel finally rejects the message (after any retries), it is removed from the conversation — reading it by id then returns 404 — and the error is written to the workspace Error Log (`errorLogs.list`). Only messages a member sends from the Inbox are kept with their error.",
       successStatus: 204,
       tags: ["Contacts"],
       spec: mcpSpec({
@@ -134,6 +138,9 @@ export const contactsMessagesPublicRouter = {
         identifier: publicContactIdentifier,
         perPage: z.coerce
           .number()
+          .int()
+          .min(1)
+          .max(PUBLIC_LIST_MAX_PER_PAGE)
           .optional()
           .default(20)
           .describe("Number of messages per page."),
@@ -238,6 +245,8 @@ export const contactsMessagesPublicRouter = {
     .errors({
       ...possibleErrorsOnMutatingResource,
       ...possibleErrorsOnClosedMessagingWindow,
+      VOICE_SEND_NOT_SUPPORTED: voiceSendNotSupported,
+      SMS_OPT_IN_REQUIRED: smsOptInRequired,
     })
     .handler(async ({ context, input }) => {
       const contactId = await contactIdFor(context, input.identifier)
@@ -308,6 +317,8 @@ export const contactsMessagesPublicRouter = {
     .errors({
       ...possibleErrorsOnMutatingResource,
       ...possibleErrorsOnClosedMessagingWindow,
+      VOICE_SEND_NOT_SUPPORTED: voiceSendNotSupported,
+      SMS_OPT_IN_REQUIRED: smsOptInRequired,
     })
     .handler(async ({ context, input }) => {
       const contactId = await contactIdFor(context, input.identifier)

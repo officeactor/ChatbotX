@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => {
     findLastByConversation: vi.fn(),
     hardDeleteAllByContactInbox: vi.fn(),
     hardDeleteById: vi.fn(),
+    hasIncomingBefore: vi.fn(),
     listIncomingTextsByContactInbox: vi.fn(),
     updateMessageText: vi.fn(),
     updateTextBySourceId: vi.fn(),
@@ -73,6 +74,7 @@ vi.mock("@chatbotx.io/realtime-protocol", () => ({
 vi.mock("@chatbotx.io/worker-config", () => ({}))
 vi.mock("../src/contact-inbox/service", () => ({ contactInboxService: {} }))
 vi.mock("../src/conversation/service", () => ({ conversationService: {} }))
+vi.mock("../src/contact/service", () => ({ contactService: {} }))
 vi.mock("../src/working-hours/agent-reply-metric", () => ({
   recordAgentReply: vi.fn(),
 }))
@@ -191,6 +193,7 @@ describe("messageService", () => {
 
     const result = await messageService.listIncomingTextsByContactInbox({
       contactInboxId: "contact-inbox-1",
+      conversationIds: ["conv-1"],
       limit: 200,
       sinceTime,
       workspaceId: "ws-1",
@@ -198,6 +201,7 @@ describe("messageService", () => {
 
     expect(mocks.repo.listIncomingTextsByContactInbox).toHaveBeenCalledWith({
       contactInboxId: "contact-inbox-1",
+      conversationIds: ["conv-1"],
       limit: 200,
       sinceTime,
       workspaceId: "ws-1",
@@ -205,21 +209,40 @@ describe("messageService", () => {
     expect(result).toEqual(["newest", "older"])
   })
 
+  test("hasIncomingBefore hands the repository the exact arrival position of the message", async () => {
+    const createdAt = new Date("2026-12-04T10:00:00.000Z")
+    mocks.repo.hasIncomingBefore.mockResolvedValue(true)
+
+    const result = await messageService.hasIncomingBefore({
+      contactInboxId: "contact-inbox-1",
+      before: { createdAt, id: "msg-1" },
+      conversationId: "conv-1",
+      workspaceId: "ws-1",
+    })
+
+    expect(mocks.repo.hasIncomingBefore).toHaveBeenCalledWith({
+      contactInboxId: "contact-inbox-1",
+      before: { createdAt: createdAt.toISOString(), id: "msg-1" },
+      conversationId: "conv-1",
+      workspaceId: "ws-1",
+    })
+    expect(result).toBe(true)
+  })
+
   test("hardDeleteAllByContactInbox delegates to the repository", async () => {
-    const sinceTime = new Date("2025-01-01")
     mocks.repo.hardDeleteAllByContactInbox.mockResolvedValue({
       attachmentPaths: ["origin.jpg", "thumb.jpg"],
     })
 
     const result = await messageService.hardDeleteAllByContactInbox({
       contactInboxId: "contact-inbox-1",
-      sinceTime,
+      conversationIds: ["conv-1"],
       workspaceId: "ws-1",
     })
 
     expect(mocks.repo.hardDeleteAllByContactInbox).toHaveBeenCalledWith({
       contactInboxId: "contact-inbox-1",
-      sinceTime,
+      conversationIds: ["conv-1"],
       workspaceId: "ws-1",
     })
     expect(result).toEqual({ attachmentPaths: ["origin.jpg", "thumb.jpg"] })
@@ -280,6 +303,7 @@ describe("messageService", () => {
         messageService.hardDelete({
           id: "message-1",
           workspaceId: "ws-1",
+          conversationId: "conv-1",
           createdAt,
         }),
       ).resolves.toEqual([])
@@ -325,6 +349,7 @@ describe("messageService", () => {
         messageService.hardDelete({
           id: "message-2",
           workspaceId: "ws-1",
+          conversationId: "conv-1",
           createdAt,
         }),
       ).resolves.toEqual([{ id: "message-2" }])
@@ -367,20 +392,23 @@ describe("messageService", () => {
     const createdAt = new Date("2026-01-01T00:00:00Z")
     await messageService.replaceAttachments({
       attachments: [],
+      conversationId: "conversation-1",
       createdAt,
       id: "message-1",
       workspaceId: "ws-1",
     })
 
-    expect(mocks.repo.deleteAttachmentsByMessageId).toHaveBeenCalledWith(
-      "message-1",
-      "ws-1",
+    expect(mocks.repo.deleteAttachmentsByMessageId).toHaveBeenCalledWith({
+      id: "message-1",
+      workspaceId: "ws-1",
+      conversationId: "conversation-1",
       createdAt,
-    )
+    })
     expect(mocks.repo.bulkCreateAttachments).not.toHaveBeenCalled()
 
     await messageService.replaceAttachments({
       attachments: [{ path: "file.png" }] as never,
+      conversationId: "conversation-1",
       createdAt,
       id: "message-1",
       workspaceId: "ws-1",
@@ -429,11 +457,12 @@ describe("messageService", () => {
       }),
     ).resolves.toEqual({ conversationId: "conversation-1", id: "message-1" })
 
-    expect(mocks.repo.deleteAttachmentsByMessageId).toHaveBeenCalledWith(
-      "message-1",
-      "ws-1",
+    expect(mocks.repo.deleteAttachmentsByMessageId).toHaveBeenCalledWith({
+      id: "message-1",
+      workspaceId: "ws-1",
+      conversationId: "conversation-1",
       createdAt,
-    )
+    })
     expect(mocks.repo.bulkCreateAttachments).toHaveBeenCalledTimes(1)
   })
 

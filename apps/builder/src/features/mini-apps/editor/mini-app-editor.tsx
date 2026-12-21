@@ -17,6 +17,7 @@ import {
   LockedContent,
   useIsEditorLocked,
 } from "@/features/templates/components/locked-editor"
+import { useLeaveGuard } from "@/hooks/use-leave-guard"
 import { FlowJsonDialog } from "../components/flow-json-dialog"
 import { PublishWhatsappDialog } from "../components/publish-whatsapp-dialog"
 import { componentIcon } from "../lib/component-icons"
@@ -35,13 +36,14 @@ import { ScreensBar } from "./screens-bar"
 import { useCanvasDnd } from "./use-canvas-dnd"
 import { useEditorShortcuts } from "./use-editor-shortcuts"
 import { useSaveMiniApp } from "./use-save-mini-app"
-import { useUnsavedGuard } from "./use-unsaved-guard"
 
 export type MiniAppEditorProps = {
   workspaceId: string
   miniAppId: string
-  /** The shareable link of the Mini App. */
+  /** The short shareable link of the Mini App (`/ma/<code>`). */
   publicUrl?: string
+  /** The full link, with the token in the URL. */
+  fullPublicUrl?: string
   initialName: string
   initialDefinition: MiniAppDefinition
   publishTargets: WhatsappPublishTarget[]
@@ -67,6 +69,7 @@ function EditorBody({
   workspaceId,
   miniAppId,
   publicUrl,
+  fullPublicUrl,
   publishTargets,
 }: Omit<MiniAppEditorProps, "initialName" | "initialDefinition">) {
   const t = useTranslations()
@@ -93,7 +96,7 @@ function EditorBody({
   }
   const { dragSource, dropTarget, dndContextProps } = useCanvasDnd()
   useEditorShortcuts(save)
-  useUnsavedGuard(dirty)
+  const { dialog: leaveGuardDialog } = useLeaveGuard(dirty)
 
   const validation = useMemo(() => validateMiniApp(definition), [definition])
   const nodesWithErrors = useMemo(
@@ -112,6 +115,7 @@ function EditorBody({
 
   return (
     <div className="flex h-[calc(100vh-8rem)] min-h-[600px] flex-col overflow-hidden rounded-lg border bg-background">
+      {leaveGuardDialog}
       <EditorToolbar
         isSaving={isSaving}
         issues={validation.issues}
@@ -163,6 +167,7 @@ function EditorBody({
           <div className="min-w-0 flex-1">
             {publicUrl ? (
               <PublicUrlSection
+                fullUrl={fullPublicUrl}
                 hint={t("miniApps.publicUrl.hint")}
                 label={t("miniApps.publicUrl.label")}
                 publicUrl={publicUrl}
@@ -206,6 +211,7 @@ export function MiniAppEditor(props: MiniAppEditorProps) {
       initial={{ name: props.initialName, definition: props.initialDefinition }}
     >
       <EditorBody
+        fullPublicUrl={props.fullPublicUrl}
         miniAppId={props.miniAppId}
         publicUrl={props.publicUrl}
         publishTargets={props.publishTargets}

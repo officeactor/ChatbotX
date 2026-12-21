@@ -42,6 +42,11 @@ vi.mock("@/lib/auth/utils", () => ({
   getCurrentUserId: mocks.getCurrentUserId,
 }))
 
+vi.mock("@/lib/tenant/request-tenant", () => ({
+  canOpenWorkspaceOnHost: vi.fn(),
+  resolveRequestTenantId: vi.fn(),
+}))
+
 vi.mock("@/lib/rate-limit/guest-rate-limit", () => ({
   getGuestClientIp: () => "203.0.113.9",
 }))
@@ -84,6 +89,9 @@ const validInput = {
     emailAndPhone: true,
     broadcast: true,
     ecommerce: true,
+    triggers: true,
+    webhooks: true,
+    conversions: true,
   },
 }
 
@@ -141,7 +149,8 @@ describe("createAdminWorkspaceAction", () => {
       name: "New Workspace",
       ownerEmail: "owner@example.com",
       memberEmails: ["member@example.com"],
-      permissions: validInput.permissions,
+      // An omitted `ads` is stored as false, never derived from `analytics`.
+      permissions: { ...validInput.permissions, ads: false },
     })
   })
 })

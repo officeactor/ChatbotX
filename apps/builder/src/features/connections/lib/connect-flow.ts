@@ -2,6 +2,7 @@ import {
   channelHiddenException,
   connectionNotConfiguredException,
   connectionNotOAuthException,
+  instagramLoginUnavailableException,
 } from "@chatbotx.io/business/errors"
 import {
   CONNECTION_REGISTRY,
@@ -15,9 +16,17 @@ import type {
   ConnectionModel,
   ConnectSessionModel,
 } from "@chatbotx.io/database/types"
+import {
+  type InstagramLoginType,
+  instagramLoginTypes,
+} from "@chatbotx.io/integration-instagram/apis/login-type"
+import { z } from "zod"
 import { sanitizeOptionalReturnUrl } from "@/lib/oauth-referer"
 import { resolveChannelPolicy } from "@/lib/workspace/resolve-visible-channels"
-import { resolveOAuthCredential } from "./resolve-connect-credential"
+import {
+  resolveOAuthCredential,
+  resolveReconnectOAuthCredential,
+} from "./resolve-connect-credential"
 
 /**
  * The allow-listed absolute `redirectUrl` as the application-relative path the
@@ -41,8 +50,31 @@ const toSessionReturn = async (
   }
 }
 
+const instagramConnectConfigSchema = z.object({
+  loginType: z.enum(instagramLoginTypes).optional(),
+})
+
+/**
+ * The login an Instagram `connections.create` asked for in `config.loginType`
+ * (`undefined`: the credential's default). Other providers' OAuth connects
+ * take no `config`.
+ */
+const requestedInstagramLoginType = (
+  provider: IntegrationType,
+  config: Record<string, unknown> | undefined,
+): InstagramLoginType | undefined => {
+  if (provider !== "instagram" || config?.loginType === undefined) {
+    return
+  }
+  const parsed = instagramConnectConfigSchema.safeParse(config)
+  if (!parsed.success) {
+    throw instagramLoginUnavailableException(String(config.loginType))
+  }
+  return parsed.data.loginType
+}
+
 /** A connect/reconnect always runs as either a builder-session user or a workspace-token caller — never both, never neither. */
-type ConnectFlowActor =
+export type ConnectFlowActor =
   | { actorUserId: string; actorTokenId?: never }
   | { actorTokenId: string; actorUserId?: never }
 
@@ -93,14 +125,11 @@ export const startConnect = async (input: {
     throw connectionNotConfiguredException(input.provider)
   }
 
-  // `facebookAds` reconnects/connects by riding Messenger's existing OAuth
-  // grant — it only ever completes through the legacy case in
-  // `apps/builder/src/app/integrations/[...integration]/callback.ts`
-  // ("Facebook Ads OAuth is routed through this same Messenger callback"),
-  // never through this flow's own `ConnectSession`. Its registry entry
-  // still carries `strategy: "oauth_redirect"` + a `credentialType` (for
-  // that legacy callback's credential lookup), so without this explicit
-  // guard `startConnect` would mint a session nothing ever completes.
+  // Facebook Ads is not a generic connection flow: its connect runs on its own
+  // `facebook_ads` / `messaging_ads` ConnectSession (`features/ads-connect`),
+  // whose callback stores the token on an Ads row. Its registry entry still
+  // carries `strategy: "oauth_redirect"`, so without this explicit guard
+  // `startConnect` would mint a session nothing ever completes.
   if (input.provider === "facebookAds") {
     throw connectionNotOAuthException(input.provider)
   }
@@ -128,12 +157,23 @@ export const startConnect = async (input: {
     return { connection, session: null, secret: null }
   }
 
+  const instagramLoginType = requestedInstagramLoginType(
+    input.provider,
+    input.config,
+  )
   const resolved = await resolveOAuthCredential({
     provider: input.provider,
     ownerId: input.ownerId,
+    instagramLoginType,
   })
   if (!resolved) {
-    throw connectionNotConfiguredException(input.provider)
+    throw instagramLoginType &&
+      (await resolveOAuthCredential({
+        provider: input.provider,
+        ownerId: input.ownerId,
+      }))
+      ? instagramLoginUnavailableException(instagramLoginType)
+      : connectionNotConfiguredException(input.provider)
   }
   const sessionReturn = await toSessionReturn(input.redirectUrl)
   const { session } = await connectionService.startSession({
@@ -157,13 +197,13 @@ export const startReconnect = async (input: {
   ownerId: string
   actor: ConnectFlowActor
 }): Promise<{ session: ConnectSessionModel }> => {
-  // Same reason as `startConnect`: Facebook Ads only completes through the
-  // legacy Messenger callback, so a session minted here would never finish.
+  // Same reason as `startConnect`: Facebook Ads connects through its own Ads
+  // ConnectSession, so a session minted here would never finish.
   if (input.connection.provider === "facebookAds") {
     throw connectionNotOAuthException(input.connection.provider)
   }
-  const resolved = await resolveOAuthCredential({
-    provider: input.connection.provider,
+  const resolved = await resolveReconnectOAuthCredential({
+    connection: input.connection,
     ownerId: input.ownerId,
   })
   if (!resolved) {

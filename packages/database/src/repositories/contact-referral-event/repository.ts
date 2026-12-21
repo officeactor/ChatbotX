@@ -1,3 +1,4 @@
+import { alias } from "drizzle-orm/pg-core"
 import {
   type AnyColumn,
   and,
@@ -12,6 +13,7 @@ import {
   max,
   ne,
   or,
+  type SQL,
   sql,
 } from "../../client"
 import {
@@ -19,9 +21,11 @@ import {
   POSITIVE_BIGINT_PATTERN,
 } from "../../partials/contact-activity"
 import {
+  type AdsConversionEventType,
   adsConversionEventModel,
   type ContactReferralEventProvider,
   contactReferralEventModel,
+  conversionEventModel,
 } from "../../schema"
 import type { ContactReferralEventModel } from "../../types"
 import { likeContains } from "../../utils"
@@ -39,7 +43,12 @@ export type LatestMetaAdTouch = Pick<
  */
 export const RECENT_AD_TOUCH_SCAN_LIMIT = 2000
 
-export type RecentAd = { adId: string; title: string | null }
+export type RecentAd = {
+  adId: string
+  title: string | null
+  /** The ad platform of the ad's latest touch that carried one. */
+  provider: ContactReferralEventProvider | null
+}
 
 /** One ad touch of a contact, as shown on its profile (no click ids). */
 export type ContactAdTouch = Pick<
@@ -68,7 +77,7 @@ type AdTouchStatsRow = {
 
 type LinkedConversionRow = {
   adId: string
-  eventType: "lead" | "purchase"
+  eventType: AdsConversionEventType
   currency: string | null
   count: number
   amount: string
@@ -105,6 +114,44 @@ const adTouchScope = (workspaceId: string, { withAdId = false } = {}) =>
  */
 const filterableAdId = (adId: AnyColumn) =>
   sql`(${adId} ~ ${POSITIVE_BIGINT_PATTERN.source} AND (length(${adId}) < ${MAX_SIGNED_BIGINT.toString().length} OR (length(${adId}) = ${MAX_SIGNED_BIGINT.toString().length} AND ${adId} <= ${MAX_SIGNED_BIGINT.toString()})))`
+
+/**
+ * Meta reports one Messenger ad click twice when the customer also writes: a
+ * `messaging_referrals` event, then the message repeating the same ad, with no
+ * click id to join them. In production 95% of such pairs are at most 12 seconds
+ * apart, while real repeat clicks are days apart.
+ */
+const AD_CLICK_PAIR_WINDOW = "30 seconds"
+
+/** A referral event is keyed by its timestamp, a message by its `mid`. */
+const REFERRAL_EVENT_KEY_PATTERN = ":[0-9]+$"
+
+/**
+ * Drops a message's touch when the referral event of the same click is logged,
+ * so the click is listed once, at the time of the click. Both rows stay stored.
+ */
+const isNotRepeatedAdClick = (): SQL => {
+  const touch = contactReferralEventModel
+  const click = alias(contactReferralEventModel, "click")
+  return sql`NOT (
+    ${touch.channel} = 'messenger'
+    AND ${touch.provider} = 'meta'
+    AND ${touch.clickId} IS NULL
+    AND ${touch.dedupKey} !~ ${REFERRAL_EVENT_KEY_PATTERN}
+    AND EXISTS (
+      SELECT 1 FROM ${contactReferralEventModel} "click"
+      WHERE ${click.workspaceId} = ${touch.workspaceId}
+        AND ${click.contactId} = ${touch.contactId}
+        AND ${click.contactInboxId} = ${touch.contactInboxId}
+        AND ${click.type} = ${touch.type}
+        AND ${click.provider} = ${touch.provider}
+        AND ${click.adId} = ${touch.adId}
+        AND ${click.dedupKey} ~ ${REFERRAL_EVENT_KEY_PATTERN}
+        AND ${click.occurredAt} BETWEEN ${touch.occurredAt} - ${AD_CLICK_PAIR_WINDOW}::interval
+          AND ${touch.occurredAt} + ${AD_CLICK_PAIR_WINDOW}::interval
+    )
+  )`
+}
 
 const pinnedTouchFilter = (input: {
   clickId?: string | null
@@ -168,6 +215,17 @@ const listAdIdsByContacts = async (
   return adIdsByContact
 }
 
+/** The pin of one `findLatestAdTouchIds` lookup: the chat and the click or ad its conversion is credited to. */
+export type LatestAdTouchPin = {
+  contactInboxId: string
+  clickId?: string | null
+  adId?: string | null
+}
+
+/** The key of a pin in the map `findLatestAdTouchIds` returns. */
+export const latestAdTouchKey = (pin: LatestAdTouchPin): string =>
+  JSON.stringify([pin.contactInboxId, pin.clickId || null, pin.adId || null])
+
 export const contactReferralEventRepository = {
   /** `null` when the touch was already recorded (webhook retry, repeat lookup). */
   async insertIgnoreDuplicate(
@@ -226,9 +284,85 @@ export const contactReferralEventRepository = {
   },
 
   /**
+   * `findLatestAdTouchId` for many pins in ONE statement: the newest ad touch
+   * of each contact inbox, pinned as the single lookup is (to the click id
+   * when there is one, else to the ad id, else not pinned). One index probe per
+   * pin, one round trip for any number of pins. The map is keyed by
+   * `latestAdTouchKey(pin)`; a pin with no touch has no entry.
+   */
+  async findLatestAdTouchIds(
+    input: {
+      workspaceId: string
+      provider: ContactReferralEventProvider
+      pins: LatestAdTouchPin[]
+    },
+    tx: DatabaseClient = db,
+  ): Promise<Map<string, string>> {
+    const touchIds = new Map<string, string>()
+    if (input.pins.length === 0) {
+      return touchIds
+    }
+    const asArray = (values: (string | null)[], type: string) =>
+      sql`ARRAY[${sql.join(
+        values.map((value) => sql`${value}`),
+        sql`, `,
+      )}]::${sql.raw(type)}[]`
+    const result = await tx.execute<{
+      contactInboxId: string
+      clickId: string | null
+      adId: string | null
+      id: string
+    }>(sql`
+      SELECT pin.ci::text AS "contactInboxId", pin.click AS "clickId", pin.ad AS "adId", touch.id::text AS id
+      FROM unnest(
+        ${asArray(
+          input.pins.map((pin) => pin.contactInboxId),
+          "bigint",
+        )},
+        ${asArray(
+          input.pins.map((pin) => pin.clickId || null),
+          "text",
+        )},
+        ${asArray(
+          input.pins.map((pin) => pin.adId || null),
+          "text",
+        )}
+      ) AS pin(ci, click, ad)
+      CROSS JOIN LATERAL (
+        SELECT e.id
+        FROM ${contactReferralEventModel} e
+        WHERE e."workspaceId" = ${input.workspaceId}::bigint
+          AND e."type" = 'ad'
+          AND e."contactInboxId" = pin.ci
+          AND e."provider" = ${input.provider}
+          AND CASE
+            WHEN pin.click IS NOT NULL THEN e."clickId" = pin.click
+            WHEN pin.ad IS NOT NULL THEN e."adId" = pin.ad
+            ELSE true
+          END
+        ORDER BY e."occurredAt" DESC, e.id DESC
+        LIMIT 1
+      ) touch
+    `)
+    for (const row of result.rows) {
+      touchIds.set(
+        latestAdTouchKey({
+          contactInboxId: row.contactInboxId,
+          clickId: row.clickId,
+          adId: row.adId,
+        }),
+        row.id,
+      )
+    }
+    return touchIds
+  },
+
+  /**
    * The ads a workspace's newest touches came from, most recently touched
-   * first, with each ad's latest headline. `search` matches the ad id or the
-   * headline; `adIds` narrows to those ads (label lookup).
+   * first, with each ad's latest headline and ad platform. `search` matches
+   * the ad id or the headline; `adIds` narrows to those ads (label lookup);
+   * `provider` keeps only touches of that ad platform, before the newest
+   * touches are cut, so it lists that platform's recent ads.
    */
   async listRecentAds(
     input: {
@@ -236,6 +370,7 @@ export const contactReferralEventRepository = {
       limit: number
       search?: string
       adIds?: string[]
+      provider?: ContactReferralEventProvider
     },
     tx: DatabaseClient = db,
   ): Promise<RecentAd[]> {
@@ -245,6 +380,7 @@ export const contactReferralEventRepository = {
         title: sql<
           string | null
         >`${contactReferralEventModel.metadata}->>'adTitle'`.as("title"),
+        provider: contactReferralEventModel.provider,
         occurredAt: contactReferralEventModel.occurredAt,
       })
       .from(contactReferralEventModel)
@@ -252,6 +388,9 @@ export const contactReferralEventRepository = {
         and(
           adTouchScope(input.workspaceId, { withAdId: true }),
           filterableAdId(contactReferralEventModel.adId),
+          input.provider
+            ? eq(contactReferralEventModel.provider, input.provider)
+            : undefined,
         ),
       )
       .orderBy(desc(contactReferralEventModel.occurredAt))
@@ -265,6 +404,7 @@ export const contactReferralEventRepository = {
         title: sql<
           string | null
         >`(array_agg(${recent.title} ORDER BY ${recent.occurredAt} DESC) FILTER (WHERE ${recent.title} IS NOT NULL))[1]`,
+        provider: sql<ContactReferralEventProvider | null>`(array_agg(${recent.provider} ORDER BY ${recent.occurredAt} DESC) FILTER (WHERE ${recent.provider} IS NOT NULL))[1]`,
       })
       .from(recent)
       .where(
@@ -279,12 +419,15 @@ export const contactReferralEventRepository = {
       .orderBy(desc(max(recent.occurredAt)))
       .limit(input.limit)
 
-    return rows.flatMap(({ adId, title }) => (adId ? [{ adId, title }] : []))
+    return rows.flatMap(({ adId, title, provider }) =>
+      adId ? [{ adId, title, provider }] : [],
+    )
   },
 
   /**
-   * A contact's ad touches, newest first, keyset-paginated. Fetches one row
-   * past `limit` so the caller can tell whether another page exists.
+   * A contact's ad touches, newest first, keyset-paginated; a click Meta
+   * delivered twice is one touch (`isNotRepeatedAdClick`). Fetches one row past
+   * `limit` so the caller can tell whether another page exists.
    */
   async listAdTouchesByContact(
     input: {
@@ -313,6 +456,7 @@ export const contactReferralEventRepository = {
         and(
           adTouchScope(input.workspaceId),
           eq(contactReferralEventModel.contactId, input.contactId),
+          isNotRepeatedAdClick(),
           input.cursor
             ? or(
                 lt(
@@ -390,7 +534,11 @@ export const contactReferralEventRepository = {
    * Google conversions are not counted: their rows carry no lead/purchase type.
    */
   async aggregateMetaLinkedConversions(
-    input: AdStatsRange & { adIds: string[] },
+    input: AdStatsRange & {
+      adIds: string[]
+      /** Only the conversions not yet delivered: the history holds the terminal ones. */
+      onlyPending?: boolean
+    },
     tx: DatabaseClient = db,
   ): Promise<LinkedConversionRow[]> {
     if (input.adIds.length === 0) {
@@ -399,6 +547,9 @@ export const contactReferralEventRepository = {
 
     const channelFilter = input.channel
       ? sql`AND e."channel" = ${input.channel}`
+      : sql``
+    const pendingFilter = input.onlyPending
+      ? sql`AND e."capiStatus" IN ('pending', 'sending')`
       : sql``
     const result = await tx.execute<LinkedConversionRow>(sql`
       SELECT r."adId" AS "adId", e."eventType" AS "eventType",
@@ -414,7 +565,46 @@ export const contactReferralEventRepository = {
           sql`, `,
         )}]::text[])
         ${channelFilter}
+        ${pendingFilter}
       GROUP BY r."adId", e."eventType", e."currency"
+    `)
+
+    return result.rows
+  },
+
+  /**
+   * `aggregateMetaLinkedConversions` over the Conversions history (the last 13
+   * months of terminal Auto send events), for when the working table no longer
+   * holds the events older than its window. The caller keeps `since` inside
+   * the raw history.
+   */
+  async aggregateMetaLinkedConversionsFromHistory(
+    input: AdStatsRange & { adIds: string[] },
+    tx: DatabaseClient = db,
+  ): Promise<LinkedConversionRow[]> {
+    if (input.adIds.length === 0) {
+      return []
+    }
+
+    const channelFilter = input.channel
+      ? sql`AND e."channel" = ${input.channel}`
+      : sql``
+    const result = await tx.execute<LinkedConversionRow>(sql`
+      SELECT r."adId" AS "adId", e."event" AS "eventType",
+        e."currency" AS "currency", COUNT(*)::int AS "count",
+        COALESCE(SUM(e."value"), 0)::text AS "amount"
+      FROM ${conversionEventModel} e
+      JOIN ${contactReferralEventModel} r ON r."id" = e."referralId"
+      WHERE e."workspaceId" = ${input.workspaceId}::bigint
+        AND e."originStore" = 'adsConversion'
+        AND e."occurredAt" >= ${input.since.toISOString()}::timestamptz
+        AND e."occurredAt" <= ${input.until.toISOString()}::timestamptz
+        AND r."adId" = ANY(ARRAY[${sql.join(
+          input.adIds.map((adId) => sql`${adId}`),
+          sql`, `,
+        )}]::text[])
+        ${channelFilter}
+      GROUP BY r."adId", e."event", e."currency"
     `)
 
     return result.rows
@@ -475,7 +665,13 @@ export const contactReferralEventRepository = {
    * returned time, unlike the merged `ContactInbox.referral`.
    */
   async findLatestMetaAdTouch(
-    input: { workspaceId: string; contactId: string; contactInboxId: string },
+    input: {
+      workspaceId: string
+      contactId: string
+      contactInboxId: string
+      /** Defaults to `meta`; a TikTok ad's copy lives under `tiktok`. */
+      provider?: "meta" | "tiktok"
+    },
     tx: DatabaseClient = db,
   ): Promise<LatestMetaAdTouch | null> {
     const [row] = await tx
@@ -490,7 +686,7 @@ export const contactReferralEventRepository = {
           adTouchScope(input.workspaceId),
           eq(contactReferralEventModel.contactId, input.contactId),
           eq(contactReferralEventModel.contactInboxId, input.contactInboxId),
-          eq(contactReferralEventModel.provider, "meta"),
+          eq(contactReferralEventModel.provider, input.provider ?? "meta"),
         ),
       )
       // Meta timestamps are whole seconds, so two touches can share one: the

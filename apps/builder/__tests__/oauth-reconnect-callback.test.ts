@@ -22,6 +22,7 @@ const {
   mockExchangeMessengerLongLivedToken,
   mockSubscribePageToAppWebhook,
   mockExchangeInstagramCode,
+  mockExchangeUnifiedInstagramCode,
   mockGetInstagramAccount,
   mockSubscribeInstagramWebhook,
   mockExchangeInstagramFacebookCode,
@@ -51,7 +52,6 @@ const {
   mockRedirect,
   mockAuditRecord,
   mockWithAuditContext,
-  mockAssertSuperAdmin,
   mockFindConnectionByProviderSourceId,
   mockConnectionInsert,
   mockConnectionUpdate,
@@ -75,6 +75,7 @@ const {
   mockExchangeMessengerLongLivedToken: vi.fn(),
   mockSubscribePageToAppWebhook: vi.fn(),
   mockExchangeInstagramCode: vi.fn(),
+  mockExchangeUnifiedInstagramCode: vi.fn(),
   mockGetInstagramAccount: vi.fn(),
   mockSubscribeInstagramWebhook: vi.fn(),
   mockExchangeInstagramFacebookCode: vi.fn(),
@@ -108,20 +109,32 @@ const {
   mockWithAuditContext: vi.fn(
     async (_ctx: unknown, fn: () => Promise<unknown>) => await fn(),
   ),
-  mockAssertSuperAdmin: vi.fn(async () => undefined),
   mockFindConnectionByProviderSourceId: vi.fn(),
   mockConnectionInsert: vi.fn(),
   mockConnectionUpdate: vi.fn(),
   mockConnectionTransition: vi.fn(),
 }))
 
+const leadAds = vi.hoisted(() => ({
+  enableLeadgen: vi.fn(async () => undefined),
+  findMembership: vi.fn(),
+  resolveWorkspaceAccess: vi.fn(),
+}))
+
+vi.mock("@/features/facebook-lead-ad-automation/lib/pages", () => ({
+  enableLeadgenForWorkspacePages: leadAds.enableLeadgen,
+}))
+
+// Ads connects run on a ConnectSession (`ads-connect-callback.test.ts`); this
+// file only needs the purpose guard to say "not an Ads session".
+vi.mock("@chatbotx.io/business/ads-connect", () => ({
+  isAdsConnectSession: vi.fn(() => false),
+  adsConnectService: { completeAdsAuthorization: vi.fn() },
+}))
+
 vi.mock("@chatbotx.io/business/audit", () => ({
   auditService: { record: mockAuditRecord },
   withAuditContext: mockWithAuditContext,
-}))
-
-vi.mock("@/lib/auth/assert-workspace-super-admin", () => ({
-  assertWorkspaceSuperAdmin: mockAssertSuperAdmin,
 }))
 
 vi.mock("@chatbotx.io/business", () => ({
@@ -155,6 +168,8 @@ vi.mock("@chatbotx.io/business", () => ({
   integrationService: { create: mockIntegrationCreate },
   platformCredentialService: { resolveForOwner: mockResolveForOwner },
   hasWorkspaceAccess: mockHasWorkspaceAccess,
+  resolveWorkspaceAccess: leadAds.resolveWorkspaceAccess,
+  workspaceMemberService: { findMembership: leadAds.findMembership },
   workspaceService: {
     findById: mockFindWorkspaceById,
     create: vi.fn(),
@@ -257,13 +272,26 @@ vi.mock("@chatbotx.io/database/schema", () => ({
   ROOT_TENANT_ID: "1",
 }))
 
+// create-first-workspace reaches the real tenant service through this module;
+// the callback tests don't need request-host tenant resolution.
+vi.mock("@/lib/tenant/request-tenant", () => ({
+  resolveRequestTenantId: vi.fn(async () => "1"),
+}))
+
 vi.mock("@chatbotx.io/integration-facebook-ads", () => ({
   exchangeCodeForToken: mockExchangeFacebookAdsCode,
   exchangeLongLivedToken: mockExchangeFacebookAdsLongLivedToken,
 }))
 
-vi.mock("@chatbotx.io/integration-instagram", () => ({
+vi.mock("@chatbotx.io/integration-instagram", async () => ({
+  // The real decision: the callback must pick the same app the authorize URL did.
+  resolveInstagramReconnectApp: (
+    await vi.importActual<
+      typeof import("@chatbotx.io/integration-instagram/apis/auth")
+    >("@chatbotx.io/integration-instagram/apis/auth")
+  ).resolveInstagramReconnectApp,
   exchangeCodeForToken: mockExchangeInstagramCode,
+  exchangeUnifiedCodeForToken: mockExchangeUnifiedInstagramCode,
   getInstagramAccount: mockGetInstagramAccount,
   subscribePageToInstagramWebhook: mockSubscribeInstagramWebhook,
 }))
@@ -309,6 +337,19 @@ vi.mock("@chatbotx.io/utils", async (importOriginal) => {
 vi.mock("next/navigation", () => ({
   notFound: mockNotFound,
   redirect: mockRedirect,
+}))
+
+// A connect started from `/channels/create` carries no workspaceId: the
+// callback creates the user's first workspace.
+const { mockCreateFirstWorkspace } = vi.hoisted(() => ({
+  mockCreateFirstWorkspace: vi.fn(),
+}))
+
+vi.mock("@/lib/workspace/create-first-workspace", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/lib/workspace/create-first-workspace")
+  >()),
+  createFirstWorkspace: mockCreateFirstWorkspace,
 }))
 
 vi.mock("@/features/integration-messenger/actions/reconnect-callback", () => ({
@@ -401,6 +442,7 @@ const { handleCallback } = await import(
   "../src/app/integrations/[...integration]/callback"
 )
 const { sanitizeReferer } = await import("@/lib/oauth-referer")
+const { ChatbotXException } = await import("@chatbotx.io/business/errors")
 
 const REFERER =
   "https://app.example.com/space/1/settings/channels?channel=messenger"
@@ -454,6 +496,34 @@ describe("handleCallback OAuth reconnect", () => {
     mockConnectionTransition.mockResolvedValue({
       id: "conn-new-1",
       status: "connected",
+    })
+  })
+
+  describe("Lead Ads re-auth", () => {
+    const run = () =>
+      handleCallback(
+        "messenger",
+        buildCallbackRequest("messenger", {
+          workspaceId: "1",
+          referer: REFERER,
+          flow: "facebookLeadAds",
+        }),
+      )
+
+    // Lead Ads is membership-only:
+    // any member may re-subscribe the pages, whatever section permissions they hold.
+    test.each([
+      ["ads", { ads: true }],
+      ["flows", { flows: true }],
+      ["neither ads nor flows", { broadcast: true }],
+    ])("subscribes the pages for a member holding %s", async (_name, permissions) => {
+      leadAds.resolveWorkspaceAccess.mockResolvedValue({
+        member: { permissions },
+      })
+
+      await run()
+
+      expect(leadAds.enableLeadgen).toHaveBeenCalledWith("1")
     })
   })
 
@@ -639,6 +709,47 @@ describe("handleCallback OAuth reconnect", () => {
     )
   })
 
+  test.each([
+    { flow: "facebookAds" },
+    {
+      flow: "messagingAds",
+      messagingAdsChannel: "whatsapp",
+      messagingAdsIntegrationId: "9",
+    },
+  ])("retired legacy Ads state $flow no longer completes and falls to the expired-link redirect", async (legacyState) => {
+    await handleCallback(
+      "messenger",
+      buildCallbackRequest("messenger", {
+        workspaceId: "1",
+        referer: REFERER,
+        ...legacyState,
+      }),
+    )
+
+    expect(mockExchangeFacebookAdsCode).not.toHaveBeenCalled()
+    expect(mockUpsertFacebookAds).not.toHaveBeenCalled()
+    expect(mockUpsertMessagingAdsConnection).not.toHaveBeenCalled()
+    expect(mockRedirect).toHaveBeenCalledWith(
+      "/channels/create?workspaceId=1&error=sessionExpired",
+    )
+  })
+
+  test("a legacy facebook-ads callback state no longer exchanges or stores anything", async () => {
+    await expect(
+      handleCallback(
+        "facebookAds",
+        buildCallbackRequest("facebook-ads", {
+          workspaceId: "1",
+          referer: REFERER,
+        }),
+      ),
+    ).rejects.toThrow("not found")
+
+    expect(mockExchangeFacebookAdsCode).not.toHaveBeenCalled()
+    expect(mockUpsertFacebookAds).not.toHaveBeenCalled()
+    expect(mockRecordConnectionAuthorization).not.toHaveBeenCalled()
+  })
+
   test("instagram legacy callback with no reconnectIntegrationId redirects with an error and never exchanges the single-use code", async () => {
     await handleCallback(
       "instagram",
@@ -784,243 +895,6 @@ describe("handleCallback OAuth reconnect", () => {
     )
   })
 
-  test("facebook ads flow is not affected by reconnect handling", async () => {
-    mockExchangeFacebookAdsCode.mockResolvedValue("short-token")
-    mockExchangeFacebookAdsLongLivedToken.mockResolvedValue({
-      accessToken: "ads-token",
-      expiresIn: 3600,
-    })
-
-    await handleCallback(
-      "messenger",
-      buildCallbackRequest("messenger", {
-        workspaceId: "1",
-        referer: REFERER,
-        flow: "facebookAds",
-      }),
-    )
-
-    expect(mockUpsertFacebookAds).toHaveBeenCalled()
-    expect(mockRecordConnectionAuthorization).toHaveBeenCalledTimes(1)
-    expect(mockRecordConnectionAuthorization).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: "user-1",
-        provider: "facebookAds",
-        phase: "authorizationObtained",
-      }),
-    )
-    expect(mockWithAuditContext).toHaveBeenCalledWith(
-      expect.objectContaining({
-        userId: "user-1",
-        workspaceId: "1",
-      }),
-      expect.any(Function),
-    )
-    expect(mockReconnectMessengerHandler).not.toHaveBeenCalled()
-    expect(mockRedirect).toHaveBeenCalledWith(REFERER)
-  })
-
-  test("standalone facebook ads callback stores the token inside audit context", async () => {
-    mockExchangeFacebookAdsCode.mockResolvedValue("short-token")
-    mockExchangeFacebookAdsLongLivedToken.mockResolvedValue({
-      accessToken: "ads-token",
-      expiresIn: 3600,
-    })
-
-    await handleCallback(
-      "facebookAds",
-      buildCallbackRequest("facebook-ads", {
-        workspaceId: "1",
-        referer: REFERER,
-      }),
-    )
-
-    expect(mockResolveForOwner).toHaveBeenCalledWith({
-      ownerId: "platform-owner-1",
-      type: "messenger",
-    })
-    expect(mockUpsertFacebookAds).toHaveBeenCalledWith({
-      workspaceId: "1",
-      auth: expect.objectContaining({
-        authType: "custom",
-        accessToken: "ads-token",
-        version: "v23.0",
-      }),
-      tokenExpiresAt: expect.any(Date),
-    })
-    expect(mockRecordConnectionAuthorization).toHaveBeenCalledTimes(1)
-    expect(mockRecordConnectionAuthorization).toHaveBeenCalledWith({
-      userId: "user-1",
-      provider: "facebookAds",
-      auth: expect.objectContaining({
-        authType: "custom",
-        accessToken: "ads-token",
-      }),
-      phase: "authorizationObtained",
-      workspaceId: "1",
-    })
-    expect(mockWithAuditContext).toHaveBeenCalledWith(
-      {
-        userId: "user-1",
-        workspaceId: "1",
-        ipAddress: "unknown",
-        userAgent: undefined,
-      },
-      expect.any(Function),
-    )
-    expect(mockRedirect).toHaveBeenCalledWith(REFERER)
-  })
-
-  test("standalone facebook ads callback also creates a Connection row for the workspace integration", async () => {
-    mockExchangeFacebookAdsCode.mockResolvedValue("short-token")
-    mockExchangeFacebookAdsLongLivedToken.mockResolvedValue({
-      accessToken: "ads-token",
-      expiresIn: 3600,
-    })
-
-    await handleCallback(
-      "facebookAds",
-      buildCallbackRequest("facebook-ads", {
-        workspaceId: "1",
-        referer: REFERER,
-      }),
-    )
-
-    expect(mockFindFacebookAdsByWorkspaceId).toHaveBeenCalledWith("1")
-    expect(mockFindConnectionByProviderSourceId).toHaveBeenCalledWith(
-      { workspaceId: "1", provider: "facebookAds", sourceId: "workspace" },
-      expect.anything(),
-    )
-    expect(mockConnectionInsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        workspaceId: "1",
-        provider: "facebookAds",
-        kind: "integration",
-        sourceId: "workspace",
-        displayName: "Facebook Ads",
-        integrationId: "fb-ads-integration-1",
-        status: "disconnected",
-      }),
-      expect.anything(),
-    )
-    expect(mockConnectionTransition).toHaveBeenCalledWith(
-      expect.objectContaining({
-        connectionId: "conn-new-1",
-        event: "connect.completed",
-        ownerId: "owner-1",
-      }),
-    )
-    expect(mockRedirect).toHaveBeenCalledWith(REFERER)
-  })
-
-  test("messagingAds flow stores the token on the per-integration connection after verifying ownership", async () => {
-    mockExchangeFacebookAdsCode.mockResolvedValue("short-token")
-    mockExchangeFacebookAdsLongLivedToken.mockResolvedValue({
-      accessToken: "ads-token",
-      expiresIn: 3600,
-    })
-    mockFindWhatsappIntegration.mockResolvedValue({
-      id: "9",
-      workspaceId: "1",
-    })
-
-    await handleCallback(
-      "messenger",
-      buildCallbackRequest("messenger", {
-        workspaceId: "1",
-        referer: REFERER,
-        flow: "messagingAds",
-        messagingAdsChannel: "whatsapp",
-        messagingAdsIntegrationId: "9",
-      }),
-    )
-
-    expect(mockFindWhatsappIntegration).toHaveBeenCalledWith({
-      id: "9",
-      workspaceId: "1",
-    })
-    expect(mockUpsertMessagingAdsConnection).toHaveBeenCalledWith(
-      expect.objectContaining({
-        workspaceId: "1",
-        channel: "whatsapp",
-        integrationId: "9",
-        auth: expect.objectContaining({ accessToken: "ads-token" }),
-      }),
-    )
-    expect(mockUpsertFacebookAds).not.toHaveBeenCalled()
-    // A per-integration ads grant is not a provider connection of its own, so
-    // it must not take the user's backup slot for the channel provider.
-    expect(mockRecordConnectionAuthorization).not.toHaveBeenCalled()
-    expect(mockRedirect).toHaveBeenCalledWith(REFERER)
-  })
-
-  test("messagingAds flow rejects state missing channel/integrationId without storing a token", async () => {
-    await expect(
-      handleCallback(
-        "messenger",
-        buildCallbackRequest("messenger", {
-          workspaceId: "1",
-          referer: REFERER,
-          flow: "messagingAds",
-        }),
-      ),
-    ).rejects.toThrow("not found")
-
-    expect(mockUpsertMessagingAdsConnection).not.toHaveBeenCalled()
-  })
-
-  test("messagingAds flow rejects an integration that does not belong to the workspace/channel", async () => {
-    mockFindWhatsappIntegration.mockResolvedValue(undefined)
-
-    await expect(
-      handleCallback(
-        "messenger",
-        buildCallbackRequest("messenger", {
-          workspaceId: "1",
-          referer: REFERER,
-          flow: "messagingAds",
-          messagingAdsChannel: "whatsapp",
-          // Forged/foreign id — the ownership lookup returns nothing.
-          messagingAdsIntegrationId: "999",
-        }),
-      ),
-    ).rejects.toThrow("not found")
-
-    expect(mockFindWhatsappIntegration).toHaveBeenCalledWith({
-      id: "999",
-      workspaceId: "1",
-    })
-    expect(mockUpsertMessagingAdsConnection).not.toHaveBeenCalled()
-    expect(mockExchangeFacebookAdsCode).not.toHaveBeenCalled()
-  })
-
-  test("messagingAds flow blocks a non-super-admin before storing any token", async () => {
-    // Connecting an ads token is a super-admin action; a bare member who
-    // round-trips a crafted OAuth state must be rejected at the callback.
-    mockAssertSuperAdmin.mockRejectedValueOnce(
-      new Error("super admin required"),
-    )
-    mockFindWhatsappIntegration.mockResolvedValue({ id: "9", workspaceId: "1" })
-
-    await expect(
-      handleCallback(
-        "messenger",
-        buildCallbackRequest("messenger", {
-          workspaceId: "1",
-          referer: REFERER,
-          flow: "messagingAds",
-          messagingAdsChannel: "whatsapp",
-          messagingAdsIntegrationId: "9",
-        }),
-      ),
-    ).rejects.toThrow("not found")
-
-    // Blocked BEFORE ownership lookup + token exchange + storage.
-    expect(mockFindWhatsappIntegration).not.toHaveBeenCalled()
-    expect(mockExchangeFacebookAdsCode).not.toHaveBeenCalled()
-    expect(mockUpsertMessagingAdsConnection).not.toHaveBeenCalled()
-  })
-
   test("zalo reconnect dispatches to the handler and skips the connect flow", async () => {
     mockReconnectZaloHandler.mockResolvedValue({ status: "success" })
 
@@ -1114,10 +988,102 @@ describe("handleCallback OAuth reconnect", () => {
       userId: "user-1",
       userToken: "ig-user-token",
       grantedScopes: ["instagram_business_basic"],
+      loginType: "direct",
+      clientBusinessId: undefined,
     })
+    expect(mockExchangeUnifiedInstagramCode).not.toHaveBeenCalled()
 
     const redirectTarget = new URL(mockRedirect.mock.calls[0][0])
     expect(redirectTarget.searchParams.get("reconnect")).toBe("success")
+  })
+
+  test("instagram reconnect exchanges a Unified Login code when the credential has a configuration", async () => {
+    const unifiedConfig = {
+      clientId: "meta-app-1",
+      clientSecret: "meta-secret-1",
+      version: "v23.0",
+      unifiedLoginConfigId: "config-1",
+    }
+    mockResolveForOwner.mockResolvedValue({ config: unifiedConfig })
+    mockExchangeUnifiedInstagramCode.mockResolvedValue({
+      accessToken: "system-user-token",
+      clientBusinessId: "business-1",
+    })
+    mockReconnectInstagramHandler.mockResolvedValue({ status: "success" })
+
+    await handleCallback(
+      "instagram",
+      buildCallbackRequest("instagram", {
+        workspaceId: "1",
+        referer: REFERER,
+        reconnectIntegrationId: "7",
+      }),
+    )
+
+    expect(mockExchangeInstagramCode).not.toHaveBeenCalled()
+    expect(mockReconnectInstagramHandler).toHaveBeenCalledWith(
+      expect.objectContaining({
+        credentialConfig: unifiedConfig,
+        userToken: "system-user-token",
+        grantedScopes: null,
+        loginType: "unified",
+        clientBusinessId: "business-1",
+      }),
+    )
+  })
+
+  test("instagram reconnect keeps a direct-login channel on its own Instagram app under a Unified Login credential", async () => {
+    mockResolveForOwner.mockResolvedValue({
+      config: {
+        clientId: "meta-app-1",
+        clientSecret: "meta-secret-1",
+        version: "v23.0",
+        unifiedLoginConfigId: "config-1",
+      },
+    })
+    mockFindInstagramIntegration.mockResolvedValueOnce({
+      id: "7",
+      type: "instagram",
+      auth: {
+        clientId: "ig-app-old",
+        clientSecret: "ig-secret-old",
+        metadata: { loginType: "direct" },
+      },
+    })
+    mockExchangeInstagramCode.mockResolvedValue({
+      accessToken: "ig-user-token",
+      grantedScopes: null,
+      userId: "ig-user-1",
+    })
+    mockReconnectInstagramHandler.mockResolvedValue({ status: "success" })
+
+    await handleCallback(
+      "instagram",
+      buildCallbackRequest("instagram", {
+        workspaceId: "1",
+        referer: REFERER,
+        reconnectIntegrationId: "7",
+      }),
+    )
+
+    expect(mockExchangeUnifiedInstagramCode).not.toHaveBeenCalled()
+    expect(mockExchangeInstagramCode).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientId: "ig-app-old",
+        clientSecret: "ig-secret-old",
+      }),
+      expect.any(String),
+      expect.any(String),
+    )
+    expect(mockReconnectInstagramHandler).toHaveBeenCalledWith(
+      expect.objectContaining({
+        credentialConfig: expect.objectContaining({
+          clientId: "ig-app-old",
+          clientSecret: "ig-secret-old",
+        }),
+        loginType: "direct",
+      }),
+    )
   })
 
   test("instagram-facebook reconnect passes the exchanged user token to the handler", async () => {
@@ -1257,5 +1223,69 @@ describe("handleCallback OAuth reconnect", () => {
     expect(mockConnectZaloHandler).toHaveBeenCalled()
     expect(mockConnectTiktokHandler).toHaveBeenCalled()
     expect(mockRecordConnectionAuthorization).not.toHaveBeenCalled()
+  })
+
+  // Production case: a TikTok account held by another workspace surfaced as
+  // `connectionAlreadyConnected` and the callback answered with a 500 page.
+  test.each([
+    ["channelDuplicated", "duplicated"],
+    ["connectionAlreadyConnected", "duplicated"],
+    ["channelLimitReached", "channelLimitReached"],
+  ])("tiktok connect refused with %s redirects to the referer with error=%s", async (code, expectedError) => {
+    mockConnectTiktokHandler.mockRejectedValueOnce(
+      new ChatbotXException("refused", code),
+    )
+
+    await handleCallback(
+      "tiktok",
+      buildCallbackRequest("tiktok", { workspaceId: "1", referer: REFERER }),
+    )
+
+    const redirectTarget = new URL(mockRedirect.mock.calls[0][0])
+    expect(redirectTarget.origin).toBe("https://app.example.com")
+    expect(redirectTarget.searchParams.get("error")).toBe(expectedError)
+  })
+
+  // Without a workspaceId the referer is the home page, which shows no
+  // connect-error toast: the refusal lands on the new workspace's TikTok
+  // settings instead, on the referer's origin.
+  test.each([
+    ["channelDuplicated", "duplicated"],
+    ["channelLimitReached", "channelLimitReached"],
+  ])("tiktok connect without a workspace refused with %s redirects to the new workspace's channel settings", async (code, expectedError) => {
+    mockCreateFirstWorkspace.mockResolvedValueOnce({
+      id: "77",
+      ownerId: "user-1",
+      tenantId: "1",
+    })
+    mockConnectTiktokHandler.mockRejectedValueOnce(
+      new ChatbotXException("refused", code),
+    )
+
+    await handleCallback(
+      "tiktok",
+      buildCallbackRequest("tiktok", {
+        referer: "https://app.example.com/",
+      }),
+    )
+
+    expect(mockCreateFirstWorkspace).toHaveBeenCalledWith("user-1")
+    const redirectTarget = new URL(mockRedirect.mock.calls[0][0])
+    expect(redirectTarget.origin).toBe("https://app.example.com")
+    expect(redirectTarget.pathname).toBe("/space/77/settings/channels")
+    expect(redirectTarget.searchParams.get("channel")).toBe("tiktok")
+    expect(redirectTarget.searchParams.get("error")).toBe(expectedError)
+  })
+
+  test("tiktok connect failing for any other reason still throws", async () => {
+    mockConnectTiktokHandler.mockRejectedValueOnce(new Error("boom"))
+
+    await expect(
+      handleCallback(
+        "tiktok",
+        buildCallbackRequest("tiktok", { workspaceId: "1", referer: REFERER }),
+      ),
+    ).rejects.toThrow("boom")
+    expect(mockRedirect).not.toHaveBeenCalled()
   })
 })

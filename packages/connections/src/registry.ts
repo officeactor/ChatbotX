@@ -10,11 +10,13 @@ import {
   type ConnectionRegistry,
   claudeConnectionProvider,
   deepseekConnectionProvider,
+  elevenlabsConnectionProvider,
   geminiConnectionProvider,
   museConnectionProvider,
   openaiCompatibleConnectionProvider,
   openaiConnectionProvider,
   openrouterConnectionProvider,
+  seedanceConnectionProvider,
 } from "@chatbotx.io/business/connection"
 import { integration as integrationActiveCampaign } from "@chatbotx.io/integration-active-campaign"
 import { integration as integrationApi } from "@chatbotx.io/integration-api"
@@ -34,14 +36,18 @@ import { integration as integrationMailerLite } from "@chatbotx.io/integration-m
 import { integration as integrationMessenger } from "@chatbotx.io/integration-messenger"
 import { integration as integrationMoosend } from "@chatbotx.io/integration-moosend"
 import { integration as integrationSendGrid } from "@chatbotx.io/integration-sendgrid"
+import { integration as integrationSms } from "@chatbotx.io/integration-sms"
 import { integration as integrationSmtp } from "@chatbotx.io/integration-smtp"
 import { integration as integrationTelegram } from "@chatbotx.io/integration-telegram"
 import { integration as integrationThreads } from "@chatbotx.io/integration-threads"
 import { integration as integrationTiktok } from "@chatbotx.io/integration-tiktok"
+import { integration as integrationVoice } from "@chatbotx.io/integration-voice"
 import { integration as integrationWebchat } from "@chatbotx.io/integration-webchat"
 import { integration as integrationWhatsapp } from "@chatbotx.io/integration-whatsapp"
 import { integration as integrationZalo } from "@chatbotx.io/integration-zalo"
+import { integration as integrationZaloPersonal } from "@chatbotx.io/integration-zalo-personal"
 import type { Integration, IntegrationDefinition } from "@chatbotx.io/sdk"
+import { facebookAdsConnectionTeardownHook } from "./facebook-ads-teardown"
 import { messengerConnectionTeardownHook } from "./messenger-teardown"
 
 type StoreBindingKey = keyof typeof CONNECTION_STORE_BINDINGS
@@ -156,11 +162,10 @@ export const CONNECTION_REGISTRY: StoreBoundConnectionRegistry = {
   claude: fromCredentialProvider(claudeConnectionProvider, "claude"),
   deepseek: fromCredentialProvider(deepseekConnectionProvider, "deepseek"),
   drip: fromIntegration(integrationDrip, "drip"),
-  facebookAds: fromIntegration(
-    integrationFacebookAds,
-    "facebookAds",
-    "messenger",
-  ),
+  facebookAds: {
+    ...fromIntegration(integrationFacebookAds, "facebookAds", "messenger"),
+    teardown: facebookAdsConnectionTeardownHook,
+  },
   gemini: fromCredentialProvider(geminiConnectionProvider, "gemini"),
   getResponse: fromIntegration(integrationGetResponse, "getResponse"),
   googleAds: fromIntegration(integrationGoogleAds, "googleAds", "googleAds"),
@@ -200,16 +205,26 @@ export const CONNECTION_REGISTRY: StoreBoundConnectionRegistry = {
     "openrouter",
   ),
   outlookCalendar: null,
+  elevenlabs: fromCredentialProvider(
+    elevenlabsConnectionProvider,
+    "elevenlabs",
+  ),
+  seedance: fromCredentialProvider(seedanceConnectionProvider, "seedance"),
   sendGrid: fromIntegration(integrationSendGrid, "sendGrid"),
+  sms: fromIntegration(integrationSms, "sms"),
   smtp: fromIntegration(integrationSmtp, "smtp"),
   line: fromIntegration(integrationLine, "line"),
   telegram: fromIntegration(integrationTelegram, "telegram"),
   threads: fromIntegration(integrationThreads, "threads", "threads"),
   tiktok: fromIntegration(integrationTiktok, "tiktok", "tiktok"),
+  voice: fromIntegration(integrationVoice, "voice"),
   webchat: {
     ...fromIntegration(integrationWebchat, "webchat"),
     connect: connectWebchat,
   },
   whatsapp: fromIntegration(integrationWhatsapp, "whatsapp", "whatsapp"),
   zalo: fromIntegration(integrationZalo, "zalo", "zalo"),
+  // Connected only by a QR scan (`zaloPersonal.startQrLogin`): no `connect`
+  // and no `fromCredentials`, so the generic connect API refuses it.
+  zaloPersonal: fromIntegration(integrationZaloPersonal, "zaloPersonal"),
 }

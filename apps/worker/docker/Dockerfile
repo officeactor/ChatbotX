@@ -1,4 +1,4 @@
-FROM node:24.22.3-trixie-slim AS base
+FROM node:24.24.0-trixie-slim AS base
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -31,8 +31,10 @@ COPY scripts/prune-sourcemaps.mjs scripts/prune-sourcemaps.mjs
 RUN node scripts/prune-sourcemaps.mjs apps/worker/dist
 
 FROM base AS release
+# License verification keys depend on NODE_ENV; never trust the dev key at runtime.
+ENV NODE_ENV=production
 RUN apt update && \
-  apt install -y tini redis && \
+  apt install -y tini redis ffmpeg && \
   apt-get autoremove -y && \
   apt-get clean && \
   rm -rf /var/lib/apt/lists/*

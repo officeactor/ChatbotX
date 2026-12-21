@@ -17,11 +17,9 @@ import { toast } from "sonner"
 import { AppointmentCalendarSelect } from "@/features/appointment-calendars/components/appointment-calendar-select"
 import { createInboxBookingLinkAction } from "@/features/appointment-management/actions/create-inbox-booking-link.action"
 import { useChatStore } from "@/features/chat/store/chat-store-provider"
-import { disableBotAction } from "@/features/conversations/actions/disable-bot.action"
-import {
-  BOT_DISABLE_DURATION_MS,
-  isConversationActive,
-} from "@/features/conversations/utils/bot-state"
+import { disableBotAfterMemberReplyAction } from "@/features/conversations/actions/disable-bot-after-member-reply.action"
+import { useCacheBotStates } from "@/features/conversations/hooks/use-cache-bot-states"
+import { isConversationActive } from "@/features/conversations/utils/bot-state"
 
 type CreateAppointmentDialogTriggerProps = {
   /** The inbox the composer was gated on, so the link books on the same one. */
@@ -40,25 +38,19 @@ export function CreateAppointmentDialogTrigger({
   const t = useTranslations()
   const [open, setOpen] = useState(false)
   const [calendarId, setCalendarId] = useState<string | null>(null)
-  const { activeConversationId, conversations, updateConversation } =
-    useChatStore((state) => state)
+  const { activeConversationId, conversations } = useChatStore((state) => state)
   const conversation = useMemo(
     () => conversations.find((c) => c.id === activeConversationId) ?? null,
     [conversations, activeConversationId],
   )
   const workspaceId = conversation?.workspaceId ?? ""
 
+  const cacheBotStates = useCacheBotStates()
+
   const { execute: disableBot } = useAction(
-    disableBotAction.bind(null, workspaceId),
+    disableBotAfterMemberReplyAction.bind(null, workspaceId),
     {
-      onSuccess: () => {
-        if (conversation) {
-          updateConversation(conversation.id, {
-            botEnabled: false,
-            botResumeAt: new Date(Date.now() + BOT_DISABLE_DURATION_MS),
-          })
-        }
-      },
+      onSuccess: ({ data }) => cacheBotStates(data),
       onError: ({ error }) => {
         if (error.serverError) {
           toast.error(error.serverError)

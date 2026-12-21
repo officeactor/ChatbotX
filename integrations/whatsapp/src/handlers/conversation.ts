@@ -15,8 +15,10 @@ import {
 import { getWhatsappClient } from "../client"
 import {
   parseHandoverEvent,
+  readProviderTimestamp,
   type ThreadControlJobPayload,
   threadControlPayloadKinds,
+  toOwnerDeliveryRaw,
 } from "../lib/conversation-routing"
 import {
   mapToChannelError,
@@ -37,7 +39,7 @@ const sendTyping: ConversationHandlers<WhatsappAuthValue>["sendTyping"] =
     } = props
 
     if (!(typing && messageSourceId)) {
-      return // no typing-off API; no anchor message to type on
+      return { shown: false } // no typing-off API; no anchor message to type on
     }
 
     const whatsappClient = getWhatsappClient(ctx.auth)
@@ -47,6 +49,7 @@ const sendTyping: ConversationHandlers<WhatsappAuthValue>["sendTyping"] =
       messageSourceId,
       "text",
     )
+    return { shown: true }
   }
 
 const agentMarkAsRead: ConversationHandlers<WhatsappAuthValue>["agentMarkAsRead"] =
@@ -198,7 +201,29 @@ const resolveThreadControlEvent = (
     )
     return null
   }
-  return { kind: "standbyMessage", receivePayload: receivePayload.data }
+  if (job.data.kind !== "standbyMessage") {
+    return { kind: "standbyMessage", receivePayload: receivePayload.data }
+  }
+  // A customer message the AI agent holds can be replayed to the bot once this
+  // app takes the thread back (Meta does not resend it): the same delivery,
+  // rewrapped from `standby` into a regular `messages` one.
+  const ownerRaw = toOwnerDeliveryRaw(receivePayload.data.raw)
+  const providerTimestamp = readProviderTimestamp(
+    receivePayload.data.message.timestamp,
+  )
+  return {
+    kind: "standbyMessage",
+    receivePayload: receivePayload.data,
+    ...(providerTimestamp
+      ? { providerTimestamp: new Date(providerTimestamp) }
+      : {}),
+    ...(ownerRaw
+      ? {
+          ownerReplayPayload: { ...receivePayload.data, raw: ownerRaw },
+          aiAgentIdentity: { kind: "role" },
+        }
+      : {}),
+  }
 }
 
 const receiveThreadControlEvent: ConversationHandlers<WhatsappAuthValue>["receiveThreadControlEvent"] =

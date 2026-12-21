@@ -1,3 +1,4 @@
+import { type ChannelType, channelTypes } from "@chatbotx.io/database/partials"
 import { stepTypes } from "@chatbotx.io/flow-config"
 import {
   SiClaude,
@@ -6,6 +7,7 @@ import {
   SiMessenger,
   SiMeta,
   SiN8n,
+  SiZalo,
 } from "@icons-pack/react-simple-icons"
 import {
   ArchiveIcon,
@@ -35,11 +37,17 @@ import {
   MessageCircleMoreIcon,
   MessageCirclePlusIcon,
   MessageCircleXIcon,
+  MessageSquareOffIcon,
+  MessageSquareTextIcon,
   MessagesSquareIcon,
   OctagonXIcon,
   PackageOpenIcon,
+  PhoneForwardedIcon,
+  PhoneIcon,
+  PhoneOffIcon,
   SaveIcon,
   SaveOffIcon,
+  SearchIcon,
   SheetIcon,
   ShuffleIcon,
   SquareKanbanIcon,
@@ -49,11 +57,13 @@ import {
   TicketPercentIcon,
   TrophyIcon,
   UserIcon,
+  UserPlusIcon,
   UserRoundXIcon,
   WebhookIcon,
   ZapIcon,
 } from "lucide-react"
 import { OpenAIIcon } from "@/icons/openai"
+import { isAdEventStepAvailable } from "../../lib/ad-event-step-channels"
 import type { MenuItem, TranslationFn } from "../types"
 
 const sheetsMenus = (t: TranslationFn): MenuItem[] => [
@@ -365,7 +375,7 @@ function buildProviderMenus(t: TranslationFn): MenuItem[] {
   }))
 }
 
-export const performActionMenus = (t: TranslationFn): MenuItem[] => [
+const allActionMenus = (t: TranslationFn): MenuItem[] => [
   {
     label: t("flows.actions.inboxActions"),
     icon: MessagesSquareIcon,
@@ -572,6 +582,23 @@ export const performActionMenus = (t: TranslationFn): MenuItem[] => [
     ],
   },
   {
+    label: t("flows.actions.sms"),
+    icon: MessageSquareTextIcon,
+    stepType: null,
+    children: [
+      {
+        label: t("flows.actions.optInSms"),
+        icon: MessageSquareTextIcon,
+        stepType: stepTypes.enum.optInSms,
+      },
+      {
+        label: t("flows.actions.optOutSms"),
+        icon: MessageSquareOffIcon,
+        stepType: stepTypes.enum.optOutSms,
+      },
+    ],
+  },
+  {
     label: t("fields.googleSheets.label"),
     icon: SheetIcon,
     stepType: null,
@@ -704,6 +731,23 @@ export const performActionMenus = (t: TranslationFn): MenuItem[] => [
     ],
   },
   {
+    label: t("flows.actions.zaloPersonal"),
+    icon: SiZalo,
+    stepType: null,
+    children: [
+      {
+        label: t("flows.actions.zaloPersonalFindUser"),
+        icon: SearchIcon,
+        stepType: stepTypes.enum.zaloPersonalFindUser,
+      },
+      {
+        label: t("flows.actions.zaloPersonalFriendRequest"),
+        icon: UserPlusIcon,
+        stepType: stepTypes.enum.zaloPersonalFriendRequest,
+      },
+    ],
+  },
+  {
     label: t("flows.actions.sendMetaCapiEvent"),
     icon: MegaphoneIcon,
     stepType: stepTypes.enum.sendMetaCapiEvent,
@@ -712,6 +756,11 @@ export const performActionMenus = (t: TranslationFn): MenuItem[] => [
     label: t("flows.actions.sendGoogleAdsConversion"),
     icon: MegaphoneIcon,
     stepType: stepTypes.enum.sendGoogleAdsConversion,
+  },
+  {
+    label: t("flows.actions.sendTiktokEvent"),
+    icon: MegaphoneIcon,
+    stepType: stepTypes.enum.sendTiktokEvent,
   },
   {
     label: t("flows.actions.triggers"),
@@ -744,3 +793,59 @@ export const performActionMenus = (t: TranslationFn): MenuItem[] => [
   },
   ...buildProviderMenus(t),
 ]
+
+/** Action groups a Voice call may author; every other group is chat-only. */
+const VOICE_ACTION_GROUP_LABEL_KEYS = [
+  "flows.actions.inboxActions",
+  "flows.actions.contactActions",
+  "flows.actions.sequenceActions",
+  "flows.actions.emailActions",
+  "flows.actions.sms",
+  "fields.googleSheets.label",
+  "flows.actions.flowActions",
+  "flows.actions.tools",
+  "flows.actions.triggers",
+  "flows.actions.moreOptions",
+] as const
+
+const voiceActionMenus = (t: TranslationFn): MenuItem[] => {
+  const allowed = new Set<string>(
+    VOICE_ACTION_GROUP_LABEL_KEYS.map((key) => t(key)),
+  )
+  const providerLabels = new Set(buildProviderMenus(t).map((m) => m.label))
+  const groups = allActionMenus(t).filter(
+    (item) => allowed.has(item.label) || providerLabels.has(item.label),
+  )
+
+  return [
+    ...groups,
+    {
+      label: t("flows.actions.voice"),
+      icon: PhoneIcon,
+      stepType: null,
+      children: [
+        {
+          label: t("flows.actions.voiceHangUp"),
+          icon: PhoneOffIcon,
+          stepType: stepTypes.enum.voiceHangUp,
+        },
+        {
+          label: t("flows.actions.voiceTransferCall"),
+          icon: PhoneForwardedIcon,
+          stepType: stepTypes.enum.voiceTransferCall,
+        },
+      ],
+    },
+  ]
+}
+
+export const performActionMenus = (
+  t: TranslationFn,
+  channel?: ChannelType | string | null,
+): MenuItem[] =>
+  channel === channelTypes.enum.voice
+    ? voiceActionMenus(t)
+    : // Ad-event steps only where they can run (a Meta step is never offered on Zalo).
+      allActionMenus(t).filter((item) =>
+        isAdEventStepAvailable(item.stepType, channel),
+      )

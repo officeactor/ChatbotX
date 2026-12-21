@@ -16,6 +16,10 @@ vi.mock("@chatbotx.io/integration-messenger", () => ({
   selectRegisteredPersonas: vi.fn(() => []),
 }))
 
+vi.mock("@/lib/auth/utils", () => ({
+  getCurrentUserAndTargetWorkspace: vi.fn(),
+}))
+
 vi.mock("@chatbotx.io/business", () => ({
   userPersistentMenuService: {},
   resolveTenantSettings: vi.fn(),
@@ -129,6 +133,9 @@ const tiktokCallCount = workspaceTokenAuthAPIForScope.mock.calls.length
 await import("@/features/bot-simulator/api/public")
 const botSimulatorCallCount = workspaceTokenAuthAPIForScope.mock.calls.length
 
+await import("@/features/integration-sms/api/public")
+const smsCallCount = workspaceTokenAuthAPIForScope.mock.calls.length
+
 const allScopeCalls = workspaceTokenAuthAPIForScope.mock.calls.map(
   (call) => call[0],
 )
@@ -158,10 +165,10 @@ describe("channels public router scope wiring", () => {
     ])
   })
 
-  test("channel-integrations/api/public.ts registers under the 'channels' scope", () => {
+  test("channel-integrations/api/public.ts registers under the 'channels' scope, plus 'ads' for the custom CAPI connection", () => {
     expect(
       allScopeCalls.slice(personasCallCount, channelIntegrationsCallCount),
-    ).toEqual(["channels"])
+    ).toEqual(["channels", "ads"])
   })
 
   test("integration-messenger/api/public.ts registers under the 'channels' scope", () => {
@@ -192,5 +199,11 @@ describe("channels public router scope wiring", () => {
     expect(allScopeCalls.slice(tiktokCallCount, botSimulatorCallCount)).toEqual(
       ["channels"],
     )
+  })
+
+  test("integration-sms/api/public.ts registers under the 'channels' scope", () => {
+    expect(allScopeCalls.slice(botSimulatorCallCount, smsCallCount)).toEqual([
+      "channels",
+    ])
   })
 })

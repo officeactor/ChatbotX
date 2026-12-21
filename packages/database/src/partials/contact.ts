@@ -1,4 +1,7 @@
+import { contactIdentifierFilterFields } from "@chatbotx.io/utils/contact-identifier"
+import { operatorTypes } from "@chatbotx.io/utils/custom-field"
 import z from "zod"
+import { inboxAiStates } from "./conversation"
 
 export const contactSources = z.enum([
   "inboundMessage",
@@ -248,7 +251,41 @@ export const contactInfoFilterValues = z.enum([
 ])
 export type ContactInfoFilterValue = z.infer<typeof contactInfoFilterValues>
 
+/**
+ * Values of the `botState` contact filter: the inbox AI states without
+ * `paused`, which `conversationTransferredToHuman` already asks.
+ */
+export const contactBotStateFilterValues = inboxAiStates.exclude(["paused"])
+export type ContactBotStateFilterValue = z.infer<
+  typeof contactBotStateFilterValues
+>
+
+/**
+ * Kinds of pause the `conversationTransferredToHuman` filter takes with
+ * `in` / `notIn`: `scheduled` = paused until a set time, `forever` = paused
+ * until someone turns the bot back on.
+ */
+export const contactBotPauseKindFilterValues = z.enum(["scheduled", "forever"])
+export type ContactBotPauseKindFilterValue = z.infer<
+  typeof contactBotPauseKindFilterValues
+>
+
+/**
+ * Operators of the `botResumesAt` filter: a date compared with the time the
+ * bot resumes, never empty or negated (a pause without an end never matches).
+ */
+export const contactBotResumesAtOperators = [
+  operatorTypes.enum.eq,
+  operatorTypes.enum.lt,
+  operatorTypes.enum.lte,
+  operatorTypes.enum.gt,
+  operatorTypes.enum.gte,
+  operatorTypes.enum.isBetween,
+] as const
+
 export const contactFilterFields = z.enum([
+  "contactId",
+  ...contactIdentifierFilterFields.options,
   "fullName",
   "country",
   "continent",
@@ -258,6 +295,8 @@ export const contactFilterFields = z.enum([
   "contactCreatedDateMinutesAgo",
   "source",
   "conversationTransferredToHuman",
+  "botState",
+  "botResumesAt",
   "interactedInLast24h",
   "followUp",
   "archived",
@@ -283,6 +322,7 @@ export const contactFilterFields = z.enum([
   "lastSeenMinutesAgo",
   "lastInteraction",
   "lastInteractionMinutesAgo",
+  "firstMessageAt",
   "unreplied",
   "unread",
   "appliedJobs",
@@ -313,6 +353,9 @@ export const contactFilterFields = z.enum([
   "lastComment",
   "commentedOnPost",
   "reactedOnPost",
+  "orderMarked",
+  "commentedDuringLive",
+  "reviewRecommendation",
   "lastTotalTaggedUsers",
   "lastTotalNewTaggedUsers",
   "phoneWasVerified",
@@ -338,6 +381,7 @@ export const contactFilterFields = z.enum([
   "boughtItems",
   "totalSpent",
   "numberOfOrders",
+  "orderStatus",
   "shoppingCartTotal",
   "shoppingCartSubtotal",
   "shoppingCartIsEmpty",
@@ -349,7 +393,17 @@ export const contactFilterFields = z.enum([
   "language",
   "fromCtwaAd",
   "fromGoogleAd",
+  "fromTiktokAd",
   "clickedAd",
+  "clickedAdProvider",
+  "visitedWebPage",
+  "visitedWebParam",
+  "privateReplyReceived",
+  "originatedFromAd",
+  "originatedFromAdProvider",
+  "originatedFromWebPage",
+  "originatedFromWebParam",
+  "channelOrderCreated",
   "ctwaConversion",
   "ctwaRetarget",
 ])

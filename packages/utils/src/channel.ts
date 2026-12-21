@@ -21,6 +21,7 @@ export const channelTypes = z.enum([
   "messenger",
   "whatsapp",
   "zalo",
+  "zaloPersonal",
   "smtp",
   "telegram",
   "instagram",
@@ -28,6 +29,8 @@ export const channelTypes = z.enum([
   "tiktok",
   "line",
   "api",
+  "voice",
+  "sms",
 ])
 
 export type ChannelType = z.infer<typeof channelTypes>
@@ -175,6 +178,14 @@ export const CHANNEL_CAPABILITIES: Record<ChannelType, ChannelCapability> = {
     order: 7,
     callable: false,
   },
+  // A personal Zalo account connected by QR scan; sits right after Zalo OA.
+  zaloPersonal: {
+    creatable: true,
+    manageable: true,
+    requiresCredential: false,
+    order: 8.5,
+    callable: false,
+  },
   webchat: {
     creatable: true,
     manageable: true,
@@ -196,6 +207,20 @@ export const CHANNEL_CAPABILITIES: Record<ChannelType, ChannelCapability> = {
     order: 11,
     callable: false,
   },
+  voice: {
+    creatable: true,
+    manageable: true,
+    requiresCredential: false,
+    order: 12,
+    callable: false,
+  },
+  sms: {
+    creatable: true,
+    manageable: true,
+    requiresCredential: false,
+    order: 12.5,
+    callable: false,
+  },
   // Not a real connectable channel — the fallback icon/label for unknown
   // channel strings (see `InboxIcon`'s `isChannelType` guard). Never offered
   // for creation and never given its own settings row.
@@ -203,7 +228,7 @@ export const CHANNEL_CAPABILITIES: Record<ChannelType, ChannelCapability> = {
     creatable: false,
     manageable: false,
     requiresCredential: false,
-    order: 12,
+    order: 13,
     callable: false,
   },
 }
@@ -249,7 +274,14 @@ export const CALL_CAPABLE_CHANNELS: ChannelType[] = channelTypes.options
  * this list can never drift, and `@chatbotx.io/business` needs the same list
  * without adding a database dependency.
  */
-export const coexistChannels = z.enum(["whatsapp", "messenger", "instagram"])
+export const coexistChannels = z.enum([
+  "whatsapp",
+  "messenger",
+  "instagram",
+  // Not Meta coexistence: a personal Zalo account's old 1:1 chats, pulled by
+  // the account's listener (docs/zalo-personal.md, "Old message sync").
+  "zaloPersonal",
+])
 
 export type CoexistChannel = z.infer<typeof coexistChannels>
 
@@ -293,6 +325,22 @@ export const isContactScanChannel = (
   (CONTACT_SCAN_CHANNELS as readonly string[]).includes(channel)
 
 /**
+ * Channels whose conversation thread the inbox can read back from the provider
+ * ("sync messages", and the automatic read-back of an ad's own replies).
+ * Subset of `channelTypes`.
+ */
+export const messageResyncChannels = z.enum(["messenger", "instagram"])
+
+export type MessageResyncChannel = z.infer<typeof messageResyncChannels>
+
+/** Whether a channel string is one the inbox can read back. */
+export const isMessageResyncChannel = (
+  channel: string | null | undefined,
+): channel is MessageResyncChannel =>
+  channel != null &&
+  (messageResyncChannels.options as readonly string[]).includes(channel)
+
+/**
  * Channels whose own posts the Posts menu lists. Subset of `channelTypes`:
  * Instagram covers both its login flavours, which collapse to one channel.
  */
@@ -312,6 +360,26 @@ export const isPostManagementChannel = (
 ): channel is PostManagementChannel =>
   channel != null &&
   (POST_MANAGEMENT_CHANNELS as readonly string[]).includes(channel)
+
+/**
+ * Channels whose own posts the background sync reads into `ChannelPost`: the
+ * Posts menu channels, plus channels whose posts are only read so an agent can
+ * send one to a contact (`channelPostShare`), such as Zalo OA articles. The
+ * extra ones have no comments and are not listed by the Posts menu.
+ */
+export const postSyncChannels = z.enum([
+  ...postManagementChannels.options,
+  "zalo",
+])
+
+export type PostSyncChannel = z.infer<typeof postSyncChannels>
+
+export const POST_SYNC_CHANNELS = postSyncChannels.options
+
+export const isPostSyncChannel = (
+  channel: string | null | undefined,
+): channel is PostSyncChannel =>
+  channel != null && (POST_SYNC_CHANNELS as readonly string[]).includes(channel)
 
 /**
  * Where a channel's comment count comes from. `platform`: the channel's API
@@ -490,6 +558,38 @@ export const parseAiHandoverChannel = (
     : null
 
 /**
+ * The rules of the Meta Business Agent (Meta's AI answering for the business on
+ * a channel) that differ per channel, as plain data: shared code looks a channel
+ * up here and never branches on its name. A channel joins by adding an entry and
+ * an adapter in `packages/business/src/meta-business-agent/adapters`.
+ */
+export type MetaBusinessAgentChannelPolicy = {
+  /** Whether the agent can read the store catalog through an issued connector. */
+  supportsStoreConnection: boolean
+}
+
+export const META_BUSINESS_AGENT_CHANNEL_POLICIES = {
+  whatsapp: { supportsStoreConnection: true },
+} as const satisfies Record<string, MetaBusinessAgentChannelPolicy>
+
+/** Channels Meta's AI can answer on: the keys of the policies. */
+export type MetaBusinessAgentChannel =
+  keyof typeof META_BUSINESS_AGENT_CHANNEL_POLICIES
+
+export const META_BUSINESS_AGENT_CHANNELS = Object.keys(
+  META_BUSINESS_AGENT_CHANNEL_POLICIES,
+) as MetaBusinessAgentChannel[]
+
+/** The Meta Business Agent channel for an integration type, or `null` when it has none. */
+export const parseMetaBusinessAgentChannel = (
+  channel: string | null | undefined,
+): MetaBusinessAgentChannel | null =>
+  channel != null &&
+  (META_BUSINESS_AGENT_CHANNELS as string[]).includes(channel)
+    ? (channel as MetaBusinessAgentChannel)
+    : null
+
+/**
  * Routing channels whose archive auto-releases an owned thread on the channel
  * (a `release` call so the number does not keep the conversation). A channel
  * absent from this set skips the release on archive: nothing is enqueued and no
@@ -507,3 +607,17 @@ export const supportsArchiveRelease = (
 ): channel is ThreadControlChannel =>
   channel != null &&
   (ARCHIVE_RELEASE_CHANNELS as readonly string[]).includes(channel)
+
+/**
+ * Display label for a WhatsApp integration in account selects: "name — phone"
+ * when the number is known, since a workspace commonly connects several numbers
+ * under similar names. One rule for the builder's selects and the Ads reports.
+ */
+export function formatWhatsappIntegrationLabel(integration: {
+  name: string
+  displayPhoneNumber: string | null
+}): string {
+  return integration.displayPhoneNumber
+    ? `${integration.name} — ${integration.displayPhoneNumber}`
+    : integration.name
+}

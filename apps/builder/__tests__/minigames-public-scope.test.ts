@@ -17,6 +17,7 @@ const {
 }))
 
 vi.mock("@chatbotx.io/business", () => ({
+  isBillingEnabled: async () => true,
   workspaceApiTokenService: { findWorkspaceByTokenHash },
   isWorkspaceScheduledForDeletion,
   userQuotaService: { getAccessState },
@@ -56,6 +57,7 @@ vi.mock("@/env", () => ({ isCloud: () => true }))
 
 vi.mock("@/features/minigames/lib/play-url", () => ({
   buildMinigamePlayUrl: (id: string) => `play:${id}`,
+  buildMinigameFullPlayUrl: (id: string) => `full:${id}`,
 }))
 
 // `@/orpc` also exports `authorizedAPI`, which pulls in the full better-auth

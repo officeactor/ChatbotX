@@ -11,7 +11,11 @@ import { contactCustomFieldService } from "../contact-custom-field/service"
 import { contactInboxService } from "../contact-inbox/service"
 import { normalizeLanguage, normalizeStoredTimezone } from "../contact-locale"
 import { customFieldService } from "../custom-field/service"
-import { emitContactInfoChangeEvents } from "./contact-info-changes"
+import {
+  type ContactInfoProvenance,
+  emitContactInfoChangeEvents,
+} from "./contact-info-changes"
+import { assertMayWriteEmailAndPhone } from "./email-phone-write-guard"
 import { type ContactAccessScope, contactService } from "./service"
 
 const contactInboxIdField = "contactInboxId"
@@ -22,8 +26,12 @@ export const updateFieldsAndCustomFields = async (
     workspaceId: string
     id: string
     accessScope?: ContactAccessScope
+    /** `false` for a member without `emailAndPhone`; omitted means unscoped. */
+    canViewEmailAndPhone?: boolean
   },
   parsedInput: Record<string, string>,
+  /** Where a phone or email in `parsedInput` came from. */
+  provenance: ContactInfoProvenance,
 ) => {
   const existingContact = await contactService.findByIdOrFail({
     workspaceId: ctx.workspaceId,
@@ -80,11 +88,28 @@ export const updateFieldsAndCustomFields = async (
     }
   }
 
+  assertMayWriteEmailAndPhone({
+    canViewEmailAndPhone: ctx.canViewEmailAndPhone,
+    submitted: submittedContactFields,
+    mode: "update",
+  })
+
+  // An explicit clear of an already-empty phone still has to reach the write
+  // core so it can record the intent (`phoneNumberClearedAt`); it changes no
+  // value, so it emits no event.
+  const isUnmarkedPhoneClear = (key: FillableContactKey, value: unknown) =>
+    key === "phoneNumber" &&
+    provenance === "operatorEntered" &&
+    typeof value === "string" &&
+    value.trim() === "" &&
+    !existingContact.phoneNumber &&
+    !existingContact.phoneNumberClearedAt
+
   for (const [key, value] of Object.entries(submittedContactFields) as [
     FillableContactKey,
     ContactModel[FillableContactKey],
   ][]) {
-    if (value !== existingContact[key]) {
+    if (value !== existingContact[key] || isUnmarkedPhoneClear(key, value)) {
       contactFields[key] = value
     }
   }
@@ -106,9 +131,16 @@ export const updateFieldsAndCustomFields = async (
     return
   }
 
+  const afterCommit: Array<() => Promise<void>> = []
   const customFieldChanges = await db.transaction(async (tx) => {
     if (shouldUpdateContactFields) {
-      await contactService.update(ctx, contactFields, tx)
+      await contactService.updateWithInfo(
+        ctx,
+        contactFields,
+        provenance,
+        tx,
+        (callback) => afterCommit.push(callback),
+      )
     }
 
     if (shouldUpdateLanguage && contactInboxId && language) {
@@ -138,6 +170,10 @@ export const updateFieldsAndCustomFields = async (
       tx,
     )
   })
+
+  for (const callback of afterCommit) {
+    await callback()
+  }
 
   const hasRealChange =
     shouldUpdateContactFields ||

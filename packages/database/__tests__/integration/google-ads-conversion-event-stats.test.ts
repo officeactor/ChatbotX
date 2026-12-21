@@ -19,39 +19,21 @@ import { relations } from "../../src/relations"
 import { googleAdsConversionEventRepository as repository } from "../../src/repositories/google-ads-conversion-event/repository"
 // biome-ignore lint/performance/noNamespaceImport: mirrors how src/client.ts builds the db
 import * as schema from "../../src/schema"
+import {
+  seedOwnerWorkspace,
+  withRolledBackTransaction,
+} from "./conversion-seed"
 import { realDatabaseUrl } from "./database-url"
 
 const databaseUrl = realDatabaseUrl()
 
-class RollbackSignal extends Error {}
-
-const withRolledBackTransaction = async (
-  db: DatabaseClient,
-  fn: (tx: DatabaseClient) => Promise<void>,
-): Promise<void> => {
-  try {
-    await db.transaction(async (tx) => {
-      await fn(tx)
-      throw new RollbackSignal()
-    })
-  } catch (error) {
-    if (!(error instanceof RollbackSignal)) {
-      throw error
-    }
-  }
-}
-
 const seedWorkspace = async (tx: DatabaseClient) => {
   const suffix = `${Date.now()}-${Math.random()}`
-  const [owner] = await tx
-    .insert(schema.userModel)
-    .values({ email: `google-ads-stats-${suffix}@example.test` })
-    .returning({ id: schema.userModel.id })
-  const [workspace] = await tx
-    .insert(schema.workspaceModel)
-    .values({ name: `google-ads-stats-${suffix}`, ownerId: owner.id })
-    .returning({ id: schema.workspaceModel.id })
-  return workspace.id
+  const { workspaceId } = await seedOwnerWorkspace(tx, {
+    prefix: "google-ads-stats",
+    suffix,
+  })
+  return workspaceId
 }
 
 const options = {
@@ -400,22 +382,6 @@ describe.skipIf(!databaseUrl)("GoogleAdsConversionEvent stats", () => {
         { currency: "USD", value: "0.3", count: 2 },
         { currency: "VND", value: "1000.505", count: 1 },
       ])
-    }))
-
-  test("existsForWorkspace is true only for a workspace with events, whatever their date", () =>
-    withRolledBackTransaction(db, async (tx) => {
-      const withEvents = await seedWorkspace(tx)
-      const empty = await seedWorkspace(tx)
-      await insertEvent(tx, withEvents, {
-        occurredAt: new Date("2020-01-01T00:00:00Z"),
-      })
-
-      await expect(repository.existsForWorkspace(withEvents, tx)).resolves.toBe(
-        true,
-      )
-      await expect(repository.existsForWorkspace(empty, tx)).resolves.toBe(
-        false,
-      )
     }))
 
   test("listByWorkspace filters by conversion action", () =>

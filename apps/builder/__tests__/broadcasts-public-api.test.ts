@@ -79,7 +79,7 @@ const broadcastService = {
   moveToDraft: vi.fn(),
   stopSending: vi.fn(),
   resumeSending: vi.fn(),
-  resendWithPruning: vi.fn(),
+  resend: vi.fn(),
   cloneBroadcast: vi.fn(),
   softDeleteBroadcasts: vi.fn(),
 }
@@ -145,7 +145,7 @@ test.each([
     { id: "b-1", schedulesType: "now", schedulesAt: null },
   ],
   ["POST", "/v1/broadcasts/{id}/resume", "resumeSending", { id: "b-1" }],
-  ["POST", "/v1/broadcasts/{id}/resend", "resendWithPruning", { id: "b-1" }],
+  ["POST", "/v1/broadcasts/{id}/resend", "resend", { id: "b-1" }],
 ] as const)("%s %s propagates the plan-limit exception from %s", async (method, path, serviceMethod, input) => {
   const error = broadcastPlanLimitException("sendRate", {
     policy: TRIAL_BROADCAST_PLAN_POLICY,
@@ -470,8 +470,8 @@ describe("POST /v1/broadcasts/{id}/resume", () => {
 describe("POST /v1/broadcasts/{id}/resend", () => {
   const procedure = findProcedure("POST", "/v1/broadcasts/{id}/resend")
 
-  test("delegates to resendWithPruning treating the token caller as fully privileged", async () => {
-    broadcastService.resendWithPruning.mockResolvedValueOnce({
+  test("delegates to resend treating the token caller as fully privileged", async () => {
+    broadcastService.resend.mockResolvedValueOnce({
       id: "b-2",
     })
 
@@ -480,7 +480,7 @@ describe("POST /v1/broadcasts/{id}/resend", () => {
       input: { id: "b-1" },
     })
 
-    expect(broadcastService.resendWithPruning).toHaveBeenCalledWith({
+    expect(broadcastService.resend).toHaveBeenCalledWith({
       workspaceId: "ws-1",
       id: "b-1",
       canViewEmailAndPhone: true,
@@ -581,6 +581,26 @@ describe("GET /v1/broadcasts/{id}/contacts", () => {
   // orchestration. This route's job is just to call it and pass the result
   // through; `conversationId` is a superset the public response schema
   // doesn't declare, so the handler returns it unfiltered and zod strips it.
+  test("a member without the permission gets canViewEmailAndPhone false", async () => {
+    broadcastService.listContactsPage.mockResolvedValueOnce({
+      data: [],
+      total: 0,
+      pageCount: 0,
+    })
+
+    await procedure.handler?.({
+      context: {
+        workspace: { id: "ws-1" },
+        member: { userId: "user-1", permissions: { contacts: true } },
+      },
+      input: { id: "b-1", eventType: "message:sent", page: 1, perPage: 20 },
+    })
+
+    expect(broadcastService.listContactsPage).toHaveBeenCalledWith(
+      expect.objectContaining({ canViewEmailAndPhone: false }),
+    )
+  })
+
   test("propagates a not-found rejection from the service", async () => {
     broadcastService.listContactsPage.mockRejectedValueOnce(
       new Error("Broadcast not found"),
@@ -625,7 +645,32 @@ describe("GET /v1/broadcasts/{id}/contacts", () => {
       eventType: "message:sent",
       page: 1,
       perPage: 20,
+      canViewEmailAndPhone: true,
     })
     expect(result).toEqual({ data: [row], total: 1, pageCount: 1 })
+  })
+})
+
+describe("a member without the email and phone permission on the write routes", () => {
+  const context = {
+    workspace: { id: "ws-1" },
+    member: { userId: "user-1", permissions: { contacts: true } },
+  }
+
+  test.each([
+    ["POST", "/v1/broadcasts", "create", { channel: "whatsapp", flowId: "f" }],
+    ["PUT", "/v1/broadcasts/{id}/draft", "updateDraft", { id: "b-1" }],
+    ["POST", "/v1/broadcasts/{id}/resend", "resend", { id: "b-1" }],
+    ["POST", "/v1/broadcasts/{id}/duplicate", "cloneBroadcast", { id: "b-1" }],
+    ["POST", "/v1/broadcasts/{id}/clone", "cloneBroadcast", { id: "b-1" }],
+  ] as const)("%s %s passes canViewEmailAndPhone false to %s", async (method, path, serviceMethod, input) => {
+    const service = broadcastService[serviceMethod]
+    service.mockResolvedValueOnce({ id: "b-1" })
+
+    await findProcedure(method, path).handler?.({ context, input })
+
+    expect(service.mock.calls.at(-1)?.[0]).toMatchObject({
+      canViewEmailAndPhone: false,
+    })
   })
 })

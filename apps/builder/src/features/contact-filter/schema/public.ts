@@ -1,4 +1,10 @@
-import { formFieldTypes } from "@chatbotx.io/database/partials"
+import {
+  contactActivityTextReferenceTypes,
+  formFieldTypes,
+} from "@chatbotx.io/database/partials"
+import { channelTypes } from "@chatbotx.io/utils/channel"
+import { MAX_EXACT_MATCH_LIST_VALUES } from "@chatbotx.io/utils/contact-filter-value-format"
+import { contactIdentifierNormalizations } from "@chatbotx.io/utils/contact-identifier"
 import { z } from "zod"
 import { CONTACT_FILTER_SURFACES } from "./definitions"
 
@@ -18,6 +24,16 @@ const contactFilterFieldValueSourcePublicResource = z.object({
     .describe(
       "Public operation that lists the selectable values (e.g. `flows.list`); absent for free-form fields. `Executed Step` takes `flowId:nodeId` — get node ids from `flows.listNodes`.",
     ),
+  operationInput: z
+    .object({
+      referenceType: contactActivityTextReferenceTypes
+        .optional()
+        .describe("Text reference type to list: `webPage` or `webParam`."),
+    })
+    .optional()
+    .describe(
+      'Parameters to send to `operation` to list this field\'s values, when it serves several fields (e.g. `{ referenceType: "webPage" }` for `conversations.listWebsiteSources`).',
+    ),
   scope: z
     .string()
     .optional()
@@ -28,15 +44,36 @@ const contactFilterFieldValueSourcePublicResource = z.object({
       "Values accepted without being listed by `operation`, e.g. `noTopic` for emails sent without a topic.",
     ),
   valueFormat: z
-    .enum(["id", "flowId:nodeId", "text", "datetime"])
+    .enum(["id", "flowId:nodeId", "fixed", "text", "datetime"])
     .describe(
-      "Shape of a condition value: a bigint id, a `flowId:nodeId` pair, free text, or a date/time.",
+      "Shape of a condition value: a bigint id, a `flowId:nodeId` pair, one of `fixedValues` (`fixed`), free text, or a date/time.",
     ),
   trackingStartedAt: z
     .string()
+    .optional()
     .describe(
-      "ISO time activity recording began. There is no backfill, so negative and empty operators mean 'since tracking began'.",
+      "ISO time activity recording began. There is no backfill, so negative and empty operators mean 'since tracking began'. Omitted for fields that have no tracking date: they match what was recorded, with no back-fill.",
     ),
+})
+
+const contactFilterFieldIdentifierPublicResource = z.object({
+  channel: channelTypes.describe(
+    "Channel whose contacts this id belongs to. Only that channel's inboxes are matched.",
+  ),
+  normalization: contactIdentifierNormalizations.describe(
+    "How a value is normalized before matching: `digitsOnly` keeps the digits (`+84 912-345-678` matches `84912345678`), `lowercase` lowercases, `asSent` compares the trimmed value as is. Matching is exact and case-sensitive after that.",
+  ),
+  maxListValues: z
+    .literal(MAX_EXACT_MATCH_LIST_VALUES)
+    .describe(
+      "Most values an `in`/`notIn` condition accepts (also on `contacts.search`). Duplicates are accepted and ignored. Send long lists through `contacts.search` (POST body) instead of the `contacts.list` query string.",
+    ),
+  matches: z
+    .literal("current")
+    .describe(
+      "Only a contact's current id matches; an id the contact has since rotated away from does not.",
+    ),
+  example: z.string().describe("A sample value."),
 })
 
 const contactFilterFieldPublicResource = z.object({
@@ -51,6 +88,17 @@ const contactFilterFieldPublicResource = z.object({
   ]),
   optionSource: z.string(),
   operators: z.array(z.string()),
+  valueShapes: z
+    .record(z.string(), z.enum(["scalar", "list", "none"]))
+    .optional()
+    .describe(
+      "Present on `contactId` and the channel id fields: the value each operator takes. `scalar` = one string, `list` = a non-empty array of strings, `none` = omit `value`. On the channel id fields, the negative operators (`ne`, `notIn`, `isEmpty`) also match contacts that have no id on that channel.",
+    ),
+  identifier: contactFilterFieldIdentifierPublicResource
+    .optional()
+    .describe(
+      "Present on the channel id fields (WhatsApp ID, BSUID, PSID, ...).",
+    ),
   valueSource: contactFilterFieldValueSourcePublicResource
     .optional()
     .describe(

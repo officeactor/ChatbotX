@@ -45,12 +45,15 @@ import { markConversationAsUnreadStepSchema } from "./steps/mark-conversation-as
 import { markEmailVerifiedStepSchema } from "./steps/mark-email-verified"
 import { moosendCreateContactSchema } from "./steps/moosend-create-contact"
 import { optInEmailStepSchema } from "./steps/opt-in-email"
+import { optInSmsStepSchema } from "./steps/opt-in-sms"
 import { optOutEmailStepSchema } from "./steps/opt-out-email"
+import { optOutSmsStepSchema } from "./steps/opt-out-sms"
 import { pipelineStepSchema } from "./steps/pipeline"
 import { questionnairesStepSchema } from "./steps/questionnaires"
 import { removeContactTagStepSchema } from "./steps/remove-contact-tag"
 import { sendGoogleAdsConversionSchema } from "./steps/send-google-ads-conversion"
 import { sendMetaCapiEventSchema } from "./steps/send-meta-capi-event"
+import { sendTiktokEventSchema } from "./steps/send-tiktok-event"
 import { sendGridAddContactSchema } from "./steps/sendgrid-add-contact"
 import { setCustomFieldStepSchema } from "./steps/set-custom-field"
 import { setMessengerPersonaStepSchema } from "./steps/set-messenger-persona"
@@ -73,6 +76,12 @@ import { unfollowConversationStepSchema } from "./steps/unfollow-conversation"
 import { unsubscribeBroadcastStepSchema } from "./steps/unsubscribe-broadcast"
 import { unsubscribeSequenceStepSchema } from "./steps/unsubscribe-sequence"
 import { updateMessengerContactDataStepSchema } from "./steps/update-messenger-contact-data"
+import { voiceHangUpStepSchema } from "./steps/voice-hang-up"
+import { voiceTransferCallStepSchema } from "./steps/voice-transfer-call"
+import {
+  zaloPersonalFindUserStepSchema,
+  zaloPersonalFriendRequestStepSchema,
+} from "./steps/zalo-personal"
 
 const inboxSteps = [
   enableBotStepSchema,
@@ -131,6 +140,8 @@ const emailSteps = [
   markEmailVerifiedStepSchema,
   optInEmailStepSchema,
   optOutEmailStepSchema,
+  optInSmsStepSchema,
+  optOutSmsStepSchema,
   activeCampaignSyncContactSchema,
   getResponseAddContactSchema,
   mailchimpAddMemberSchema,
@@ -170,9 +181,18 @@ const messengerSteps = [
   updateMessengerContactDataStepSchema,
 ]
 
+const voiceSteps = [voiceHangUpStepSchema, voiceTransferCallStepSchema]
+
 const googleAdsSteps = [sendGoogleAdsConversionSchema]
 
+const tiktokEventSteps = [sendTiktokEventSchema]
+
 const moreOptionsSteps = [findPlacesNearMeStepSchema]
+
+const zaloPersonalSteps = [
+  zaloPersonalFindUserStepSchema,
+  zaloPersonalFriendRequestStepSchema,
+]
 
 const googleSheetStep = [
   spreadsheetGetRowSchema,
@@ -193,7 +213,10 @@ export const actionSteps = [
   ...aiSteps,
   ...googleSheetStep,
   ...messengerSteps,
+  ...voiceSteps,
   ...googleAdsSteps,
+  ...tiktokEventSteps,
   ...triggerSteps,
   ...moreOptionsSteps,
+  ...zaloPersonalSteps,
 ]

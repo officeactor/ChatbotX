@@ -2,52 +2,40 @@ import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   listRetargetContacts: vi.fn(),
-  buildContext: vi.fn(async ({ integration }: { integration: unknown }) => ({
-    auth: { accessToken: "token-1", version: "v23.0" },
-    integration,
-  })),
-  findByWorkspaceIdOrFail: vi.fn(),
-  markInvalid: vi.fn(),
+  resolveRetargetSource: vi.fn(),
+  buildFacebookAdsContext: vi.fn(),
+  withTokenInvalidation: vi.fn(
+    async (_ctx: unknown, run: () => Promise<unknown>) => await run(),
+  ),
   findWorkspace: vi.fn(),
   withBlockedOwnerGuard: vi.fn(
     async (_workspaceId: string | undefined, fn: () => Promise<void>) =>
       await fn(),
   ),
-  decryptObject: vi.fn(),
   runAction: vi.fn(),
   loggerInfo: vi.fn(),
   loggerError: vi.fn(),
 }))
 
 vi.mock("@chatbotx.io/business", () => ({
-  adsConversionService: {
-    listRetargetContacts: mocks.listRetargetContacts,
-  },
-  buildContext: mocks.buildContext,
-  integrationFacebookAdsService: {
-    findByWorkspaceIdOrFail: mocks.findByWorkspaceIdOrFail,
-    markInvalid: mocks.markInvalid,
-  },
+  listRetargetContacts: mocks.listRetargetContacts,
+  resolveRetargetSource: mocks.resolveRetargetSource,
+  buildFacebookAdsContext: mocks.buildFacebookAdsContext,
+  withTokenInvalidation: mocks.withTokenInvalidation,
   workspaceService: {
     findById: mocks.findWorkspace,
   },
   withBlockedOwnerGuard: mocks.withBlockedOwnerGuard,
 }))
 
-vi.mock("@chatbotx.io/encryption", () => ({
-  encryptedDataSchema: { parse: vi.fn((value: unknown) => value) },
-  encryptUtils: {
-    decryptObject: mocks.decryptObject,
-  },
-}))
-
 vi.mock("@chatbotx.io/integration-facebook-ads", () => ({
-  GRAPH_ERROR_CODE_INVALID_TOKEN: 190,
   facebookAdsAuthSchema: {},
-  getGraphErrorCode: (error: unknown) =>
-    error instanceof Error && "code" in error && typeof error.code === "number"
-      ? error.code
-      : undefined,
+  classifyAdsProviderError: (error: unknown) => ({
+    category:
+      (error as { code?: unknown }).code === 190
+        ? "tokenInvalid"
+        : "permissionMissing",
+  }),
   integration: { runAction: mocks.runAction },
 }))
 
@@ -74,20 +62,36 @@ const jobData = {
   until: "2026-08-10T23:59:59.999Z",
 }
 
+const ctx = { auth: { accessToken: "token-1" }, connection: {} }
+
 describe("handleSyncRetargetAudience", () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.findByWorkspaceIdOrFail.mockResolvedValue({
-      id: "ifa-1",
-      auth: "enc",
-    })
+    mocks.buildFacebookAdsContext.mockResolvedValue(ctx)
     mocks.findWorkspace.mockResolvedValue({ targetCountry: "VN" })
-    mocks.decryptObject.mockResolvedValue({
-      authType: "custom",
-      accessToken: "token-1",
-      version: "v23.0",
-    })
     mocks.runAction.mockResolvedValue({ received: 1, batches: 1 })
+    mocks.resolveRetargetSource.mockResolvedValue("workingTable")
+  })
+
+  test("resolves where the audience is read from once, and every page uses it: the two sources page by different cursors", async () => {
+    const page = (id: string, hasMore: boolean) => ({
+      rows: [{ id, email: `${id}@example.com`, phoneNumber: null }],
+      hasMore,
+    })
+    mocks.resolveRetargetSource
+      .mockResolvedValueOnce("summary")
+      .mockResolvedValue("workingTable")
+    mocks.listRetargetContacts
+      .mockResolvedValueOnce(page("c-1", true))
+      .mockResolvedValueOnce(page("c-2", true))
+      .mockResolvedValueOnce(page("c-3", false))
+
+    await handleSyncRetargetAudience(jobData)
+
+    expect(mocks.resolveRetargetSource).toHaveBeenCalledTimes(1)
+    expect(
+      mocks.listRetargetContacts.mock.calls.map((call) => call[0].source),
+    ).toEqual(["summary", "summary", "summary"])
   })
 
   test("pages contacts and syncs accumulated contacts sequentially", async () => {
@@ -124,10 +128,11 @@ describe("handleSyncRetargetAudience", () => {
       until: jobData.until,
       afterId: undefined,
       limit: 500,
+      source: "workingTable",
     })
     expect(mocks.listRetargetContacts).toHaveBeenNthCalledWith(
       2,
-      expect.objectContaining({ afterId: "ci-499" }),
+      expect.objectContaining({ afterId: "ci-499", source: "workingTable" }),
     )
     expect(mocks.runAction).toHaveBeenCalledWith(
       "bulkSyncHashedAudienceUsers",
@@ -156,8 +161,22 @@ describe("handleSyncRetargetAudience", () => {
 
     await expect(handleSyncRetargetAudience(jobData)).resolves.toBeUndefined()
 
-    expect(mocks.markInvalid).toHaveBeenCalledWith("ws-1")
+    expect(mocks.withTokenInvalidation).toHaveBeenCalledWith(
+      ctx,
+      expect.any(Function),
+    )
     expect(mocks.loggerError).toHaveBeenCalled()
+  })
+
+  test("a context that cannot be built (missing or undecryptable auth) fails the job without running Graph calls", async () => {
+    mocks.buildFacebookAdsContext.mockRejectedValueOnce(
+      new Error("bad auth tag"),
+    )
+
+    await expect(handleSyncRetargetAudience(jobData)).rejects.toThrow(
+      "bad auth tag",
+    )
+    expect(mocks.runAction).not.toHaveBeenCalled()
   })
 
   test("retryable provider errors throw for BullMQ retry", async () => {
@@ -172,7 +191,6 @@ describe("handleSyncRetargetAudience", () => {
     await expect(handleSyncRetargetAudience(jobData)).rejects.toThrow(
       "rate limited",
     )
-    expect(mocks.markInvalid).not.toHaveBeenCalled()
   })
 
   test("threads channel + integrationMessengerId through to listRetargetContacts (Phase 3 widening)", async () => {
@@ -197,6 +215,7 @@ describe("handleSyncRetargetAudience", () => {
         channel: "messenger",
         integrationMessengerId: "im-1",
         integrationWhatsappId: undefined,
+        source: "workingTable",
       }),
     )
   })

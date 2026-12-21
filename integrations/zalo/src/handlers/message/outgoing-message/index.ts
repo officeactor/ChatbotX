@@ -8,12 +8,14 @@ import {
   stepTypes,
 } from "@chatbotx.io/flow-config"
 import type {
+  MessageButtonTemplate,
   MessageHandlers,
   OutgoingContact,
   OutgoingMessage,
   SendFlowStepProps,
 } from "@chatbotx.io/sdk"
 import { sendMessageToZaloOA, uploadAttachment } from "../../../api/message"
+import { MAX_BUTTONS } from "../../../constants"
 import { mapToChannelError } from "../../../lib/error-mapper"
 import { logger } from "../../../lib/logger"
 import type { ZaloAuthValue } from "../../../schema/definition"
@@ -21,12 +23,14 @@ import type {
   MessageTemplate,
   ZaloSendMessageRequest,
 } from "../../../schema/webhook"
+import { getCanonicalButtonTemplate } from "./send-button"
 import { convertFlowStepFile } from "./send-file"
 import {
   convertFlowStepImage,
   convertFlowStepMultipleImages,
 } from "./send-image"
 import { convertFlowStepText } from "./send-text"
+import { readZnsTemplate, trySendZns } from "./send-zns"
 
 export const handledFlowStepTypes = [
   stepTypes.enum.sendText,
@@ -40,14 +44,26 @@ export const sendMessage: MessageHandlers<ZaloAuthValue>["sendMessage"] =
   async (props) => {
     const {
       ctx,
-      data: { contact, message },
+      data: { contact, message, quickReplies },
     } = props
+    const zns = readZnsTemplate(message)
+    if (zns) {
+      const sent = await trySendZns(ctx.auth, zns)
+      if (sent) {
+        logger.info(`ZNS sent for Zalo OA UID: ${contact.sourceId}`)
+        return {
+          messageIds: sent.msgId ? [sent.msgId] : [],
+          sentCount: 1,
+        }
+      }
+    }
     const messageIds: string[] = []
     let sentCount = 0
     try {
       for await (const zaloMessage of convertMessageToZaloMessage(
         ctx.auth,
         message,
+        quickReplies,
       )) {
         const payload = buildMessagePayload(contact, zaloMessage)
         const response = await sendMessageToZaloOA(ctx.auth, payload)
@@ -70,9 +86,33 @@ export const sendMessage: MessageHandlers<ZaloAuthValue>["sendMessage"] =
     }
   }
 
+/**
+ * The buttons a direct message carries (an Inbox booking link, a questionnaire
+ * answer), as Zalo template buttons on the text. Without them the contact gets
+ * the prompt with nothing to tap. Zalo takes at most `MAX_BUTTONS`.
+ */
+const toTextAttachment = (
+  quickReplies: MessageButtonTemplate[] | undefined,
+): MessageTemplate["attachment"] => {
+  const buttons = (quickReplies ?? [])
+    .slice(0, MAX_BUTTONS)
+    .map(getCanonicalButtonTemplate)
+  if (buttons.length === 0) {
+    return
+  }
+  if ((quickReplies?.length ?? 0) > MAX_BUTTONS) {
+    logger.warn(
+      { total: quickReplies?.length, kept: MAX_BUTTONS },
+      `Zalo template buttons support at most ${MAX_BUTTONS}; truncating extra buttons`,
+    )
+  }
+  return { type: "template", payload: { buttons } }
+}
+
 export async function* convertMessageToZaloMessage(
   auth: ZaloAuthValue,
   message: OutgoingMessage,
+  quickReplies?: MessageButtonTemplate[],
 ): AsyncGenerator<MessageTemplate> {
   const attachments = message.attachments ?? []
   if (!message.text && attachments.length === 0) {
@@ -89,9 +129,10 @@ export async function* convertMessageToZaloMessage(
   // Zalo carries text and media in separate messages, so a reply with both
   // goes out as the text first, then one message per attachment.
   if (message.text) {
-    yield {
-      text: message.text,
-    }
+    const attachment = toTextAttachment(quickReplies)
+    yield attachment
+      ? { text: message.text, attachment }
+      : { text: message.text }
   }
   yield* attachmentMessages
 }
@@ -101,19 +142,26 @@ const uploadZaloAttachment = async (
   attachment: NonNullable<OutgoingMessage["attachments"]>[number],
 ): Promise<MessageTemplate> => {
   if (attachment.fileType === "image") {
+    // A GIF goes through Zalo's GIF upload (up to 5 MB, with its size), so it
+    // stays animated; the image upload takes 1 MB JPEG and PNG only.
+    const mediaType = attachment.mimeType === "image/gif" ? "gif" : "image"
     const {
-      data: { attachment_id },
-    } = await uploadAttachment(auth, "image", attachment.url as string)
+      data: { attachment_id, width, height },
+    } = await uploadAttachment(
+      auth,
+      mediaType,
+      attachment.url as string,
+      attachment.name ?? undefined,
+    )
     return {
       attachment: {
         type: "template",
         payload: {
           template_type: "media",
           elements: [
-            {
-              media_type: "image",
-              attachment_id,
-            },
+            mediaType === "gif"
+              ? { media_type: mediaType, attachment_id, width, height }
+              : { media_type: mediaType, attachment_id },
           ],
         },
       },
@@ -122,7 +170,12 @@ const uploadZaloAttachment = async (
   if (attachment.fileType === "file") {
     const {
       data: { token },
-    } = await uploadAttachment(auth, "file", attachment.url as string)
+    } = await uploadAttachment(
+      auth,
+      "file",
+      attachment.url as string,
+      attachment.name ?? undefined,
+    )
     return {
       attachment: {
         type: "file",

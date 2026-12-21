@@ -1,5 +1,10 @@
 import { DEFAULT_API_VERSION } from "../constants"
-import { rescue } from "../exception"
+import { MessengerAPIException, rescue } from "../exception"
+import {
+  CHANNEL_ORDER_LOCALE,
+  CHANNEL_ORDER_SHARES_EDGE,
+  type ChannelOrderLookup,
+} from "../lib/channel-order"
 import {
   facebookCoexistGraphClient,
   facebookGraphClient,
@@ -71,6 +76,8 @@ export type MessengerHistoryMessage = {
   from?: MessengerParticipant
   created_time?: string
   attachments?: { data?: MessengerHistoryAttachment[] }
+  /** Only on a request made `withShares`. */
+  shares?: ChannelOrderLookup["shares"]
 }
 
 type GraphPage<T> = {
@@ -83,6 +90,14 @@ type PaginatedResult<T> = {
   after?: string
   bucUsage?: BucUsage | null
 }
+
+/** Graph code 1 (unknown error, also "reduce the amount of data") and 2 (service unavailable). */
+const SHARES_REJECTED_CODES: readonly number[] = [1, 2]
+
+/** Graph refused a request that asked for `shares`: ask again without it. */
+export const isSharesRequestRejected = (error: unknown): boolean =>
+  error instanceof MessengerAPIException &&
+  SHARES_REJECTED_CODES.includes(Number(error.code))
 
 const PAGE_LIMIT = 499
 const MESSAGE_MEDIA_FIELDS =
@@ -139,8 +154,16 @@ export const listConversations = (props: {
   accessToken: string
   version?: string
   after?: string
+  /** A PSID: narrows the list to the Page's one thread with that user. */
+  userId?: string
 }): Promise<PaginatedResult<MessengerConversation>> => {
-  const { pageId, accessToken, version = DEFAULT_API_VERSION, after } = props
+  const {
+    pageId,
+    accessToken,
+    version = DEFAULT_API_VERSION,
+    after,
+    userId,
+  } = props
   const endpoint = `${version}/${pageId}/conversations`
 
   return rescue(endpoint, async () => {
@@ -154,6 +177,7 @@ export const listConversations = (props: {
           platform: "MESSENGER",
           limit: String(PAGE_LIMIT),
           ...(after ? { after } : {}),
+          ...(userId ? { user_id: userId } : {}),
         },
       })
 
@@ -173,12 +197,15 @@ export const listMessages = (props: {
   accessToken: string
   version?: string
   after?: string
+  /** Also ask for each message's `shares`, in English, to recognise orders. */
+  withShares?: boolean
 }): Promise<PaginatedResult<MessengerHistoryMessage>> => {
   const {
     conversationId,
     accessToken,
     version = DEFAULT_API_VERSION,
     after,
+    withShares = false,
   } = props
   const endpoint = `${version}/${conversationId}/messages`
 
@@ -189,8 +216,10 @@ export const listMessages = (props: {
       >(endpoint, {
         headers: { Authorization: `Bearer ${accessToken}` },
         searchParams: {
-          fields:
-            "id,message,from,created_time,attachments{id,name,mime_type,size,image_data,video_data,file_url,generic_template}",
+          fields: `id,message,from,created_time,attachments{id,name,mime_type,size,image_data,video_data,file_url,generic_template}${
+            withShares ? `,${CHANNEL_ORDER_SHARES_EDGE}` : ""
+          }`,
+          ...(withShares ? { locale: CHANNEL_ORDER_LOCALE } : {}),
           limit: String(PAGE_LIMIT),
           ...(after ? { after } : {}),
         },

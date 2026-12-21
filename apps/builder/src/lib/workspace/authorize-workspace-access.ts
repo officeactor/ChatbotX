@@ -1,11 +1,11 @@
 import {
+  isBillingEnabled,
   quotaEnforcementService,
   userQuotaService,
 } from "@chatbotx.io/business"
 import { ChatbotXException } from "@chatbotx.io/business/errors"
 import type { HTTPMethod } from "@orpc/server"
 import { ORPCError } from "@orpc/server"
-import { isCloud } from "@/env"
 import { ADS_CAMPAIGNS_INSIGHTS_PATH } from "@/features/ads-campaign/lib/api-paths"
 import { BROADCAST_AUDIENCE_PREVIEW_TOKEN_PATH } from "@/features/broadcasts/lib/api-paths"
 import {
@@ -16,6 +16,7 @@ import {
   FILTER_VALUE_LABELS_POST_PATH,
   FILTER_VALUE_LABELS_TOKEN_PATH,
 } from "@/features/contact-filter/lib/api-paths"
+import { CONTACTS_SEARCH_TOKEN_PATH } from "@/features/contacts/lib/api-paths"
 import { CONVERSATIONS_LIST_POST_PATH } from "@/features/conversations/lib/api-paths"
 import {
   POST_FEED_BULK_DELETE_POST_PATH,
@@ -24,15 +25,24 @@ import {
   POST_FEED_PAUSE_TOKEN_PATH,
 } from "@/features/social-post-feeds/lib/api-paths"
 import {
+  AI_SERIES_PAUSE_POST_PATH,
+  AI_SERIES_PAUSE_TOKEN_PATH,
   SOCIAL_POST_PREVIEW_POST_PATH,
   SOCIAL_POST_PREVIEW_TOKEN_PATH,
   SOCIAL_POST_RECURRENCE_PAUSE_POST_PATH,
   SOCIAL_POST_RECURRENCE_PAUSE_TOKEN_PATH,
+  SOCIAL_POST_REJECT_POST_PATH,
   SOCIAL_POST_UNSCHEDULE_POST_PATH,
   SOCIAL_POST_UNSCHEDULE_TOKEN_PATH,
   SOCIAL_POST_VALIDATE_POST_PATH,
   SOCIAL_POST_VALIDATE_TOKEN_PATH,
 } from "@/features/social-posts/lib/api-paths"
+import {
+  AI_MEDIA_CANCEL_POST_PATH,
+  AI_MEDIA_CANCEL_TOKEN_PATH,
+  AI_REVIEW_POST_PATH,
+  AI_REVIEW_TOKEN_PATH,
+} from "@/features/social-posts-ai/lib/api-paths"
 
 export type WorkspaceAccessDenialReason = "trialExpired" | "macLimitReached"
 
@@ -76,9 +86,9 @@ const READ_ONLY_TOKEN_ALLOWED_METHODS = new Set<HTTPMethod>(["GET", "HEAD"])
  *   `messagingAdCampaignService.listInsights` performs no writes on any
  *   success path — it only reads (optionally refreshing a Graph-backed
  *   cache). On a Graph-190 expired-token error, though,
- *   `withTokenInvalidation` (`messaging-ads-connection/graph-reads.ts`)
+ *   `withTokenInvalidation` (`integration-facebook-ads/graph-reads.ts`)
  *   transitively writes `MessagingAdsConnection.status = "invalid"` via
- *   `markInvalid` — the same cache-refresh write path every cached Graph
+ *   `markInvalidIfUnchanged` — the same cache-refresh write path every cached Graph
  *   read (including plain GETs) already shares, not a hole specific to this
  *   POST-for-read route. Allow-listed for read_only tokens only — it has
  *   never been reviewed against the trial/MAC-limit gate, so it stays out of
@@ -93,6 +103,12 @@ const READ_ONLY_TOKEN_ALLOWED_METHODS = new Set<HTTPMethod>(["GET", "HEAD"])
  *   per entity type, too large for a GET query string. Primary-key lookups
  *   that only read, so the filter's names keep resolving on a trial-expired
  *   workspace. Trial gate only — not reviewed for read_only-token exposure.
+ * - `CONTACTS_SEARCH_TOKEN_PATH` (`/v1/contacts/search`): the same read as
+ *   `GET /v1/contacts` (`contacts.list`), with the long `contactFilter` in
+ *   the body because hundreds of ids do not fit a query string. It applies
+ *   the same caller scope and field pruning, writes nothing, and so is open
+ *   both on a trial-expired workspace and for `read_only` tokens, exactly
+ *   like the GET it mirrors.
  * - `BROADCAST_AUDIENCE_PREVIEW_TOKEN_PATH`
  *   (`/v1/broadcasts/audience/preview`): the audience filter is a JSON
  *   body, so POST. They only select contact inboxes and never write, so they
@@ -127,6 +143,8 @@ const READ_ONLY_TOKEN_ALLOWED_POST_PATHS = new Set<string>([
   ADS_CAMPAIGNS_INSIGHTS_PATH,
   // Tag-id -> name lookup only: a primary-key read, no writes.
   FILTER_VALUE_LABELS_TOKEN_PATH,
+  // `contacts.list` with the filter in the body: the same read, no writes.
+  CONTACTS_SEARCH_TOKEN_PATH,
   // Template previews: reads that use POST for their body.
   "/v1/templates/dependencies-preview",
   "/v1/templates/locked-resources",
@@ -134,6 +152,7 @@ const READ_ONLY_TOKEN_ALLOWED_POST_PATHS = new Set<string>([
   SOCIAL_POST_VALIDATE_TOKEN_PATH,
   SOCIAL_POST_PREVIEW_TOKEN_PATH,
   CHANNEL_POST_MERGE_VIEW_TOKEN_PATH,
+  AI_REVIEW_TOKEN_PATH,
 ])
 
 /**
@@ -182,16 +201,16 @@ async function getWorkspaceOwnerAccessState(ownerId: string) {
  * Owner-quota/trial gate shared by every workspace-scoped entry point: server
  * actions (`workspaceActionClient` in safe-action.ts), oRPC workspace-token
  * auth, and oRPC session auth (`workspaceAuthorizedMidddleware`) all wire
- * this in. Cloud-only — the self-hosted edition has no quota row and stays
- * unrestricted. Deletion is checked separately by each caller via
+ * this in. Billing deployments only — without billing there is no quota row and
+ * the workspace stays unrestricted. Deletion is checked separately by each caller via
  * `isWorkspaceScheduledForDeletion` because it's a distinct, terminal concern
- * that must be evaluated even when quota lookups are skipped (self-hosted, or
+ * that must be evaluated even when quota lookups are skipped (no billing, or
  * "allow expired" call sites).
  */
 export async function checkWorkspaceOwnerAccess(props: {
   ownerId: string
 }): Promise<WorkspaceAccessDenialReason | null> {
-  if (!isCloud()) {
+  if (!(await isBillingEnabled())) {
     return null
   }
 
@@ -257,14 +276,28 @@ export const CONTACT_SCAN_CANCEL_TOKEN_PATH = "/v1/contact-scans/cancel"
  */
 const CONTACT_SYNC_CANCEL_TOKEN_PATH = "/v1/contact-syncs/{runId}/cancel"
 
+/**
+ * Cancelling a conversion-events import only stops work, so it stays possible
+ * on a trial-expired or over-limit workspace (invariant 14), as it does for
+ * contact syncs. Gate-only allow-list: a `read_only` token still cannot call it.
+ */
+export const CONVERSION_EVENT_IMPORT_CANCEL_TOKEN_PATH =
+  "/v1/conversion-events/imports/{id}/cancel"
+
 const READ_ONLY_POST_PATHS = new Set<string>([
   CONVERSATIONS_LIST_POST_PATH,
   FILTER_VALUE_LABELS_POST_PATH,
   FILTER_VALUE_LABELS_TOKEN_PATH,
+  CONTACTS_SEARCH_TOKEN_PATH,
   BROADCAST_STOP_TOKEN_PATH,
   MARKETING_MESSAGE_STOP_TOKEN_PATH,
   CONTACT_SCAN_CANCEL_TOKEN_PATH,
   CONTACT_SYNC_CANCEL_TOKEN_PATH,
+  CONVERSION_EVENT_IMPORT_CANCEL_TOKEN_PATH,
+  AI_MEDIA_CANCEL_TOKEN_PATH,
+  AI_MEDIA_CANCEL_POST_PATH,
+  AI_REVIEW_TOKEN_PATH,
+  AI_REVIEW_POST_PATH,
   BROADCAST_AUDIENCE_PREVIEW_TOKEN_PATH,
   // Dry runs of a composed post and the merged comment view: reads that take
   // a body (see the notes above). The comment export is NOT here: it consumes
@@ -278,9 +311,14 @@ const READ_ONLY_POST_PATHS = new Set<string>([
   // Pausing a repeating post only stops work: open when trial-expired.
   SOCIAL_POST_RECURRENCE_PAUSE_TOKEN_PATH,
   SOCIAL_POST_RECURRENCE_PAUSE_POST_PATH,
+  // Pausing an AI series only stops work: open when trial-expired.
+  AI_SERIES_PAUSE_TOKEN_PATH,
+  AI_SERIES_PAUSE_POST_PATH,
   // Taking a post back to a draft only takes work away: open when trial-expired.
   SOCIAL_POST_UNSCHEDULE_TOKEN_PATH,
   SOCIAL_POST_UNSCHEDULE_POST_PATH,
+  // Rejecting (discarding) an AI-written post only takes work away: open when trial-expired.
+  SOCIAL_POST_REJECT_POST_PATH,
   // Pausing or deleting feeds only stops work: open when trial-expired.
   POST_FEED_BULK_DELETE_TOKEN_PATH,
   POST_FEED_BULK_DELETE_POST_PATH,

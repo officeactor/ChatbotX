@@ -86,6 +86,7 @@ vi.mock("@chatbotx.io/ai", () => ({
   toolPrefixes: { enum: { sys: "sys", file: "file", fn: "fn", mcp: "mcp" } },
   toFinalStepTextStream: vi.fn((stream: unknown) => stream),
   toStepSeparatedTextStream: vi.fn((stream: unknown) => stream),
+  toDedupedStepTextStream: vi.fn((stream: unknown) => stream),
 }))
 
 vi.mock("@chatbotx.io/ai/server", () => ({
@@ -298,7 +299,26 @@ describe("resolveAdContextPrompt", () => {
       workspaceId: "ws-1",
       contactId: "contact-1",
       contactInboxId: "inbox-1",
+      provider: "meta",
     })
+  })
+
+  test("a TikTok ad customer gets the block from the TikTok touch log", async () => {
+    findLatestMetaAdTouchMock.mockResolvedValue(touchAgo(HOUR_MS))
+
+    const prompt = await resolveAdContextPrompt({
+      contactInbox: makeContactInbox({
+        source: "TIKTOK_ADS",
+        adId: "1790000000000001",
+        adTitle: "Summer sale",
+      }),
+      conversation,
+    })
+
+    expect(prompt).toContain("Ad context:")
+    expect(findLatestMetaAdTouchMock).toHaveBeenCalledWith(
+      expect.objectContaining({ provider: "tiktok" }),
+    )
   })
 
   test("a Click-to-WhatsApp click without an ad id still gets the block", async () => {

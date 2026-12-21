@@ -1,4 +1,13 @@
 // @vitest-environment node
+
+import {
+  CONTACT_ID_OPERATOR_SHAPES,
+  EXACT_MATCH_OPERATOR_SHAPES,
+} from "@chatbotx.io/utils/contact-filter-value-format"
+import {
+  CONTACT_IDENTIFIER_FILTERS,
+  contactIdentifierFilterFields,
+} from "@chatbotx.io/utils/contact-identifier"
 import { afterEach, describe, expect, test, vi } from "vitest"
 
 const {
@@ -33,7 +42,7 @@ vi.mock("@chatbotx.io/business/pipeline", () => ({
 // register before the module under test is evaluated, so the import is
 // deferred past the mock-setup statements — a static top-level import would
 // load the real `@chatbotx.io/business` before the mock replaces it.
-const { listContactFilterFieldsForAPI } = await import(
+const { listContactFilterFieldsForAPI, valueSourceForField } = await import(
   "../list-contact-filter-fields"
 )
 
@@ -123,6 +132,47 @@ describe("listContactFilterFieldsForAPI", () => {
     expect(await names("contacts")).not.toContain("isWithinWorkingHours")
     expect(await names("flowCondition")).toContain("isWithinWorkingHours")
     expect(await names("flowCondition")).toContain("email")
+  })
+
+  describe("contact id and channel identifier fields", () => {
+    const listFor = async (surface?: "contacts" | "flowCondition") => {
+      customFieldList.mockResolvedValue({ data: [] })
+      botFieldList.mockResolvedValue({ data: [] })
+      tagListActive.mockResolvedValue([])
+      return (
+        await listContactFilterFieldsForAPI({ workspaceId: "ws-1", surface })
+      ).staticFields
+    }
+
+    test.each([
+      undefined,
+      "contacts",
+      "flowCondition",
+    ] as const)("lists contactId and every channel id field with its registry metadata on surface %s", async (surface) => {
+      const fields = await listFor(surface)
+
+      const contactId = fields.find((f) => f.field === "contactId")
+      expect(contactId?.valueShapes).toEqual(CONTACT_ID_OPERATOR_SHAPES)
+      expect(contactId?.identifier).toBeUndefined()
+
+      for (const field of contactIdentifierFilterFields.options) {
+        const { channel, kind } = CONTACT_IDENTIFIER_FILTERS[field]
+        const listed = fields.find((f) => f.field === field)
+        expect(listed?.valueShapes).toEqual(EXACT_MATCH_OPERATOR_SHAPES)
+        expect(listed?.identifier).toMatchObject({
+          channel,
+          normalization: kind.normalization,
+          example: kind.example,
+        })
+      }
+    })
+
+    test("only the id fields carry value shapes and identifier metadata", async () => {
+      const email = (await listFor()).find((f) => f.field === "email")
+
+      expect(email?.valueShapes).toBeUndefined()
+      expect(email?.identifier).toBeUndefined()
+    })
   })
 
   describe("activity-backed fields", () => {
@@ -220,6 +270,63 @@ describe("listContactFilterFieldsForAPI", () => {
         expect(trackingStartedAt).toBeDefined()
         expect(Number.isNaN(Date.parse(trackingStartedAt ?? ""))).toBe(false)
       }
+    })
+
+    test("conversation-source fields are discovered without a tracking date", async () => {
+      const result = await list()
+
+      for (const field of [
+        "clickedAdProvider",
+        "visitedWebPage",
+        "visitedWebParam",
+        "privateReplyReceived",
+        "originatedFromAd",
+        "originatedFromAdProvider",
+        "originatedFromWebPage",
+        "originatedFromWebParam",
+        "channelOrderCreated",
+      ]) {
+        const resource = find(result, field)
+        expect(resource?.valueSource).toBeDefined()
+        expect(resource?.valueSource?.trackingStartedAt).toBeUndefined()
+      }
+    })
+
+    test.each([
+      ["visitedWebPage", "webPage"],
+      ["visitedWebParam", "webParam"],
+      ["originatedFromWebPage", "webPage"],
+      ["originatedFromWebParam", "webParam"],
+    ])("%s tells its value source which reference type to list", (field, referenceType) => {
+      expect(valueSourceForField(field)).toMatchObject({
+        operation: "conversations.listWebsiteSources",
+        operationInput: { referenceType },
+      })
+    })
+
+    test("channelOrderCreated lists the inboxes and offers has any first", async () => {
+      const result = await list()
+      const resource = find(result, "channelOrderCreated")
+
+      expect(resource?.operators).toEqual([
+        "isNotEmpty",
+        "isEmpty",
+        "in",
+        "notIn",
+      ])
+      expect(resource?.valueSource).toMatchObject({
+        operation: "inboxes.list",
+        scope: "inbox",
+        valueFormat: "id",
+        fixedValues: [],
+      })
+    })
+
+    test("a value source that serves one field needs no input", () => {
+      expect(valueSourceForField("clickedAd")?.operationInput).toBeUndefined()
+      expect(
+        valueSourceForField("executedFlow")?.operationInput,
+      ).toBeUndefined()
     })
 
     test("other fields have no valueSource", async () => {

@@ -63,6 +63,7 @@ describe("HandoffExecutorService", () => {
     expect(handOffSpy).toHaveBeenCalledWith({
       workspaceId: "ws-1",
       conversationId: "conv-1",
+      botPauseReason: "aiHandoff",
     })
     expect(cancelSpy).toHaveBeenCalledWith({
       workspaceId: "ws-1",
@@ -76,6 +77,56 @@ describe("HandoffExecutorService", () => {
         workspaceId: "ws-1",
       }),
     )
+  })
+
+  test.each([
+    ["ai_system_tool", "aiHandoff"],
+    ["automated_response", "aiHandoff"],
+    ["global_router", "aiHandoff"],
+    ["manual", "manual"],
+    ["thread_control_handback", "threadControl"],
+  ] as const)("a %s handoff records the %s pause reason", async (source, botPauseReason) => {
+    const { HandoffExecutorService } = await import(
+      "../src/trigger/services/handoff-executor.service"
+    )
+
+    await new HandoffExecutorService().execute({
+      contactId: "contact-1",
+      conversationId: "conv-1",
+      reason: "needs_human",
+      source,
+      workspaceId: "ws-1",
+    })
+
+    expect(handOffSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ botPauseReason }),
+    )
+  })
+
+  test("passes the requested pause duration on, and none when omitted", async () => {
+    const { HandoffExecutorService } = await import(
+      "../src/trigger/services/handoff-executor.service"
+    )
+    const request = {
+      contactId: "contact-1",
+      conversationId: "conv-1",
+      reason: "needs_human",
+      source: "ai_system_tool",
+      workspaceId: "ws-1",
+    } as const
+
+    await new HandoffExecutorService().execute({
+      ...request,
+      botPauseDuration: { unit: "hours", amount: 2 },
+    })
+    expect(handOffSpy).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        botPauseDuration: { unit: "hours", amount: 2 },
+      }),
+    )
+
+    await new HandoffExecutorService().execute(request)
+    expect(handOffSpy.mock.lastCall?.[0].botPauseDuration).toBeUndefined()
   })
 
   test("a failed follow-up cancel does not skip the transfer events", async () => {

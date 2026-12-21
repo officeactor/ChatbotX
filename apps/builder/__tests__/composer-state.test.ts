@@ -1,6 +1,5 @@
 import { publishDestinationStates } from "@chatbotx.io/utils/publish-destination"
 import { expect, test } from "vitest"
-import { outcomeOf } from "@/features/social-posts/hooks/use-composer-submit"
 import {
   areTargetTimesValid,
   buildContent,
@@ -11,6 +10,8 @@ import {
   isLinkValid,
   issuesOfDestination,
   isTargetTimeValid,
+  maxMediaOf,
+  postTextOf,
   preselectSingleDestination,
   stateFromPost,
   strictestMaxCharacters,
@@ -203,6 +204,7 @@ test("a saved post's parts and first comment come back into the editor in order"
         contentType: "text",
         destination: { id: "d1" },
         media: [],
+        provider: "threads",
         options: {},
         overridesMedia: false,
         parts: [
@@ -286,7 +288,7 @@ test("a saved carousel follows its files, which the server infers again", () => 
 })
 
 test("a saved post whose type follows its files stays unpinned, so adding a file can change it", () => {
-  const state = stateFromPost(savedPost({ contentType: "text" }))
+  const state = stateFromPost(savedPost({ contentType: "image" }))
   expect(state.targets[0]).toMatchObject({
     contentType: null,
     customised: false,
@@ -380,13 +382,27 @@ test("scheduling without a shared time needs every destination to have its own t
   ).toBe(false)
 })
 
-test("a post scheduled only by destination times lands as scheduled, never as a draft", () => {
-  const at = "2030-01-01T10:00:00.000Z"
-  expect(
-    outcomeOf({ targets: [{ scheduledAt: at }, { scheduledAt: at }] }),
-  ).toBe("scheduled")
-  expect(outcomeOf({ scheduledAt: at })).toBe("scheduled")
-  expect(outcomeOf({ queue: "next" })).toBe("scheduled")
-  expect(outcomeOf({ publish: "now", targets: [{}] })).toBe("now")
-  expect(outcomeOf({ publish: "draft", targets: [{}] })).toBe("draft")
+test("the post's text for the AI is the shared text, else the first page's own", () => {
+  const withTexts = (text: string, ...own: string[]) =>
+    ({
+      ...EMPTY_COMPOSER_STATE,
+      targets: own.map((ownText) => ({ text: ownText })),
+      text,
+    }) as never
+
+  expect(postTextOf(withTexts("Shared", "Own"))).toBe("Shared")
+  expect(postTextOf(withTexts("  ", "", "Own"))).toBe("Own")
+  expect(postTextOf(withTexts(""))).toBe("")
+})
+
+test("while the files choose the post's type, one picture does not stop the next; a type the seller chose keeps its limit", () => {
+  const rules = [
+    { contentType: "text", maxMedia: 0 },
+    { contentType: "image", maxMedia: 1 },
+    { contentType: "carousel", maxMedia: 10 },
+  ] as const
+
+  expect(maxMediaOf(rules, null)).toBe(10)
+  expect(maxMediaOf(rules, "image")).toBe(1)
+  expect(maxMediaOf([], null)).toBeUndefined()
 })

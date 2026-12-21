@@ -9,6 +9,7 @@ import {
 } from "@chatbotx.io/database/client"
 import type {
   FulfillmentStatus,
+  OrderAdSource,
   OrderSource,
   OrderStatus,
   PaymentStatus,
@@ -24,6 +25,7 @@ import {
   parsePagination,
 } from "@chatbotx.io/database/utils"
 import { createId } from "@chatbotx.io/utils"
+import { orderAdSourceWhere } from "../../queries/order-ad-source"
 
 export type OrderListInput = {
   workspaceId: string
@@ -41,6 +43,8 @@ export type OrderListInput = {
    * customer's name, phone or email.
    */
   keyword?: string | null
+  /** Orders whose customer came from one of these ads (any of them). */
+  adSource?: OrderAdSource[] | null
   page?: number
   perPage?: number
   sort?: { id: string; desc: boolean }[] | null
@@ -64,7 +68,11 @@ export type OrderUpdateValues = Partial<
 
 const ORDER_NUMBER_PATTERN = /^#?(\d{1,15})$/
 
-const buildListWhere = (input: OrderListInput) => {
+type OrderListWhere = NonNullable<
+  NonNullable<Parameters<typeof db.query.orderModel.findMany>[0]>["where"]
+>
+
+const buildListWhere = (input: OrderListInput): OrderListWhere => {
   const keyword = input.keyword?.trim()
   const numberMatch = keyword ? ORDER_NUMBER_PATTERN.exec(keyword) : null
   const createdAt =
@@ -86,6 +94,11 @@ const buildListWhere = (input: OrderListInput) => {
       : undefined,
     contactId: input.contactId ?? undefined,
     createdAt,
+    ...(input.adSource?.length
+      ? {
+          RAW: (order) => orderAdSourceWhere(order, input.adSource ?? []),
+        }
+      : {}),
     ...(keyword
       ? {
           OR: [
@@ -113,7 +126,14 @@ export const orderRepository = {
         orderBy: Object.keys(orderBy).length > 0 ? orderBy : { number: "desc" },
         ...pagination,
       }),
-      tx.$count(orderModel, relationsFilterToSQL(orderModel, where)),
+      tx.$count(
+        orderModel,
+        // The same filter, `RAW` included: it is handed the table either way.
+        relationsFilterToSQL(
+          orderModel,
+          where as Parameters<typeof relationsFilterToSQL>[1],
+        ),
+      ),
     ])
 
     return {
@@ -138,6 +158,47 @@ export const orderRepository = {
           with: { actorUser: { columns: { id: true, name: true } } },
         },
         payments: { orderBy: { createdAt: "desc", id: "desc" } },
+      },
+    })
+  },
+
+  /** An order by its workspace number with its lines; the number is what a seller reads and types. */
+  async findByNumber(
+    input: { workspaceId: string; number: number },
+    tx: DatabaseClient = db,
+  ) {
+    return await tx.query.orderModel.findFirst({
+      where: { workspaceId: input.workspaceId, number: input.number },
+      with: { items: { orderBy: { id: "asc" } } },
+    })
+  },
+
+  /** The id of the order with this number in the workspace, or null (no lines read). */
+  async findIdByNumber(
+    input: { workspaceId: string; number: number },
+    tx: DatabaseClient = db,
+  ): Promise<string | null> {
+    const order = await tx.query.orderModel.findFirst({
+      where: { workspaceId: input.workspaceId, number: input.number },
+      columns: { id: true },
+    })
+    return order?.id ?? null
+  },
+
+  /** `findByNumber` for many numbers in one query, with their lines and status history. */
+  async findManyByNumbers(
+    input: { workspaceId: string; numbers: number[] },
+    tx: DatabaseClient = db,
+  ) {
+    if (input.numbers.length === 0) {
+      return []
+    }
+    return await tx.query.orderModel.findMany({
+      where: { workspaceId: input.workspaceId, number: { in: input.numbers } },
+      with: {
+        items: { orderBy: { id: "asc" } },
+        // Newest first: the time an occurrence last happened is the first row per status.
+        history: { orderBy: { createdAt: "desc" } },
       },
     })
   },

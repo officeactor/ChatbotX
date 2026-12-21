@@ -145,14 +145,51 @@ export function formatGraphError(error?: GraphErrorFields): string | undefined {
   })
 }
 
-const APP_NOT_INSTALLED_CODE = 100
-const APP_NOT_INSTALLED_MESSAGE = "(#100) App is not installed"
+const NOTHING_TO_UNSUBSCRIBE_CODE = 100
+const NOTHING_TO_UNSUBSCRIBE_MESSAGES = [
+  "(#100) App is not installed",
+  "(#100) App is not subscribed",
+]
 
 /**
- * "(#100) App is not installed: <id>": nothing is left to unsubscribe. Meta
- * gives it no subcode and code 100 covers any invalid parameter, so the
- * sentence is matched too.
+ * "(#100) App is not installed: <id>" or "(#100) App is not subscribed to the
+ * user: <id>": the app holds no subscription on the account, so there is
+ * nothing left to unsubscribe. Meta gives these no subcode and code 100 covers
+ * any invalid parameter, so the sentence is matched too.
  */
-export const isGraphAppNotInstalled = (source: GraphErrorSource): boolean =>
-  Number(source.code) === APP_NOT_INSTALLED_CODE &&
-  Boolean(source.message?.includes(APP_NOT_INSTALLED_MESSAGE))
+export const isGraphNothingToUnsubscribe = (
+  source: GraphErrorSource,
+): boolean =>
+  Number(source.code) === NOTHING_TO_UNSUBSCRIBE_CODE &&
+  NOTHING_TO_UNSUBSCRIBE_MESSAGES.some((message) =>
+    Boolean(source.message?.includes(message)),
+  )
+
+const PERMISSION_DENIED_CODE = 10
+const PERMISSION_RANGE_START = 200
+const PERMISSION_RANGE_END = 299
+/** Code 200 + this subcode is "the person opted out of messages" (a send-path state), not a missing permission. */
+const USER_OPTED_OUT_SUBCODE = 1_545_041
+
+/**
+ * A READ the token is not allowed to make: code 10 or the 200-299 permission
+ * range. Deliberately narrower than a send path's "permission denied" bucket,
+ * which also holds temporary states (341 application limit, 368 temporary
+ * policy block) that must be retried, never stored as "no permission".
+ */
+export const isGraphReadPermissionError = (
+  source: Pick<GraphErrorSource, "code" | "subCode">,
+): boolean => {
+  const code = toCode(source.code)
+  if (code === undefined) {
+    return false
+  }
+  if (code === PERMISSION_DENIED_CODE) {
+    return true
+  }
+  return (
+    code >= PERMISSION_RANGE_START &&
+    code <= PERMISSION_RANGE_END &&
+    toCode(source.subCode) !== USER_OPTED_OUT_SUBCODE
+  )
+}

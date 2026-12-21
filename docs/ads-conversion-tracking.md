@@ -6,12 +6,19 @@ Instagram Direct) — and reports Leads/Purchases/Revenue on the Ads dashboard, 
 delivery back to Meta via the Conversions API (CAPI) so ad platforms can optimize
 against real chatbot outcomes.
 
+The Ads section that shows these numbers (pages, permissions, reporting API) is documented in `docs/ads.md`.
+
+Managing it day to day (Overview, Events, Sources, Destinations, imports, the
+public API for all of it, storage and retention) is documented in
+`docs/conversions.md`. This file keeps the engines: attribution, Auto send rules,
+flow and trigger Meta steps, the order de-dup ledger and manual signals.
+
 ## The model
 
 | Concept | Where | Notes |
 |---------|-------|-------|
 | Attribution | `ContactInbox.referral` (`jsonb`, `packages/database/src/schema/contact-inbox.ts`) | Captured off the inbound webhook. WhatsApp carries `ctwaClid`; Messenger/Instagram carry `adId` + `source: "ADS"` (a `SHORTLINK` `source` means an organic ig.me link, never ad-attributed). Two partial indexes back the attribution lookups: `ContactInbox_referral_ctwaClid_idx` and `ContactInbox_referral_adId_idx` (the latter scoped to `source = 'ADS'`). |
-| Rule | `AdsConversionRule` (`packages/database/src/schema/ads-conversion-rule.ts`) | Workspace-configured "when X happens on this integration, record a lead/purchase" — trigger kinds `templateSent`/`tagApplied`/`keywordMatched`/`contactReplied`. Configured on a deliberately hidden page (`/dashboard/ads/conversion-events`, not linked from navigation). |
+| Rule | `AdsConversionRule` (`packages/database/src/schema/ads-conversion-rule.ts`) | Workspace-configured "when X happens on this integration, record a lead/purchase" — trigger kinds `templateSent`/`tagApplied`/`keywordMatched`/`contactReplied`/`orderStatus`/`contactInfoProvided`. Configured on Conversions → Sources (`/conversions/sources`); the old hidden `/dashboard/ads/conversion-events` and `/ads/conversion-events` routes redirect there. |
 | Event | `AdsConversionEvent` (`packages/database/src/schema/ads-conversion-event.ts`) | One row per recorded conversion. `source` is `automatic` (Meta's own webhook-reported event, WhatsApp only), `rule` (an `AdsConversionRule` fired), or `trigger` (a Trigger automation action fired — see below). `eventType` is `lead` or `purchase`; `capiStatus` tracks CAPI delivery (`pending`/`sent`/`failed`/`skipped_no_scope`/`skipped_region`). |
 
 ## Ad touch history
@@ -23,14 +30,80 @@ touch, so a contact who clicked ad 1 and, days later, ad 2 keeps both.
 
 | Concept | Where | Notes |
 |---------|-------|-------|
-| Writer | `contactReferralEventService.recordAdTouches` (`packages/business/src/contact-referral-event/`) | Called from `contactInboxService.updateTracking` whenever a referral is persisted. Every channel that persists a referral (WhatsApp, Messenger, Instagram, Zalo's Google click) is covered by that one hook. The log is secondary: inside a caller's transaction (the inbound message path) the write runs in a savepoint and a failure is logged without failing the message, because a retry would find the message stored and skip its automation. The Zalo profile lookup uses `contactInboxService.updateTrackingAtomic`: its snapshot and the touch commit together, so a failed touch leaves the snapshot unchanged and a later lookup retries (a click already in the snapshot is not offered again). |
-| Dedup | `dedupKey`, unique per `(workspaceId, contactInboxId, dedupKey)` | A click id when the touch has one (`ctwa:`, `gclid:`, `gbraid:`), otherwise `ad:<adId>:<message id or provider timestamp>`, so a webhook retry is a no-op but a second click of the same ad is a new touch. A Zalo profile lookup returns the same gclid on every read, so its click id alone is the key. |
-| What counts | `toAdTouches` (`ad-touch.ts`) | The same paid-ad test as attribution (`resolveAdReferral`: `ctwaClid`, or `adId` with `source: "ADS"`) plus a Google click. An organic referral (ig.me shortlink, ref link) is skipped. A touch can have no `adId` (a Zalo Google click); it is kept, never given an invented id. |
-| Time | `occurredAt` | The carrying message's time (or the webhook's own timestamp for a referral-only delivery). For a Google click that is when the message arrived, not when the user clicked. |
+| Writer | `contactReferralEventService.recordAdTouches` (`packages/business/src/contact-referral-event/`) | Called from `contactInboxService.updateTracking` whenever a referral is persisted. Every channel that persists a referral (WhatsApp, Messenger, Instagram, Zalo's Google click, TikTok's Click-to-Message ad) is covered by that one hook. The log is secondary: inside a caller's transaction (the inbound message path) the write runs in a savepoint and a failure is logged without failing the message, because a retry would find the message stored and skip its automation. The Zalo profile lookup uses `contactInboxService.updateTrackingAtomic`: its snapshot and the touch commit together, so a failed touch leaves the snapshot unchanged and a later lookup retries (a click already in the snapshot is not offered again). |
+| Dedup | `dedupKey`, unique per `(workspaceId, contactInboxId, dedupKey)` | A click id when the touch has one (`ctwa:`, `gclid:`, `gbraid:`), otherwise `ad:<adId>:<message id or provider timestamp>`, so a webhook retry is a no-op but a second click of the same ad is a new touch. A TikTok touch is keyed on the click time rounded down to the second (the webhook reports milliseconds, the conversation list seconds), so both report one click as one touch. A Zalo profile lookup returns the same gclid on every read, so its click id alone is the key. |
+| What counts | `toAdTouches` (`ad-touch.ts`) | The same paid-ad test as attribution (`resolveAdReferral`: `ctwaClid`, or `adId` with `source: "ADS"`) plus a Google click, plus a TikTok ad click (`isTiktokAdReferral`: `source: "TIKTOK_ADS"` with an `adId`, provider `tiktok`). An organic referral (ig.me shortlink, ref link, TikTok.me link) is skipped. A touch can have no `adId` (a Zalo Google click); it is kept, never given an invented id. |
+| Time | `occurredAt` | The carrying message's time (or the webhook's own timestamp for a referral-only delivery). For a Google click that is when the message arrived, not when the user clicked. For a TikTok ad it is when the user clicked, to the second. |
 | Conversion link | `AdsConversionEvent.referralEventId`, `GoogleAdsConversionEvent.referralEventId` | Names the touch a conversion is credited to: the touch of the click it carries, or, for a Messenger/Instagram ad with no click id, the latest touch of that same ad. Attribution itself is unchanged; the `adId`/`ctwaClid`/click-id snapshots stay authoritative, and a contact whose ad predates the log has a null link. |
 | Reads | `contacts.listAdReferrals`, `ads.referralStats`, `ads.listReferralAds`, the `{{ad_ids}}` / `{{ad_id}}` system fields, the "Clicked ad" filter | See below. |
 
+**One Messenger click, two deliveries.** When the customer clicks an ad and then writes,
+Meta can send a `messaging_referrals` event and repeat the same ad in `message.referral`,
+with no click id to join them. Both are stored, under different `dedupKey`s. The contact's
+ad history (`listAdTouchesByContact`: the inbox panel and `contacts.listAdReferrals`) lists
+them once: a message's touch is hidden when the referral event of the same chat and ad is
+within 30 seconds. The other readers are distinct, latest or existence reads; a new reader
+that counts rows must apply the same rule. The ad's `ref` runs once too: `runRef` is
+deduplicated for 10 seconds per chat and ref, for ads only.
+
 There is no backfill: history starts when the writer ships.
+
+### TikTok Click-to-Message ads
+
+TikTok sends `im_referral_msg` (on the `DIRECT_MESSAGE` webhook subscription the
+channel already has) when a user enters the DM from a Click-to-Message ad or a
+TikTok.me link, usually before writing anything
+([docs](https://business-api.tiktok.com/portal/docs?id=1832190670631937)).
+
+- **Path.** `handleReferralEvent` (`integrations/tiktok/src/handlers/webhook.ts`)
+  queues it as an `incomingMessage`; `receiveMessage` returns a referral-only
+  delivery (`toTiktokReferralDelivery`, `handlers/message/referral.ts`): no
+  message, the customer (`from_user.id`, the same id as on `im_receive_msg`), the
+  referral and the click time. The worker then follows the Messenger
+  `messaging_referrals` path: a new contact is opened (labelled `ads`, or
+  `botLink` for a TikTok.me link), the referral is merged into
+  `ContactInbox.referral` and the touch is logged.
+- **Stored referral.** An ad: `source: "TIKTOK_ADS"`, `adId`, `adTitle` (the ad
+  name), `sourceUrl` (the post's `embed_url`), `sourcePlatform: "tiktok"`,
+  `advertiserId`. A TikTok.me link: `source: "TIKTOK_SHORTLINK"` and its `ref`.
+  An unknown source or an ad without an id is dropped at the webhook. Ad ids are
+  quoted before `JSON.parse` in case TikTok sends them as numbers.
+- **Never a Meta ad.** `TIKTOK_ADS` is deliberately not in
+  `PAID_AD_REFERRAL_SOURCE`, so `resolveAdReferral`, the `fromCtwaAd` filter,
+  CTWA retarget audiences, the Meta Ads dashboard and CAPI attribution ignore it.
+  The channel-agnostic readers of the touch log pick it up: the contact's Ads
+  history (`contacts.listAdReferrals`), `ads.referralStats`, `ads.listReferralAds`,
+  the "Clicked ad" filter and `{{ad_id}}` / `{{ad_ids}}`.
+- **In the Inbox.** The conversation list shows a "TikTok Ads" pill (its own,
+  never the Meta CTWA/CTM/CTID one; tooltip: the ad name); the open chat shows a
+  strip "Came from TikTok ad: <name>" with the ad id and, when TikTok gave an
+  `embed_url` on `*.tiktok.com` (https only), a "Watch video" dialog with the
+  player in a sandboxed iframe. A private video has no link, so only the name
+  and id show. The list carries `contactInboxes[].tiktokAdReferral`
+  (`{ adId, adTitle, sourceUrl }`, `resolveTiktokAdReferral` in
+  `@chatbotx.io/utils/referral`), never the raw referral.
+- **AI Agent.** A TikTok ad with a name is an ad-context candidate like a Meta
+  one; the copy is read from the TikTok touch log (`adContextProvider`), within
+  the same 72-hour window.
+- **Flow step "Send TikTok event"** (`sendTiktokEvent`): a standard event
+  (`Purchase`, `Lead`, `Contact`, ...), an optional value + currency and an
+  optional order id, sent through the TikTok Events connection below
+  (`recordTiktokContactEvent`). The contact is matched by the SHA-256 of their
+  phone and email (`noCustomerIdentity` without either), so it is offered on
+  every channel. One event per order id for that step; without one, per run
+  (job retries share the key). Errors: `tiktok_events_not_connected`,
+  `tiktok_events_no_customer_identity`, `tiktok_events_invalid_value`,
+  `tiktok_events_record_failed`. Events show in the TikTok Events list. Not a
+  Trigger action yet.
+- **Ad-event steps per channel.** The Actions menu offers Send Meta CAPI event
+  only on Messenger / Instagram / WhatsApp nodes and Send Google Ads conversion
+  only on WhatsApp / Messenger / Zalo (`AD_EVENT_STEP_CHANNELS`, from
+  `metaCapiChannelValues` / `GOOGLE_ADS_CHANNEL_VALUES`); omnichannel and unset
+  nodes offer both with a note naming the channels. A step already placed on
+  another channel is kept, still publishes, and shows "will be skipped".
+- **Not yet.** TikTok's events for this ad type ("Messaging Events API") are a
+  partner beta with no public spec, so nothing is reported back to TikTok from a
+  touch; orders still go through the Events API below.
 
 - **Contact profile**: `contacts.listAdReferrals` (`GET /v1/contacts/{identifier}/ad-referrals`,
   scope `contacts`) lists a contact's touches newest first, cursor-paginated, and never
@@ -119,21 +192,49 @@ The rule engine:
 - **Attribution gate**: no `ctwaClid` (WhatsApp) or ad-referral (`adId` +
   `source: "ADS"`, Messenger/Instagram) on the contact inbox → silent no-op. This is
   the single mechanism that keeps organic conversations out of the funnel.
-- **Dedup**: `insertIgnoreDuplicate` on a deterministic `sourceEventId`, one
-  conversion per event type per contact-inbox per **UTC day**.
-- **Delivery**: every insert enqueues the existing `sendConversionEvent` worker job
+- **Dedup and frequency**: `insertIgnoreDuplicate` on a deterministic `sourceEventId`.
+  A rule on a tag, keyword, reply or template has a `frequency`: `oncePerDay` (default,
+  the original behavior) is one conversion per contact-inbox per **UTC day of the
+  occurrence's own time** (never the worker's clock, so a redelivery after midnight keeps
+  its key; the UTC day is kept, not the workspace time zone, because stored keys are UTC
+  days and a change would re-send at deploy); `everyOccurrence` keys on the occurrence's
+  persisted id (the message id, or an id minted with the tag link) so every real
+  occurrence is a conversion and a replay of one is not. Order and contact-info rules have
+  their own once-only identity and reject `frequency` (`frequencyNotSupported`).
+- **Durable occurrences**: the pending row of a tag, keyword, reply or template rule is
+  stored by `recordRuleOccurrences` (`ads-conversion/rule-occurrences.ts`) in the
+  transaction of the write that made the occurrence happen: the `ContactToTag` insert
+  (every attach path, one transaction), the persisted inbound message
+  (`contactReplied`, stored as the last step of the inbound job, also for a redelivered message; a comment is never a first reply, so a first-reply-only rule fires on a contact's first direct message even after they commented), the
+  keyword match (before the reply is dispatched). A failure fails that write and the job
+  retries. The send is queued after the commit and `adsConversionPendingRedrive` delivers
+  a row whose queueing was lost. No cache sits in front of the rule read: a stale "no
+  rule" would commit an occurrence without its row, so a source costs one indexed rule
+  query. A delivered template (`templateSent`) is the one occurrence that cannot share a
+  transaction (the provider accepted it before anything could be written): it is stored
+  right after acceptance with a few retries and never throws, because failing the job
+  would send the template again.
+  `templateSent` was switched off by #1302 only to save one queue job per template send
+  while the engine was hidden; it is back, without any follow-up job.
+- **Delivery**: every stored row has the existing `sendConversionEvent` worker job
   (`apps/worker/src/integration/handlers/ads-conversion/send-conversion-event.ts`),
   keyed by the deterministic `ads-conversion-send-{eventId}` job id so retries are
-  idempotent. If the insert lands but the enqueue fails, the caller's find-or-create
-  recovery path (`findBySourceEventId`) re-enqueues any row still `pending`.
+  idempotent, queued after the commit; a row still `pending` is re-queued by the redrive.
 
 ## Connecting the Conversions API
 
+Conversions API management lives in **Conversions → Destinations**
+(`/conversions/destinations`, `docs/conversions.md`): a 5-step setup wizard, a
+destination drawer (setup steps, Test events, Technical details, Disconnect) and
+bulk connect (one Facebook confirmation for up to 50 Messenger Pages or Instagram
+accounts; WhatsApp one number at a time). The channel's own **Ads** tab keeps only
+a compact status card with "Manage in Conversions", and the OAuth return path goes
+back to Conversions. The mechanics below are unchanged.
+
 Each Meta channel — Messenger, Instagram connected with Facebook login, and
-WhatsApp — has an **Ads** tab with exactly two states: *not connected* (a
-**Connect** button) and *connected* (dataset id, Test events, Disconnect). The
-tab never asks Meta about permissions: Connect stores everything sending needs, so
-there is nothing left to verify. Instagram Business Login accounts have no
+WhatsApp — is either *not connected* or *connected* (dataset id, Test events,
+Disconnect). The connection never asks Meta about permissions: Connect stores
+everything sending needs, so there is nothing left to verify. Instagram Business Login accounts have no
 Conversions API and show an explanation instead.
 
 - **A separate token.** Connect runs an OAuth that asks only for the Conversions
@@ -162,7 +263,7 @@ Conversions API and show an explanation instead.
   be a super admin; the integration must belong to the workspace; and the page,
   Instagram account or WABA is matched against the *stored* ids, never against
   anything in the state (`completeMetaCapiConnect`). A missing or stale nonce sends
-  the admin back to the Ads tab with a "try again" toast.
+  the admin back to the Conversions destination (setup wizard) with a "try again" toast.
 - **Rows connected before this existed** carry no token of their own and keep
   working unchanged. `resolveCapiConnection` reads stored columns only: a dataset
   plus the stored `hasCapiScope` flag (WhatsApp is exempt from the scope) is
@@ -174,6 +275,14 @@ Conversions API and show an explanation instead.
   with no dataset shows Connect. Pressing Connect/Reconnect keeps the dataset the
   row already stores when the new token can read it, and otherwise uses the
   dataset Meta has linked to the page / account / WABA.
+- **Custom connection (dataset ID + access token).** The wizard's "Advanced" option and
+  the drawer paste a dataset ID and a Conversions API token; the same operation is the
+  public `{channel}Channels.connectCustomCapi` (`PUT /v1/{channel}-channels/{id}/capi/custom-connection`).
+  It checks the pair with Meta first and stores nothing on a refusal (`invalidToken`),
+  needs a `full` token with scope `ads`, is limited to 5 attempts a minute per workspace
+  (shared with the browser, `rateLimited`), is audited with the member or token id, is exempt
+  from the `Idempotency-Key` replay, and never returns, logs or stores the token in clear.
+  The connection method (`facebookLogin` or `customDataset`) is stamped on the integration.
 - **Agents.** The browser OAuth step is exempt from the public-API rule. Read the
   state from `*Channels.list` (`capiConnected`; `hasCapiScope` is a legacy flag) and
   disconnect with `*Channels.disconnectCapi`, which also removes the dedicated
@@ -185,6 +294,23 @@ Conversions API and show an explanation instead.
   `capiConfigId`. WhatsApp numbers that never pressed Connect keep the previous
   behaviour: the worker tries the WABA token and Meta's refusal is recorded as a
   failed event.
+
+## Managing Auto send rules (public API)
+
+Rules are configured on Conversions → Sources and through the `ads` router (scope `ads`):
+`ads.listRules` / `getRule` / `createRule` / `updateRule` (PATCH; `enabled` alone toggles) /
+`deleteRule`, plus `ads.suggestRules` (rules your other destinations use that this one lacks),
+`ads.listRuleStats` (30-day sent / skipped / failed per rule, `mainSkipReason`, last sent, last
+editor), `ads.batchCreateRules` (the same rule on up to 50 `destinationKeys`; `dryRun` answers
+`wouldCreate` / `alreadyExists` / `rejected`) and `ads.testRule` (Meta with a test code (also shown in Test events; Meta may use it for ad measurement),
+`confirm_outbound`). A rule is bound to a destination with `destinationKey`; `updateRule` takes
+`expectedUpdatedAt` and answers 409 `ruleVersionConflict` when someone else changed it; create and
+update replies carry `duplicateWarnings`. Full reference: `docs/conversions.md`.
+
+For rule values, only `valueSource: fixed` carries `value` and `currency` (both
+required). `none` and `orderTotal` carry neither. An `orderTotal` occurrence takes
+both fields from the order, so its rule must not pin a currency; PATCHing a rule
+to `orderTotal` clears any former fixed value and currency.
 
 ## Separate from the `sendMetaCapiEvent` / `MetaCapiEvent` pipeline
 
@@ -236,11 +362,40 @@ can supply.
 
 ### Dedup, invalid templates, and Test events
 
-- **Dedup / `event_id`**: `metaConversionsService.buildSourceKey` is the
-  `MetaCapiEvent.sourceKey` and is sent to Meta as `event_id`. Only WhatsApp
-  `business_messaging` events dedup per contact per UTC day (Meta caps CAPI at
-  one event per click-to-WhatsApp ad); every other channel / action source gets
-  a unique id per fire, so two Purchases on the same day are two conversions.
+- **Dedup / `event_id` and `frequency`**: `metaConversionsService.buildSourceKey`
+  is the `MetaCapiEvent.sourceKey` and is sent to Meta as `event_id`. The step
+  / action has an optional `frequency`: `everyRun` or `oncePerDay`. Absent
+  keeps the default: `oncePerDay` only for WhatsApp with the
+  `business_messaging` action source (Meta caps CAPI at one event per
+  click-to-WhatsApp ad), `everyRun` for everything else.
+  - `oncePerDay` key: `{flow|trigger}:{stepId|triggerId}:{contactInboxId}:{YYYYMMDD}`
+    (unchanged from before). The UTC day is the day the running job was due
+    (`jobScheduledAt` = BullMQ `timestamp + opts.delay`), identical on every
+    retry, so a retry across UTC midnight keeps its key; a job the queue
+    delayed past midnight keys the day it was scheduled for. Flow
+    continuations and state branches use their own job's time; a wait that
+    resumes uses the wait's due time (`triggerAt`), a sequence send and a
+    delivery-status postback use their job's, and a resumed heavy step
+    keeps the day of the job that started it (`scheduledAt` rides the heavy
+    continuation as epoch ms). The clock is used only where no queue job
+    exists: a datetime trigger fired by the scheduler tick.
+  - `everyRun` key: `...:run-{occurrence}` where the occurrence is the flow
+    execution key plus the node's visit count (`{jobId}:{timestamp}:v{n}`; a
+    deliberate loop is a new occurrence each pass), or the trigger's
+    `occurrenceKey` (`trigger:{jobId}:{timestamp}:{triggerId}:{actionIndex}`,
+    so two send actions of one trigger differ). A retried or replayed job
+    reuses it and collapses into the event it already stored. A run with no
+    durable job id falls back to a random key.
+  - Known limit (all flow step types, not only this one): when a parent job
+    stalls or crashes after enqueueing its next-node continuation and runs
+    again, the engine enqueues a second continuation with a new job id, which
+    is a new execution key and therefore a second `everyRun` event. The
+    next-step continuation already carries the parent's key; the next-node one
+    deliberately does not, because the key is also the identity for the
+    leaderboard step, `evaluateDecision`'s deterministic branch choice and the
+    heavy-step parent job id, which a loop back into a node would collapse.
+    Use `oncePerDay` (or an order-based send, deduplicated per order) where a
+    duplicate matters.
 - **Invalid resolved templates**: a `{{variable}}` that resolves to something
   the business schema rejects (e.g. `value` → `"250abc"`) is recorded in the
   workspace **Error Log** (provider `meta-conversions`, with the resolved
@@ -251,18 +406,59 @@ can supply.
   Meta `test_event_code` (Events Manager → Test events) stores it on the
   integration row (`capiTestEventCode`); while set, the worker sends it with
   every event of that integration, so Meta shows the full payload under Test
-  events and does not count the events in reporting. *Send test event* opens a
+  events. Meta may use these events for targeting and ad measurement; remove
+  the code after testing. *Send test event* opens a
   dialog asking for the person's messaging id for that channel
   (`page_scoped_user_id`, `ig_sid`, or `ctwa_clid` — Meta's Test events tab
   hands out sample values via *Messaging → channel → Graph API Explorer*) and
   `metaConversionsService.sendTestEvent` posts one sample `Purchase` (100 USD)
   synchronously with that id. It never reads a stored contact, never sends
-  hashed customer data, and never writes a `MetaCapiEvent` row, so a test can
-  neither be attributed to a real person nor become a production conversion;
-  the business layer refuses to send without a saved code. (Rows with
+  hashed customer data, and never writes a `MetaCapiEvent` row, but Meta still receives a real event and may use it for ad measurement;
+  the business layer refuses to send without a test code. (Rows with
   `source = "manualTest"` predate this and are only historical.) Meta's Test
   events view lists only `_eventName` and `_valueToSum`; `content_*`
   parameters show up under *Sampled activities*.
+
+## One event per order (`orderEventDedup`)
+
+`Workspace.orderEventDedup` (`oncePerOrder`, the default, or `perSource`) decides whether
+one order's occurrence reaches a destination once however it is sent. Read and change it
+with `conversionSettings.get` / `conversionSettings.update` (scope `ads`).
+
+- `oncePerOrder`: the `ConversionOrderOccurrence` ledger holds one row per
+  `(workspace, channel, Meta resource, order, internal event)`. The Meta resource (Page,
+  Instagram account, WABA), not the integration id, is the destination, so deleting and
+  reconnecting a channel never frees a key and two destinations are two keys. The row is
+  written in the transaction of the event it admits, by `insertIgnoreDuplicateOrAlreadySent`
+  (Auto send rules) and `insertManyIgnoreDuplicateOrAlreadySent` (manual and flow sends,
+  `conversionEvents.send`): the event row goes in first, then the ledger row; a lost key
+  deletes the just-inserted event row (never visible) and answers `alreadySent` with the
+  holder (`by`, `eventId`). Racing writers queue on the ledger's primary key, so exactly one
+  event and one ledger row exist. Resend and retry never touch the ledger (the explicit
+  "send it again"), and neither do test events, custom event names, or events with no
+  ChatbotX order (a file import's free-text order id is not ledgered; an import row that names the order's number in the `orderNumber` column is, exactly like the offline API).
+- `perSource`: today's behaviour, no ledger write. Switching to `oncePerOrder` does not
+  re-examine events `perSource` already sent.
+- **Takeover.** A held key is not forever. `conversionOrderOccurrenceRepository.admit`
+  (one predicate, `holderIsReplaceable`, also behind the previews' `findBlockingHolders`)
+  lets a new event take the key over when the holder is provably NOT in Meta's live data:
+  failed with any reason except `capi:outcomeUnknown` (answered, never sent, expired),
+  any `skipped_*`, sent with a test code (history `isTest`), or gone from both the working
+  table and history while the key is younger than the raw history. Never replaced: `pending`,
+  `sending`, sent live, failed `outcomeUnknown` (it may have reached Meta; only an explicit
+  resend of an `mc_` event may risk a duplicate), or gone with an older key (it may have been
+  sent live and pruned with its history). Lock order: ledger rows (key order), then the holder
+  working rows (id order); a send's terminal write, a retry and the prune take only the
+  working row, so one side waits for the other and the predicate is read after the winner
+  committed. A taken-over failed Meta event is deleted (history keeps it) so a retry cannot
+  send the order twice. Two new sends against one takeable key: exactly one takes it.
+
+Order events (`orderStatus` Auto send rules) are recorded inside the order's own
+transaction (`place`, `transition`, `syncExternal`, the payment) by
+`adsConversionService.recordOrderOccurrences`, queued after the commit, and delivered by
+`adsConversionPendingRedrive` when that queueing is lost. A history sync (`announce = false`)
+marks the mirrored order `silentlySyncedAt`; the first live write announces what it
+swallowed (while Meta still accepts an event that old) and clears the marker.
 
 ## Manual signals (Inbox and public API)
 
@@ -275,9 +471,22 @@ reachable through `search_tools` / `call_tool`):
 
 | Operation | Route | Notes |
 |-----------|-------|-------|
-| `metaCapiEvents.create` | `POST /v1/contacts/{identifier}/meta-capi-events` | `201`. A `read_only` token is refused. |
+| `metaCapiEvents.create` | `POST /v1/contacts/{identifier}/meta-capi-events` | `201`. A `read_only` token is refused. `confirm_outbound` for MCP. |
 | `metaCapiEvents.get` | `GET /v1/meta-capi-events/{id}` | Reads the stored outcome again; `read_only` tokens may call it. |
 
+- **Conversions additions.** Name the event with `eventName` (the Meta name) or `event` (the
+  friendly name such as `purchase`, `lead`), exactly one (`eventSelectionInvalid`). `orderNumber`
+  fills value, currency and lines from one of the workspace's orders. `occurredAt` (never in the
+  future, at most 7 days back: `eventInFuture`, `eventTooOld`; omitted = now, or the time the order
+  reached that status). `dryRun: true` stores and sends nothing and answers `ready` with the
+  `issues` that would stop it (`orderEventAlreadySent` included); `testEventCode` sends the same
+  event to Meta with a test code (also shown in Test events; Meta may use it for ad measurement) (answer `dryRun: true, ready: true, testSent: true`; Meta
+  refusing it is `testEventFailed`, a bad code `testEventCodeInvalid`). A dry run and a test send
+  reserve nothing, so an `Idempotency-Key` header with them is `dryRunNotIdempotent` /
+  `testNotIdempotent`, and both count toward the `conversionEvents.send` limit (5 calls per 10
+  seconds per workspace). The 201 is a discriminated union on `dryRun`. More refusals:
+  `contactNotFound` 404, `contactNoConversation` 422, `destinationNotConnected` 409. For a customer
+  who is not chatting with you use `conversionEvents.send`.
 - **Events.** Only the list in `metaCapiManualSignals` (`packages/utils/src/meta-capi.ts`):
   `Purchase` and the `Order*` events need `value` (a positive plain decimal, string or
   number) and optionally `currency` (ISO 4217; default = the workspace's target-country
@@ -357,38 +566,127 @@ reachable through `search_tools` / `call_tool`):
   instead of a silently skipped send.
 - **Scope cache.** A manual send trusts the stored CAPI scope state (the same state the
   connection check reads) and does not refresh it against Meta, to stay inside the request budget.
-- **Deploy order.** Apply the migration first, then roll the worker out completely, then
-  the builder. The sweep's redrive of a stranded WhatsApp event assumes no old-version worker
+- **Deploy order (the manual-send release this section was written for).** That release
+  applied its migration first, then rolled the worker out completely, then the builder.
+  The order for the current Conversions release is different (migrations, then the builder
+  with every old pod gone, then the worker, because an old builder rejects the new `sending`
+  status): follow the deploy notes in [conversions.md](conversions.md#deploy-notes). The
+  caveat below still holds for any release: the sweep's redrive of a stranded WhatsApp event assumes no old-version worker
   is still consuming integration jobs: during a rolling worker deploy an old worker that
   re-enqueues the same event while a redrive runs could send it twice.
 
+- **Orders from the Inbox.** A member's order (`source = "manual"` on the
+  order) sends its own `Purchase` once it is confirmed and paid, for every
+  customer of the conversation, not only one who came from an ad
+  (`sendOrderPurchaseSignal`, `packages/business/src/order/purchase-signal.ts`).
+  It calls `sendManualEvent` with the order number and the idempotency key
+  `order-purchase:<orderId>`, so asking twice replays the first send, and the
+  one-event-per-order ledger keeps an Auto send rule and this send from both
+  reaching Meta. Any refusal (no dataset, not connected, unsupported channel)
+  is logged and answered `skipped`; the order change stands.
+
+## TikTok Events API (Inbox orders)
+
+Open to every workspace: TikTok itself decides through the token a member
+pastes.
+
+- **Connection.** Settings → Integrations → TikTok Events: a member pastes the
+  pixel code and an access token generated in Events Manager (the TikTok
+  channel's login token cannot call the Events API). One row per workspace in
+  `TiktokEventsConnection`; the token is stored encrypted (`{ accessToken }`
+  through `encryptUtils`, like the manual Meta CAPI token, and like it not
+  covered by `rotate:encryption-key`). An optional test event code sends every
+  event as a test event; `tiktokEvents.sendTestEvent` sends one test
+  `Purchase` to check the pixel and token.
+- **Token check.** `tiktokEvents.connect` first sends an empty batch with the
+  token (`checkTiktokEventsToken`, so no event is recorded). A token refusal
+  (`isTiktokTokenRefused`: 40001, 40102, 40104, 40105) is 422
+  `tiktokPermissionDenied` and nothing is saved; a network error or a busy
+  TikTok saves the connection with `tokenVerified: false`. These codes come
+  from TikTok's error list and are worth confirming against a live pixel.
+- **Reconnect needed.** Whenever a send (an order event or a test event) gets a
+  token refusal, `TiktokEventsConnection.tokenRefusedAt` is set and the
+  connection `status` is `reconnectNeeded`; the event ends `failed` and is not
+  retried. A new token (`connect`) or a send TikTok accepts clears it.
+  `status` is `notConnected`, `connected`, `testMode` (a test event code is
+  set) or `reconnectNeeded`.
+- **Settings page.** Settings → Integrations → TikTok Events holds the
+  connection only: status badge, pixel code, token (a refusal is shown under
+  the field), test event code, a red alert while `reconnectNeeded`. Whether
+  orders are reported is switched in the store settings → Report orders to ads
+  (`orderPurchaseEnabled`, `sendAllOrders`; `ecommerceSettings.updateAdSignals`).
+- **What is sent.** When `sendOrderSignals` runs (a manual order confirmed and
+  paid), `sendOrderTiktokPurchase` reports the order while
+  `orderPurchaseEnabled` is on (else `skipped` / `disabled`), if it came from a
+  TikTok conversation, or any order when `sendAllOrders` is on. The event is a web
+  event (`event_source: web`, the pixel code) named `Purchase`, with the
+  order's total, currency, number and lines, and the buyer as SHA-256 of the
+  E.164 phone (with `+`, the workspace's target country for local numbers),
+  the normalized email and the contact id (`external_id`). A buyer with neither
+  phone nor email is `skipped` (`noCustomerIdentity`).
+- **Matching limit.** TikTok matches the buyer by phone and email only: there is
+  no ad click id on TikTok messages yet. When the messaging-events permission
+  arrives the click id can be added to the same payload.
+- **Once per order.** `event_id` = `order-purchase-<orderId>` and the
+  `(workspaceId, eventId)` unique key of `TiktokConversionEvent` keep one row
+  per order; asking again answers the recorded row and how it stands.
+- **One way to record.** The order `Purchase` and the flow step "Send TikTok
+  event" both go through `recordTiktokEvent`
+  (`packages/business/src/tiktok-events/record-event.ts`): it looks up the
+  event id, builds the payload only for a new one, inserts it `pending` and
+  queues the send. It answers a state: `queued` (the send job is waiting or
+  running), `recorded` (stored, but the job could not be queued: the sweeper
+  queues it), or `sent` / `failed` / `skipped` when an earlier record of the
+  same event already finished; refusals (`notConnected`,
+  `noCustomerIdentity`, `invalidValue`, …) are typed unions, not strings. A
+  repeat of a `pending` event whose job is gone queues it again
+  (`queueTiktokEventSend` removes a finished job with the same id first, so
+  BullMQ's retained job cannot swallow the add). The flow step takes its
+  success path for `queued`, `recorded` and `sent`, its error path for an
+  earlier `failed` (`tiktok_events_send_failed`) or `skipped` one.
+- **Stranded sends.** `sweepStrandedTiktokEvents`
+  (`packages/business/src/tiktok-events/housekeeping.ts`) runs in the
+  10-minute Conversions maintenance (`metaCapiHousekeeping` job): `pending`
+  rows untouched for 10 minutes (partial index
+  `TiktokConversionEvent_pending_updatedAt_idx`, 200 per run) get their send
+  queued again unless a live job holds them; a row older than TikTok's 7-day
+  event window ends `failed` (`expired`); a blocked workspace's rows wait.
+  Every row it looks at is touched, so rows that need no work cannot fill the
+  next batch.
+- **Delivery.** The row is written `pending`, then the integration job
+  `sendTiktokConversionEvent` (5 attempts, exponential backoff from 30 s)
+  sends it. Rate limits, TikTok server errors and network failures are retried;
+  another refusal, or the last attempt, ends `failed` with TikTok's code and
+  message; a removed connection ends `skipped`. The send uses the pixel code
+  stored on the row, never the connection's current one: if the pixel was
+  switched since the event was recorded, the row ends `skipped`
+  (`pixelChanged`) instead of reaching the new pixel. A `sent`
+  row is never sent again.
+- **History.** `tiktokEvents.listEvents` (newest first, cursor paging) and the
+  settings page. Rows are drained with the workspace (`HEAVY_WORKSPACE_TABLES`);
+  deleting the order or contact keeps the row (SET NULL).
+
+| Operation | Route | CLI |
+| --- | --- | --- |
+| `tiktokEvents.getConnection` | `GET /v1/tiktok-events/connection` | `tiktok-events connection get` |
+| `tiktokEvents.connect` | `POST /v1/tiktok-events/connection` | `tiktok-events connection create` |
+| `tiktokEvents.update` | `PATCH /v1/tiktok-events/connection` | `tiktok-events connection update` |
+| `tiktokEvents.disconnect` | `DELETE /v1/tiktok-events/connection` | `tiktok-events connection delete` |
+| `tiktokEvents.sendTestEvent` | `POST /v1/tiktok-events/test-event` | `tiktok-events test-event` |
+| `tiktokEvents.listEvents` | `GET /v1/tiktok-events/events` | `tiktok-events events` |
+
+All use the `ads` token scope; the builder actions (workspace super admin)
+call the same `tiktokEventsService` methods.
+
 ## Where Ads dashboard metrics come from
 
-**Scope of a per-channel Ads section.** The section's channel is fixed by its route; the
-Analytics dashboard's shared Inbox filter (`inboxIds` URL param) narrows it: each selected
-inbox is mapped to this channel's integration bound to it
-(`resolveSelectedIntegrationIds`), inboxes of other channels are ignored, and none
-selected means every connected integration ("All accounts"). Totals, the daily series and
-the ad-account list aggregate exactly the selected integrations (`integrationIds` on the
-ads analytics scope; the single `integration*Id` inputs still work for the public API and
-CLI). The "All ad accounts" filter has no shared equivalent and stays in the section. The
-older `channelAccount` / `account` link params apply only while no inbox is selected and are
-dropped when the shared selection changes. The CSV export and retarget follow the
-integration only when exactly one is selected; with several they cover the whole channel.
-Changing the shared selection re-renders the server page (`shallow: false`).
+The Ads Overview (`/ads/overview`) and Ads page (`/ads/ad-performance`), their filters and the
+redirects from the old `/dashboard/ads/*` URLs are described in `docs/ads.md`. In short:
 
-The Ads dashboard (`apps/builder/src/features/ads/components/ads-analytics-view.tsx`)
-merges two sources per request, not one:
+- **Conversations, leads, purchases** are our own data (`AdsConversionEvent` for leads and purchases,
+  all `source` values together).
+- **Spend, impressions, clicks** come from the Meta Marketing API through cached report snapshots.
 
-- **Leads / Purchases / Revenue / CAPI delivery status** — read straight from the
-  `AdsConversionEvent` table (all three `source` values combined; the funnel and
-  export queries do not filter by `source`).
-- **Spend / impressions / clicks** — fetched live from the Meta Graph API
-  (`getCachedAdAccounts` / `getCachedAdInsights` / `getCachedDailyAdInsights`,
-  `apps/builder/src/features/integration-facebook-ads/queries`), short-lived-cached
-  to stay under Graph API rate limits, never persisted to our own tables.
-
-`mergeAdsAnalytics` (`apps/builder/src/features/ads/lib/merge-analytics.ts`) joins
-the two by ad id/date so a single dashboard row shows both "what we recorded" and
-"what Meta reports," even though they come from different systems on different
-freshness guarantees.
+The public analytics endpoints and the CSV export keep their per-integration inputs
+(`integration*Id`). `mergeAdsAnalytics` (`packages/business/src/ads-analytics/merge.ts`) joins our
+counts with Meta's numbers by ad id and date for them.

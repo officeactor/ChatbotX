@@ -1,19 +1,32 @@
 import { startRetargetAudienceSyncShape } from "@chatbotx.io/business"
 import {
+  MAX_FUNNEL_INTEGRATION_IDS,
+  splitCommaList,
+} from "@chatbotx.io/business/ads-conversion/channel-fields"
+import {
   adsConversionExportSegments,
+  adsConversionRuleAnyTriggerSchema,
   adsConversionRuleResource,
+  batchCreateAdsConversionRulesInput,
+  batchRuleDefinition,
+  testAdsConversionRuleInput,
 } from "@chatbotx.io/business/ads-conversion/schema"
+import { destinationKeySchema } from "@chatbotx.io/business/conversions/destination-key"
+import { conversionDestinationRefSchema } from "@chatbotx.io/business/conversions/schema"
 import {
   adsConversionCapiStatusSchema,
   adsConversionChannelSchema,
   adsConversionEventSourceSchema,
   adsConversionEventTypeSchema,
+  adsConversionRuleFrequencySchema,
+  adsConversionRuleValueSourceSchema,
+  contactReferralEventProviderSchema,
 } from "@chatbotx.io/database/schema"
 import {
   facebookAdAccountSchema,
   facebookCustomAudienceSchema,
 } from "@chatbotx.io/integration-facebook-ads"
-import { zodBigintAsString } from "@chatbotx.io/utils"
+import { zodBigintAsString, zodBigintIdAsString } from "@chatbotx.io/utils"
 import { adsEligibleChannelTypes } from "@chatbotx.io/utils/channel"
 import { z } from "zod"
 import { withPublicPaging } from "@/lib/public-api/list"
@@ -29,10 +42,68 @@ import {
 // always injected from `context.workspace.id` in the handler.
 // ─────────────────────────────────────────────────────────────────────────
 
+const destinationKeyField = destinationKeySchema.describe(
+  "The destination (a Facebook Page, Instagram account or WhatsApp number) by its `destinationKey` from `conversionDestinations.list`. Use it instead of `channel` and the integration id.",
+)
+
+const destinationColumnKeys = [
+  "channel",
+  "integrationWhatsappId",
+  "integrationFacebookAdsId",
+  "integrationMessengerId",
+  "integrationInstagramId",
+] as const
+
+/** `destinationKey` already says which channel and integration: sending them too is ambiguous. */
+const destinationKeyExcludesColumns = (
+  rule: Partial<Record<(typeof destinationColumnKeys)[number], unknown>> & {
+    destinationKey?: string
+  },
+) =>
+  rule.destinationKey === undefined ||
+  destinationColumnKeys.every((key) => rule[key] === undefined)
+
+const destinationKeyConflict = {
+  message:
+    "Send destinationKey instead of channel and the integration ids, not together with them.",
+  path: ["destinationKey"],
+}
+
 export const createAdsConversionRulePublicRequest =
   createAdsConversionRuleRequest
+    .extend({
+      valueSource: adsConversionRuleValueSourceSchema
+        .optional()
+        .describe(
+          "Where the conversion value comes from: `none`, a `fixed` value, or `orderTotal`. A fixed value requires `value` and `currency`; orderTotal takes both from the order and must omit them.",
+        ),
+      currency: batchRuleDefinition.shape.currency.describe(
+        "ISO 4217 currency such as USD; required only with valueSource fixed. Omit it for none or orderTotal; an order-total rule uses the order's currency.",
+      ),
+      channel: adsConversionChannelSchema
+        .optional()
+        .describe(
+          "Channel this rule applies to, sent with the integration id of that channel. Omit it when you send `destinationKey`; one of the two is required.",
+        ),
+      destinationKey: destinationKeyField.optional(),
+    })
+    .refine(destinationKeyExcludesColumns, destinationKeyConflict)
+
 export const updateAdsConversionRulePublicRequest =
-  updateAdsConversionRuleRequest.omit({ id: true })
+  updateAdsConversionRuleRequest
+    .omit({ id: true })
+    .extend({
+      destinationKey: destinationKeyField.optional(),
+      valueSource: adsConversionRuleValueSourceSchema
+        .optional()
+        .describe(
+          "Where the conversion value comes from: `none`, a `fixed` value, or `orderTotal`. Switching away from fixed clears stored value and currency; orderTotal takes both from the order.",
+        ),
+      currency: batchRuleDefinition.shape.currency.describe(
+        "ISO 4217 currency such as USD; required only with valueSource fixed. Omit it for none or orderTotal.",
+      ),
+    })
+    .refine(destinationKeyExcludesColumns, destinationKeyConflict)
 
 // Back-compat for the deprecated `ads.toggleRuleStatus` alias — use
 // `ads.updateRule` with just `enabled` instead.
@@ -42,14 +113,130 @@ export const toggleAdsConversionRulePublicRequest =
 // `adsConversionRuleResource` includes `workspaceId` (it's a straight
 // `createSelectSchema` off the table) — stripped here so no public response
 // leaks it (`public-spec-operations.test.ts`'s workspaceId leak guard).
-export const adsConversionRulePublicResource = adsConversionRuleResource.omit({
+const adsConversionRulePublicResource = adsConversionRuleResource.omit({
   workspaceId: true,
 })
 
+/** A rule as the list returns it: with the destination it reports to, named. */
+export const adsConversionRuleListResource =
+  adsConversionRulePublicResource.extend({
+    destination: conversionDestinationRefSchema
+      .nullable()
+      .describe(
+        "The Page, Instagram account or WhatsApp number the rule reports to (its `destinationKey` from `conversionDestinations.list`, what it is, and its name); null for a rule with no destination.",
+      ),
+  })
+
+/** What a saved rule duplicates; a warning never blocks the save. */
+const duplicateWarningSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("sameRule"),
+    ruleId: zodBigintAsString().describe(
+      "Another rule of this destination that fires on the same thing for the same event (`ads.getRule`): every conversion would be sent twice.",
+    ),
+  }),
+  z.object({
+    kind: z.literal("triggerAction"),
+    triggerId: zodBigintAsString().describe(
+      "An active trigger that already sends this event with a Meta CAPI action (`triggers.get`).",
+    ),
+    triggerName: z.string(),
+  }),
+])
+
+/** A rule with the duplicates it has right now; read back by get, create, update and toggle (not by the list). */
+export const adsConversionRuleWithWarningsResource =
+  adsConversionRulePublicResource.extend({
+    duplicateWarnings: z
+      .array(duplicateWarningSchema)
+      .describe(
+        "Rules or trigger actions that already report the same event, so you can remove one. Empty when there is none.",
+      ),
+  })
+
 export const adsConversionRuleIdParams = z.object({
-  id: zodBigintAsString().describe(
+  id: zodBigintIdAsString().describe(
     "Ads conversion rule id. Get it from `ads.listRules`.",
   ),
+})
+
+export const batchCreateAdsConversionRulesPublicRequest =
+  batchCreateAdsConversionRulesInput.omit({ workspaceId: true }).extend({
+    rule: batchRuleDefinition.describe(
+      "The rule to create on each destination: its event, trigger and value. The destination supplies the channel and integration.",
+    ),
+  })
+
+export const batchCreateAdsConversionRulesPublicResponse = z.object({
+  results: z
+    .array(
+      z.object({
+        destinationKey: z
+          .string()
+          .describe("The destination this result is about."),
+        status: z
+          .enum(["created", "alreadyExists", "wouldCreate", "rejected"])
+          .describe(
+            "`created` made a new rule, `alreadyExists` found an equivalent one (nothing was created, so a retry is safe), `wouldCreate` is the answer of a `dryRun` for a destination that would get a rule, `rejected` carries `error`.",
+          ),
+        ruleId: zodBigintAsString()
+          .optional()
+          .describe(
+            "The new rule, or the equivalent rule already there (`ads.getRule`).",
+          ),
+        error: z
+          .object({ code: z.string(), message: z.string() })
+          .optional()
+          .describe(
+            "Why a rejected destination was skipped, e.g. `destinationNotFound` or `destinationNotConnected`.",
+          ),
+      }),
+    )
+    .describe("One result per destination, in the order of `destinationKeys`."),
+})
+
+export const suggestAdsConversionRulesPublicRequest = z.object({
+  destinationKey: destinationKeyField,
+})
+
+export const suggestAdsConversionRulesPublicResponse = z.object({
+  data: z
+    .array(
+      z.object({
+        eventType: adsConversionEventTypeSchema,
+        trigger: adsConversionRuleAnyTriggerSchema,
+        valueSource: adsConversionRuleValueSourceSchema,
+        value: z.string().nullable(),
+        currency: z.string().nullable(),
+        frequency: adsConversionRuleFrequencySchema,
+        usedByCount: z
+          .number()
+          .int()
+          .describe(
+            "How many of your other destinations already use this rule; 0 for a starter suggestion.",
+          ),
+        origin: z
+          .enum(["workspace", "starter"])
+          .describe(
+            "`workspace` copies a rule your other destinations use, `starter` is a ready-made rule for a workspace that has none.",
+          ),
+      }),
+    )
+    .describe(
+      "Up to 10 rules, the most used first, without what this destination already has. Apply one with `ads.batchCreateRules`.",
+    ),
+})
+
+export const testAdsConversionRulePublicRequest =
+  testAdsConversionRuleInput.omit({ workspaceId: true, id: true })
+
+export const testAdsConversionRulePublicResponse = z.object({
+  success: z.literal(true),
+  contactId: zodBigintAsString()
+    .nullable()
+    .describe(
+      "The contact the sample was attributed to (`contacts.get`), never a messaging id.",
+    ),
 })
 
 export const listAdsConversionRulesPublicRequest = withPublicPaging(
@@ -67,12 +254,12 @@ export const listAdsConversionRulesPublicRequest = withPublicPaging(
 // cannot be `.omit()`-ed. Rebuilt here from their underlying shape, minus
 // `workspaceId`, with the same `since <= until` ordering re-applied plus an
 // additional public-only range cap (see `MAX_ADS_ANALYTICS_RANGE_DAYS`,
-// `features/ads/schema/analytics.ts`) — an unbounded external range would
+// `@chatbotx.io/business/ads-analytics/date-range`) — an unbounded external range would
 // fan out into a per-day funnel/Graph aggregation with no dashboard-side
 // clamp to protect it.
 // ─────────────────────────────────────────────────────────────────────────
 
-export const MAX_ADS_PUBLIC_RANGE_DAYS = 366
+const MAX_ADS_PUBLIC_RANGE_DAYS = 366
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 
 const dateRangeShape = z.object({
@@ -99,27 +286,15 @@ const withPublicDateRange = <Schema extends typeof dateRangeShape>(
     })
     .refine(
       (input) =>
-        (input.until.getTime() - input.since.getTime()) / MS_PER_DAY + 1 <=
-        MAX_ADS_PUBLIC_RANGE_DAYS,
+        // `until` is the last millisecond of the last day (and a DST day is 23 or 25 hours), so round to whole days.
+        Math.round(
+          (input.until.getTime() - input.since.getTime()) / MS_PER_DAY,
+        ) <= MAX_ADS_PUBLIC_RANGE_DAYS,
       {
         message: `Range cannot exceed ${MAX_ADS_PUBLIC_RANGE_DAYS} days`,
         path: ["until"],
       },
     )
-
-/** Upper bound for an `integrationIds` list (the dashboard's inbox selection cap). */
-const MAX_INTEGRATION_IDS = 200
-
-const splitCommaList = (value: unknown) => {
-  if (typeof value !== "string") {
-    return value
-  }
-  const parts = value
-    .split(",")
-    .map((part) => part.trim())
-    .filter(Boolean)
-  return parts.length > 0 ? parts : undefined
-}
 
 /**
  * Several integrations of the one `channel` (comma-separated in a query
@@ -130,7 +305,11 @@ const splitCommaList = (value: unknown) => {
 const integrationIdsField = z
   .preprocess(
     splitCommaList,
-    z.array(zodBigintAsString()).min(1).max(MAX_INTEGRATION_IDS).optional(),
+    z
+      .array(zodBigintAsString())
+      .min(1)
+      .max(MAX_FUNNEL_INTEGRATION_IDS)
+      .optional(),
   )
   .describe(
     "Restrict to these integrations of `channel` (comma-separated ids; at most 200). Takes precedence over the single integration id. Requires `channel`.",
@@ -281,7 +460,7 @@ export const listAdsConversionExportRowsPublicRequest = withPublicDateRange(
     path: ["integrationWhatsappId"],
   })
 
-export const adsConversionExportRowPublicResource = z.object({
+const adsConversionExportRowPublicResource = z.object({
   id: z.string(),
   contactId: z.string(),
   contactName: z.string().nullable(),
@@ -314,6 +493,11 @@ export const listReferralAdsPublicRequest = z.object({
     .max(100)
     .optional()
     .describe("Match the ad id or its headline (case-insensitive)."),
+  provider: contactReferralEventProviderSchema
+    .optional()
+    .describe(
+      "Only ads clicked through this ad platform (`meta` or `google`; the values of `adProviders`). Omit it for all platforms.",
+    ),
   limit: z.coerce
     .number()
     .int()
@@ -335,6 +519,11 @@ export const listReferralAdsPublicResponse = z.object({
         .string()
         .nullable()
         .describe("The ad's latest headline, when the channel carried one."),
+      provider: contactReferralEventProviderSchema
+        .nullable()
+        .describe(
+          "The ad platform of the ad's latest click that named one (`meta` or `google`), or null when none did. Use it as an `adProviders` value to filter by platform. With `provider` set in the request, every row carries that platform.",
+        ),
     }),
   ),
 })
@@ -358,7 +547,7 @@ export const listChannelAdAccountsPublicResponse = z.object({
 // Funnel / timeseries / CAPI response shapes
 // ─────────────────────────────────────────────────────────────────────────
 
-export const ctwaFunnelAdRowPublicResource = z.object({
+const ctwaFunnelAdRowPublicResource = z.object({
   adId: z.string().nullable(),
   adName: z.string().nullable().optional(),
   conversations: z.number(),
@@ -378,7 +567,7 @@ export const ctwaFunnelPublicResponse = z.object({
   perAd: z.array(ctwaFunnelAdRowPublicResource),
 })
 
-export const ctwaFunnelTimeseriesRowPublicResource = z.object({
+const ctwaFunnelTimeseriesRowPublicResource = z.object({
   date: z.string(),
   adId: z.string().nullable(),
   conversations: z.number(),
@@ -473,7 +662,7 @@ export const adsAnalyticsPublicRequest = z
     path: ["integrationWhatsappId"],
   })
 
-export const adsAnalyticsRowPublicResource = z.object({
+const adsAnalyticsRowPublicResource = z.object({
   adId: z.string().nullable(),
   adName: z.string().nullable().optional(),
   conversations: z.number(),
@@ -514,7 +703,7 @@ export const adsAnalyticsOverviewPublicResponse = z.object({
   spendCurrency: z.string().nullable(),
 })
 
-export const adsAnalyticsTimeseriesRowPublicResource = z.object({
+const adsAnalyticsTimeseriesRowPublicResource = z.object({
   date: z.string(),
   conversations: z.number(),
   leads: z.number(),
@@ -549,7 +738,12 @@ export const adsConversionEventPublicResource = z.object({
   wabaId: z.string().nullable(),
   source: adsConversionEventSourceSchema,
   eventType: adsConversionEventTypeSchema,
-  ctwaClid: z.string().nullable(),
+  ctwaClid: z
+    .string()
+    .nullable()
+    .describe(
+      "The Meta click id. Available for about 8 days after the event; `null` after that.",
+    ),
   adId: z.string().nullable(),
   contactInboxId: z.string().nullable(),
   currency: z.string().nullable(),
@@ -566,7 +760,8 @@ export const adsConversionEventPublicResource = z.object({
     .nullable(),
   occurredAt: z.date(),
   sourceEventId: z.string(),
-  capiStatus: adsConversionCapiStatusSchema,
+  // `sending` (the worker's send lease) is reported as `pending`.
+  capiStatus: adsConversionCapiStatusSchema.exclude(["sending"]),
   capiSentAt: z.date().nullable(),
   createdAt: z.date(),
   updatedAt: z.date(),

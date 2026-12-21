@@ -8,10 +8,14 @@ import {
   CONTACT_ACTIVITY_FILTERS,
   CONTACT_ACTIVITY_TRACKED_FIELDS,
   CONTACT_ACTIVITY_TRACKING_STARTED_AT,
+  type ContactActivityFilterConfig,
+  contactActivityTextReferenceTypes,
   getContactActivityTrackingStartedAt,
   isContactActivityFilterField,
 } from "@chatbotx.io/database/partials"
 import { isContactActivityFiltersEnabled } from "@chatbotx.io/database/queries/contact-filter"
+import { MAX_EXACT_MATCH_LIST_VALUES } from "@chatbotx.io/utils/contact-filter-value-format"
+import { getExactMatchField } from "@chatbotx.io/utils/contact-identifier"
 import {
   CONTACT_FILTER_FIELD_DEFINITIONS,
   type ContactFilterSurface,
@@ -34,18 +38,26 @@ const TRACKED_FIELDS: ReadonlySet<string> = new Set(
 )
 
 /** Where an activity-backed field's values come from, and how far back they go. */
-const valueSourceForField = (
+export const valueSourceForField = (
   field: string,
 ): ContactFilterFieldPublicResource["valueSource"] => {
   if (!TRACKED_FIELDS.has(field)) {
     return
   }
   if (isContactActivityFilterField(field)) {
-    const config = CONTACT_ACTIVITY_FILTERS[field]
+    const config: ContactActivityFilterConfig = CONTACT_ACTIVITY_FILTERS[field]
+    // A text reference type is listed by one operation for both types, which
+    // needs to be told which one.
+    const textReferenceType = contactActivityTextReferenceTypes.safeParse(
+      config.referenceType,
+    )
     return {
       operation: config.valueSourceOperation,
+      operationInput: textReferenceType.success
+        ? { referenceType: textReferenceType.data }
+        : undefined,
       scope: config.valueSourceScope,
-      fixedValues: [...config.fixedValues],
+      fixedValues: Object.keys(config.fixedReferences),
       valueFormat: config.valueFormat,
       trackingStartedAt: getContactActivityTrackingStartedAt(field),
     }
@@ -54,6 +66,29 @@ const valueSourceForField = (
     fixedValues: [],
     valueFormat: field === "lastDelivered" ? "datetime" : "text",
     trackingStartedAt: CONTACT_ACTIVITY_TRACKING_STARTED_AT,
+  }
+}
+
+/** The value shapes and sample of an exact-match field (`contactId`, channel ids). */
+const exactMatchMetadata = (
+  field: string,
+): Pick<ContactFilterFieldPublicResource, "valueShapes" | "identifier"> => {
+  const exactMatchField = getExactMatchField(field)
+  if (!exactMatchField) {
+    return {}
+  }
+  const { operatorShapes, identifier } = exactMatchField
+  return {
+    valueShapes: operatorShapes,
+    ...(identifier && {
+      identifier: {
+        channel: identifier.channel,
+        normalization: identifier.kind.normalization,
+        maxListValues: MAX_EXACT_MATCH_LIST_VALUES,
+        matches: "current",
+        example: identifier.kind.example,
+      },
+    }),
   }
 }
 
@@ -110,6 +145,7 @@ export async function listContactFilterFieldsForAPI(props: {
     optionSource: def.optionSource as string,
     operators: enabledOperatorsForStaticField(def.field) as string[],
     valueSource: valueSourceForField(def.field),
+    ...exactMatchMetadata(def.field),
   }))
 
   return {

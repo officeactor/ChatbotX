@@ -9,6 +9,13 @@ import { logger } from "../lib/logger"
 import { runJobWithAuditContext } from "../lib/run-job-with-audit-context"
 import { runWorker } from "../lib/shutdown"
 import {
+  clearExpiredReplyWatchOutcomes,
+  recoverStaleReplyWatches,
+} from "../meta-business-agent/reply-watch-sweeps"
+import { reconcileStaleAiMediaJobs } from "../post-studio/reconcile-stale-jobs"
+import { recoverTemporaryFiles } from "../temporary-file/recovery"
+import { purgeTemporaryFiles } from "../temporary-file/retention"
+import {
   cleanupTriggerExecutions,
   scanDateTimeTriggers,
 } from "../trigger/datetime-trigger-scanner"
@@ -17,12 +24,18 @@ import {
   scanDateTimeWebhooks,
 } from "../webhook/datetime-webhook-scanner"
 import { clearExpiredSupportAccess } from "./handlers/clear-expired-support-access"
+import {
+  conversionsMaintenance,
+  dispatchConversionSchedule,
+  isConversionScheduleJob,
+} from "./handlers/conversions"
 import { dispatchMarketingMessages } from "./handlers/dispatch-marketing-messages"
 import { dispatchProfileSnapshots } from "./handlers/dispatch-profile-snapshots"
 import { enqueueBroadcast } from "./handlers/enqueue-broadcast"
 import { enqueueMarketingMessages } from "./handlers/enqueue-marketing-messages"
 import { enqueueRecurringBroadcasts } from "./handlers/enqueue-recurring-broadcasts"
 import { enqueueSocialPostTargets } from "./handlers/enqueue-social-post-targets"
+import { expireAiSeriesApprovals } from "./handlers/expire-ai-series-approvals"
 import { expireUnpaidOrders } from "./handlers/expire-unpaid-orders"
 import { finalizeBroadcasts } from "./handlers/finalize-broadcasts"
 import { finalizeMarketingMessages } from "./handlers/finalize-marketing-messages"
@@ -39,7 +52,6 @@ import { maintainLeaderboardPartitions } from "./handlers/maintain-leaderboard-p
 import { maintainMacPartitions } from "./handlers/maintain-mac-partitions"
 import { materializeRecurringBroadcasts } from "./handlers/materialize-recurring-broadcasts"
 import { materializeSocialPostRecurrences } from "./handlers/materialize-social-post-recurrences"
-import { metaCapiHousekeeping } from "./handlers/meta-capi-housekeeping"
 import { pollSmtpInboxes } from "./handlers/poll-smtp-inboxes"
 import { prepareBroadcast } from "./handlers/prepare-broadcast"
 import { processBroadcastContacts } from "./handlers/process-broadcast-contacts"
@@ -67,8 +79,10 @@ import { refreshChannelTokens } from "./handlers/refresh-channel-tokens"
 import { refreshLicense } from "./handlers/refresh-license"
 import { refreshSocialAccountTokens } from "./handlers/refresh-social-account-tokens"
 import { registerSchedules } from "./handlers/register-schedules"
+import { requeueStuckMediaNormalize } from "./handlers/requeue-stuck-media-normalize"
 import { scanAbandonedCarts } from "./handlers/scan-abandoned-carts"
 import { scanAiHandoverBulkRuns } from "./handlers/scan-ai-handover-bulk-runs"
+import { scanAiSeriesRuns } from "./handlers/scan-ai-series-runs"
 import { scanAppointmentReminders } from "./handlers/scan-appointment-reminders"
 import { scanChannelPostSyncs } from "./handlers/scan-channel-post-syncs"
 import { scanCoexistRuns } from "./handlers/scan-coexist-runs"
@@ -76,7 +90,9 @@ import { scanContactScans } from "./handlers/scan-contact-scans"
 import { scanContactSyncRuns } from "./handlers/scan-contact-sync-runs"
 import { scanSmartDelay } from "./handlers/scan-smart-delay"
 import { scanSocialPostFeeds } from "./handlers/scan-social-post-feeds"
+import { sweepConnectLinksJob } from "./handlers/sweep-connect-links"
 import { sweepStaleWhatsappCalls } from "./handlers/sweep-stale-whatsapp-calls"
+import { syncDeploymentQuota } from "./handlers/sync-deployment-quota"
 import { syncUserQuota } from "./handlers/sync-user-quota"
 import { teardownExpiredTrial } from "./handlers/teardown-expired-trial"
 import { unsubscribeExpiredTrials } from "./handlers/unsubscribe-expired-trials"
@@ -99,6 +115,10 @@ async function startScheduleWorker() {
       runJobWithAuditContext(
         { source: `schedule:${job.data.type}` },
         async () => {
+          if (isConversionScheduleJob(job.data)) {
+            await dispatchConversionSchedule(job.data.type)
+            return
+          }
           switch (job.data.type) {
             case ScheduleJobData.enqueueBroadcast:
               await enqueueBroadcast()
@@ -185,6 +205,10 @@ async function startScheduleWorker() {
               await syncUserQuota()
               return
 
+            case ScheduleJobData.syncDeploymentQuota:
+              await syncDeploymentQuota()
+              return
+
             case ScheduleJobData.reconcileTenants:
               await reconcileTenants()
               return
@@ -237,8 +261,28 @@ async function startScheduleWorker() {
               await recoverSocialPostTargets()
               return
 
+            // Not workspace-scoped: one sweep over every workspace's jobs.
+            case ScheduleJobData.reconcileStaleAiMediaJobs:
+              await reconcileStaleAiMediaJobs()
+              return
+            case ScheduleJobData.requeueStuckMediaNormalize:
+              await requeueStuckMediaNormalize()
+              return
+
+            case ScheduleJobData.scanAiSeriesRuns:
+              await scanAiSeriesRuns()
+              return
+
+            case ScheduleJobData.expireAiSeriesApprovals:
+              await expireAiSeriesApprovals()
+              return
+
             case ScheduleJobData.refreshSocialAccountTokens:
               await refreshSocialAccountTokens()
+              return
+
+            case ScheduleJobData.sweepConnectLinks:
+              await sweepConnectLinksJob()
               return
 
             case ScheduleJobData.pollSmtpInboxes:
@@ -286,7 +330,7 @@ async function startScheduleWorker() {
               return
 
             case ScheduleJobData.metaCapiHousekeeping:
-              await metaCapiHousekeeping()
+              await conversionsMaintenance()
               return
 
             case ScheduleJobData.googleAdsSyncSetups:
@@ -346,6 +390,27 @@ async function startScheduleWorker() {
               await sweepStaleWhatsappCalls()
               return
 
+            // Not workspace-scoped: sweeps every workspace's temporary files;
+            // each row's destination call runs behind its own blocked-owner guard.
+            case ScheduleJobData.recoverTemporaryFiles:
+              await recoverTemporaryFiles()
+              return
+
+            case ScheduleJobData.purgeTemporaryFiles:
+              await purgeTemporaryFiles()
+              return
+
+            // Meta Business Agent test-only mode: re-queues the job of a stale
+            // "no reply seen" watch.
+            case ScheduleJobData.recoverStaleReplyWatches:
+              await recoverStaleReplyWatches()
+              return
+
+            // Clears the old `autoTaken` reply-watch outcomes.
+            case ScheduleJobData.clearExpiredReplyWatchOutcomes:
+              await clearExpiredReplyWatchOutcomes()
+              return
+
             case ScheduleJobData.refreshChannelTokens:
               await refreshChannelTokens(job.data.data.channels)
               return
@@ -362,8 +427,10 @@ async function startScheduleWorker() {
               await teardownExpiredTrial(job.data.data.userId)
               return
 
-            default:
-              logger.warn("Unknown schedule job type")
+            default: {
+              const unhandled: never = job.data
+              logger.warn({ unhandled }, "Unknown schedule job type")
+            }
           }
         },
       ),

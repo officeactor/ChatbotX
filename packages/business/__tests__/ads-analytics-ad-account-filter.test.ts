@@ -10,9 +10,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("../src/ads-conversion", () => ({
-  adsConversionService: {
-    getCtwaFunnel: mocks.getCtwaFunnel,
-  },
+  getCtwaFunnel: mocks.getCtwaFunnel,
   isAdsEligibleChannel: (channel: unknown) =>
     channel === "whatsapp" ||
     channel === "messenger" ||
@@ -143,24 +141,6 @@ describe("adsAnalyticsService.getOverview ad account filtering", () => {
         integrationIds: ["im-1", "im-2"],
       }),
     )
-  })
-
-  test("an explicit selection that matches no integration is empty: no funnel, no spend, no ad-account lookup", async () => {
-    const scope = {
-      workspaceId: "ws-1",
-      from: "2026-08-01",
-      to: "2026-08-03",
-      channel: "messenger" as const,
-      matchesNoIntegration: true,
-    }
-
-    const overview = await adsAnalyticsService.getOverview(scope)
-
-    expect(mocks.getCtwaFunnel).not.toHaveBeenCalled()
-    expect(mocks.resolveChannelAdAccountSources).not.toHaveBeenCalled()
-    expect(overview.totals.conversations).toBe(0)
-    expect(overview.totals.spend).toBe(0)
-    expect(overview.perAd).toEqual([])
   })
 
   test("workspace-source accounts fetch insights through buildFacebookAdsContext (backward compat)", async () => {

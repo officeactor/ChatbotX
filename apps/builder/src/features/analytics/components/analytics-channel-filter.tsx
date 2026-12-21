@@ -10,22 +10,9 @@ import { usePathname } from "next/navigation"
 import { useQueryStates } from "nuqs"
 import { useEffect } from "react"
 import { getChannelIcon } from "@/features/inboxes/components/inbox-icon"
-import {
-  type AnalyticsSectionOption,
-  resolveActiveAnalyticsSection,
-  sectionReadsSelectionOnServer,
-} from "../lib/analytics-sections"
-import {
-  legacyAdsParsers,
-  sharedFilterParsers,
-} from "../lib/shared-filter-params"
+import { resolveActiveAnalyticsSection } from "../lib/analytics-sections"
+import { sharedFilterParsers } from "../lib/shared-filter-params"
 import { AnalyticsSectionSelect } from "./analytics-section-select"
-
-const DROPPED_LEGACY_PARAMS = {
-  channelAccount: null,
-  account: null,
-  channel: null,
-} as const
 
 const keyOf = (value: AnalysisFilterValue): string =>
   `${[...value.channels].sort().join(",")}|${[...value.inboxIds].sort().join(",")}`
@@ -40,45 +27,32 @@ const keyOf = (value: AnalysisFilterValue): string =>
  */
 export function AnalyticsChannelFilter({
   options,
-  sections,
-  canAppendUnlisted,
 }: {
   options: AnalysisFilterOption[]
-  sections: readonly AnalyticsSectionOption[]
-  /** Super-admins only; see `AnalyticsSectionSelect`. */
-  canAppendUnlisted: boolean
 }) {
   const pathname = usePathname()
-  const [filters, setFilters] = useQueryStates(
-    { ...sharedFilterParsers, ...legacyAdsParsers },
-    { clearOnDefault: true },
-  )
+  const [filters, setFilters] = useQueryStates(sharedFilterParsers, {
+    clearOnDefault: true,
+  })
   const active = resolveActiveAnalyticsSection(pathname)
   if (!active) {
     return null
   }
-  const readsOnServer = sectionReadsSelectionOnServer(active.section.id)
+  if (!active.section.showsSharedFilters) {
+    return (
+      <div className="ms-auto w-full sm:w-80">
+        <AnalyticsSectionSelect />
+      </div>
+    )
+  }
 
   return (
     <AnalysisChannelFilterView
       getChannelIcon={getChannelIcon}
-      onChange={(value) => {
-        // A server-rendered section (Ads) reads the selection in its page, so
-        // the update must re-render it (`shallow: false`); the client-synced
-        // sections stay shallow. The legacy link params are dropped by an
-        // explicit change so they cannot narrow "All" again.
-        setFilters(
-          readsOnServer ? { ...value, ...DROPPED_LEGACY_PARAMS } : value,
-          { shallow: !readsOnServer },
-        )
-      }}
+      // The sections sync the selection client-side, so the update is shallow.
+      onChange={(value) => setFilters(value)}
       options={options}
-      trailing={
-        <AnalyticsSectionSelect
-          canAppendUnlisted={canAppendUnlisted}
-          sections={sections}
-        />
-      }
+      trailing={<AnalyticsSectionSelect />}
       value={{ channels: filters.channels, inboxIds: filters.inboxIds }}
     />
   )

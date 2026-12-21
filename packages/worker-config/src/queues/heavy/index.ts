@@ -32,6 +32,8 @@ export type HeavyFlowContinuation = {
   metadata?: z.infer<typeof metadataSchema>
   nodeId?: string
   nodeVisits?: Record<string, number>
+  /** Due time (epoch ms) of the job that started the step; keeps a once-per-day key on its day. */
+  scheduledAt?: number
   sendFrom?: SendFrom
   sentByUserId?: string
   targetId?: string
@@ -225,6 +227,7 @@ const heavyFlowContinuationSchema = z
     sendFrom: sendFromSchema.optional(),
     sentByUserId: z.string().min(1).optional(),
     nodeVisits: z.record(z.string(), z.number().int().nonnegative()).optional(),
+    scheduledAt: z.number().int().nonnegative().optional(),
     // Must mirror every field of `CommentAnchor`. Zod strips unknown keys, so
     // an omitted field is silently dropped on the way back out of the heavy
     // queue — and the `.transform(... as HeavyFlowContinuation)` below hides
@@ -237,6 +240,8 @@ const heavyFlowContinuationSchema = z
         commentId: z.string().min(1),
         replyChannel: z.enum(["public", "private"]),
         automationId: z.string().min(1).optional(),
+        sourceCommentConversationId: z.string().min(1).optional(),
+        channelPostId: z.string().min(1).optional(),
         spent: z.boolean().optional(),
       })
       .optional(),

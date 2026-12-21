@@ -75,7 +75,9 @@ export const listAppointmentsPublicRequest = publicListRequest.extend({
   search: z
     .string()
     .optional()
-    .describe("Case-insensitive substring match against the contact's name."),
+    .describe(
+      "Matches the contact's name: every word must appear in the first or last name, in any order, ignoring case and accents (`nguyen` finds `Nguyễn`).",
+    ),
 })
 
 export const appointmentIdPublicRequest = z.object({
@@ -140,7 +142,7 @@ export const createBookingLinkPublicRequest = z.object({
     .boolean()
     .default(false)
     .describe(
-      "When true, also sends the link on the conversation as a message with a booking button (requires the `inbox` token scope).",
+      "When true, also sends the link on the conversation as a message with a booking button, or with the link in the text on a channel without URL buttons such as Zalo personal (requires the `inbox` token scope).",
     ),
   bypassThreadControlLock: z
     .boolean()

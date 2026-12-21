@@ -25,6 +25,7 @@ import { useEffect } from "react"
 import { toast } from "sonner"
 import { BotFieldValueInput } from "../bot-fields/account-field-value-input"
 import { getBrowserTimezone } from "../contact-filter/lib/timezone"
+import { useTimeDisplayFormat } from "../workspaces/provider/workspace-display-settings-provider"
 import { deleteContactCustomFieldAction } from "./actions/delete-contact-custom-field.action"
 import { updateContactFieldAction } from "./actions/update-contact-field.action"
 import { updateContactFieldRequest } from "./schema/action"
@@ -57,6 +58,8 @@ export function EditContactField(props: EditContactField) {
   } = props
 
   const t = useTranslations()
+  // This popover only opens from the Inbox contact panel.
+  const { datePickerProps } = useTimeDisplayFormat()
 
   const { form, handleSubmitWithAction, resetFormAndAction } =
     useHookFormAction(
@@ -91,19 +94,23 @@ export function EditContactField(props: EditContactField) {
       },
     )
 
+  // The form holds ONLY the opened field (plus what its request needs). Reset
+  // instead of setValue, so a field opened and cancelled earlier never stays in
+  // the next submit: an empty `phoneNumber` would clear the phone for good.
   useEffect(() => {
-    if (targetField) {
-      const value = targetField.formValue ?? targetField.value ?? ""
-      form.setValue(
-        targetField.key ?? "",
-        isTemporalCustomFieldType(targetField.type)
-          ? resolveTemporalCustomFieldFormValue(targetField.type, value)
-          : value,
-      )
-      form.setValue(contactInboxIdField, targetField.contactInboxId ?? "")
-      form.setValue("clientTimezone", getBrowserTimezone())
+    if (!(open && targetField)) {
+      form.reset({})
+      return
     }
-  }, [targetField, form])
+    const value = targetField.formValue ?? targetField.value ?? ""
+    form.reset({
+      [targetField.key ?? ""]: isTemporalCustomFieldType(targetField.type)
+        ? resolveTemporalCustomFieldFormValue(targetField.type, value)
+        : value,
+      [contactInboxIdField]: targetField.contactInboxId ?? "",
+      clientTimezone: getBrowserTimezone(),
+    })
+  }, [open, targetField, form])
 
   const { execute: executeDelete, isPending: isDeleting } = useAction(
     deleteContactCustomFieldAction.bind(null, workspaceId),
@@ -150,6 +157,7 @@ export function EditContactField(props: EditContactField) {
               />
             ) : (
               <BotFieldValueInput
+                datePickerProps={datePickerProps}
                 name={targetField?.key ?? ""}
                 saveFormat={resolveTemporalCustomFieldSaveFormat(
                   targetField?.type ?? "",

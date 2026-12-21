@@ -31,6 +31,9 @@ const WORKSPACE_TOKEN_SECURITY_SCHEMES = new Set([
   "bearerAuth",
   "developerAccessToken",
   "tokenInSearchParams",
+  // Account tokens are bearer tokens too: account-level operations
+  // (`/v1/workspaces`) must reach CLI/MCP users, who hold exactly one.
+  "accountApiToken",
 ])
 
 /**
@@ -129,10 +132,23 @@ const METHOD_VERBED_SINGLETON_PATHS = new Set([
   "ecommerce/settings",
   // GET and PUT would both derive `translation:settings` and one would be dropped.
   "translation/settings",
+  // GET and PATCH would both derive `conversions:settings`.
+  "conversions/settings",
+  // GET and PATCH would both derive `google-ads:order-settings`.
+  "google-ads/order-settings",
+  // GET and PUT would both derive `ecommerce:order-message-templates`.
+  "ecommerce/order-message-templates",
+  // GET and PATCH would both derive `ecommerce:ad-signals`.
+  "ecommerce/ad-signals",
+  // GET, POST (connect), PATCH and DELETE on one connection.
+  "tiktok-events/connection",
 ])
 // Collections under a resource that take both a list (GET) and a create (POST)
 // on the same path, which the generic naming would collapse into one command.
-const METHOD_VERBED_COLLECTION_PATHS = new Set(["products/imports"])
+const METHOD_VERBED_COLLECTION_PATHS = new Set([
+  "products/imports",
+  "conversion-events/imports",
+])
 const SINGLETON_VERBS: Record<string, string> = {
   get: "get",
   delete: "delete",
@@ -192,6 +208,28 @@ function extractPathParamNames(pathTemplate: string): string[] {
  * unambiguous verb here. Keyed by `METHOD path`.
  */
 const COMMAND_NAME_OVERRIDES: Readonly<Record<string, string>> = {
+  // Ads reporting: `ads ad-accounts` is already the group of
+  // `GET /v1/ads/{channel}/ad-accounts` (`ads ad-accounts list <channel>`),
+  // which would swallow the all-accounts read; the DELETE is a verb on the
+  // workspace's reporting connection, not a sub-resource.
+  "GET /v1/ads/ad-accounts": "ads:reporting-ad-accounts",
+  "DELETE /v1/ads/reporting-connections/workspace":
+    "ads:disconnect-reporting-connection",
+  // Zalo personal: verbs on an account / a QR login, not sub-resources (they
+  // would derive `zalo-personal:reconnect:add`, `:find-by-qr-logins`, …).
+  "POST /v1/zalo-personal/qr-logins": "zalo-personal:qr-login:start",
+  "GET /v1/zalo-personal/qr-logins/{id}": "zalo-personal:qr-login:get",
+  "POST /v1/zalo-personal/qr-logins/{id}/cancel":
+    "zalo-personal:qr-login:cancel",
+  "POST /v1/zalo-personal/{id}/reconnect": "zalo-personal:reconnect",
+  "POST /v1/zalo-personal/{id}/find-user": "zalo-personal:find-user",
+  "POST /v1/zalo-personal/{id}/friend-requests":
+    "zalo-personal:send-friend-request",
+  "GET /v1/zalo-personal/{id}/history-sync": "zalo-personal:history-sync:get",
+  "PUT /v1/zalo-personal/{id}/history-sync": "zalo-personal:history-sync:set",
+  "POST /v1/zalo-personal/proxy-tests": "zalo-personal:proxy:test",
+  "PUT /v1/zalo-personal/{id}/proxy": "zalo-personal:proxy:set",
+  "PUT /v1/zalo-personal/{id}/proxy-retry": "zalo-personal:proxy-retry:set",
   // Verbs on the conversation's translation, not sub-resources to "add"
   // (they would derive the unhelpful `conversations:request:add` / `:preview:add`).
   "POST /v1/conversations/{conversationId}/translation/requests":
@@ -262,11 +300,15 @@ const COMMAND_NAME_OVERRIDES: Readonly<Record<string, string>> = {
     "template-installations:sync-detail",
   "POST /v1/template-installations/{id}/backups/{backupId}/restore":
     "template-installations:restore-backup",
+  // Retry and resend are verbs on a conversion event, not sub-resources to "add".
+  "POST /v1/conversion-events/{id}/retry": "conversion-events:retry",
+  "POST /v1/conversion-events/{id}/resend": "conversion-events:resend",
   // Order status moves are verbs on the order, not sub-resources to "add".
   "POST /v1/orders/{id}/accept": "orders:accept",
   "POST /v1/orders/{id}/ship": "orders:ship",
   "POST /v1/orders/{id}/conclude": "orders:conclude",
   "POST /v1/orders/{id}/cancel": "orders:cancel",
+  "POST /v1/orders/{id}/mark-paid": "orders:mark-paid",
   // Cancelling a contact sync run is a verb on the run, not a sub-resource.
   "POST /v1/contact-syncs/{runId}/cancel": "contact-syncs:cancel",
   "GET /v1/marketing-messages/campaigns": "marketing-messages:list-campaigns",
@@ -346,6 +388,57 @@ const COMMAND_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   // Suggested post text; a static path, so the generic rule would name it after
   // the `ai` segment.
   "POST /v1/posts/ai/generate": "social-posts:write-with-ai",
+  // AI studio (ideas, openings, drafts, times, review): same reason; the
+  // generic rule would file them under a `posts` group of their own.
+  "POST /v1/posts/ai/ideas": "social-posts:suggest-ideas",
+  "POST /v1/posts/ai/openings": "social-posts:suggest-openings",
+  "POST /v1/posts/ai/research": "social-posts:research",
+  "POST /v1/posts/ai/assistant": "social-posts:ask-assistant",
+  "POST /v1/posts/ai/draft": "social-posts:draft-from-idea",
+  "GET /v1/posts/ai/time-suggestions": "social-posts:suggest-times",
+  "POST /v1/posts/ai/review": "social-posts:review-draft",
+  "POST /v1/posts/ai/auto-draft": "social-posts:auto-draft",
+  // One sentence to a saved draft, and the check an agent runs first.
+  "POST /v1/posts/ai/draft-post": "social-posts:create-draft-post",
+  "GET /v1/posts/ai/status": "social-posts:ai-status",
+  // Which AI each Posts job uses, read and changed (one path, two methods).
+  "GET /v1/posts/ai/choices": "social-posts:get-ai-choices",
+  "PUT /v1/posts/ai/choices": "social-posts:update-ai-choices",
+  // The shop's own dates (one path, two methods, plus delete by id): same reason.
+  "GET /v1/posts/ai/occasions": "social-posts:list-occasions",
+  "POST /v1/posts/ai/occasions": "social-posts:save-occasion",
+  "DELETE /v1/posts/ai/occasions/{id}": "social-posts:delete-occasion",
+  // Content plans (a calendar of ideas, then drafts): same reason.
+  "POST /v1/posts/ai/plans": "social-posts:create-plan",
+  "GET /v1/posts/ai/plans": "social-posts:list-plans",
+  "GET /v1/posts/ai/plans/{id}": "social-posts:get-plan",
+  "POST /v1/posts/ai/plans/{id}/items/{itemId}/skip":
+    "social-posts:skip-plan-item",
+  "POST /v1/posts/ai/plans/{id}/items/{itemId}/restore":
+    "social-posts:restore-plan-item",
+  "POST /v1/posts/ai/plans/{id}/items/{itemId}/replace":
+    "social-posts:replace-plan-item",
+  "POST /v1/posts/ai/plans/{id}/drafts": "social-posts:start-plan-drafts",
+  // AI image and video jobs: same reason, and `ai-media` would read as a group.
+  "POST /v1/posts/ai/media": "social-posts:create-media",
+  "GET /v1/posts/ai/media/{id}": "social-posts:get-media",
+  "POST /v1/posts/ai/media/{id}/cancel": "social-posts:cancel-media",
+  // Recurring AI-written posts: one path carries several methods, and `ai-series`
+  // alone would read as a group.
+  "POST /v1/posts/ai/series": "social-posts:create-ai-series",
+  "GET /v1/posts/ai/series": "social-posts:list-ai-series",
+  "GET /v1/posts/ai/series/{id}": "social-posts:get-ai-series",
+  "PATCH /v1/posts/ai/series/{id}": "social-posts:update-ai-series",
+  "DELETE /v1/posts/ai/series/{id}": "social-posts:end-ai-series",
+  "POST /v1/posts/ai/series/{id}/pause": "social-posts:pause-ai-series",
+  "POST /v1/posts/ai/series/{id}/resume": "social-posts:resume-ai-series",
+  "GET /v1/posts/ai/series/{id}/runs": "social-posts:list-ai-series-runs",
+  "GET /v1/posts/ai/waiting": "social-posts:list-awaiting-approval",
+  // What the AI understands about a page, read, corrected and read again (one
+  // path, two methods, plus its `rebuild` action).
+  "GET /v1/posts/ai/page-profile": "social-posts:get-page-profile",
+  "PATCH /v1/posts/ai/page-profile": "social-posts:update-page-profile",
+  "POST /v1/posts/ai/page-profile/rebuild": "social-posts:rebuild-page-profile",
   // Social accounts are the logins a workspace publishes through, separate
   // from the inbox channels.
   "GET /v1/social-accounts": "social-accounts:list",
@@ -379,6 +472,29 @@ const COMMAND_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   "POST /v1/post-feeds/{id}/test": "post-feeds:test",
   "GET /v1/post-feeds/{id}/items/{itemId}/draft-content":
     "post-feeds:item-draft-content",
+  // Replying to a review is a verb on one review, not an `add` on a `reply` sub-resource.
+  // Choosing the default signature is a verb on the snippets, not a `default` sub-resource.
+  "PUT /v1/post-snippets/default": "post-snippets:set-default",
+  "POST /v1/reviews/{id}/reply": "reviews:reply",
+  // Comment helper accounts of a Messenger page: their `settings` PATCH would
+  // otherwise derive `settings:update`, the page settings' own command.
+  "GET /v1/messenger-channels/{id}/comment-helpers":
+    "messenger-channels:comment-helpers:list",
+  "POST /v1/messenger-channels/{id}/comment-helpers/connect-link":
+    "messenger-channels:comment-helpers:connect-link",
+  "PATCH /v1/messenger-channels/{id}/comment-helpers/settings":
+    "messenger-channels:comment-helpers:settings",
+  "DELETE /v1/messenger-channels/{id}/comment-helpers/{helperId}":
+    "messenger-channels:comment-helpers:delete",
+  "POST /v1/messenger-channels/{id}/comment-helpers/invites":
+    "messenger-channels:comment-helpers:invite",
+  "GET /v1/messenger-channels/{id}/comment-helpers/invites":
+    "messenger-channels:comment-helpers:list-invites",
+  "DELETE /v1/messenger-channels/{id}/comment-helpers/invites/{inviteId}":
+    "messenger-channels:comment-helpers:revoke-invite",
+  // Step 1 of sending a file: an upload belongs to the workspace, not to a
+  // `messages` collection, so the generic rule would name it `messages:attachment-uploads`.
+  "POST /v1/messages/attachment-uploads": "messages:attachment-upload:create",
 }
 
 export function pathAndMethodToCommandName(
@@ -472,6 +588,38 @@ export function pathAndMethodToCommandName(
   return `${group}:${subResource}:${m}`
 }
 
+/**
+ * The fields of a body that is one of several shapes (a `kind` picks which), as
+ * one flat list. A field the shapes describe differently takes any of them; only
+ * a field every shape requires is required.
+ */
+const mergeUnionFields = (
+  variants: readonly OpenAPISchemaObject[],
+): { properties: Record<string, OpenAPISchemaObject>; required: string[] } => {
+  const byName = new Map<string, OpenAPISchemaObject[]>()
+  for (const variant of variants) {
+    for (const [name, schema] of Object.entries(variant.properties ?? {})) {
+      const known = byName.get(name) ?? []
+      const isKnown = known.some(
+        (item) => JSON.stringify(item) === JSON.stringify(schema),
+      )
+      byName.set(name, isKnown ? known : [...known, schema])
+    }
+  }
+  const [first, ...others] = variants
+  return {
+    properties: Object.fromEntries(
+      [...byName].map(([name, schemas]) => [
+        name,
+        schemas.length === 1 ? schemas[0] : { anyOf: schemas },
+      ]),
+    ),
+    required: (first?.required ?? []).filter((name) =>
+      others.every((variant) => variant.required?.includes(name)),
+    ),
+  }
+}
+
 function buildInputSchema(operation: OpenAPIOperation): {
   schema: DynamicTool["inputSchema"]
   bodyParamNames: string[]
@@ -503,12 +651,18 @@ function buildInputSchema(operation: OpenAPIOperation): {
 
   const bodySchema =
     operation.requestBody?.content?.["application/json"]?.schema
-  if (bodySchema?.properties) {
-    for (const [key, value] of Object.entries(bodySchema.properties)) {
+  const body = bodySchema?.properties
+    ? bodySchema
+    : mergeUnionFields([
+        ...(bodySchema?.anyOf ?? []),
+        ...(bodySchema?.oneOf ?? []),
+      ])
+  if (body.properties) {
+    for (const [key, value] of Object.entries(body.properties)) {
       properties[key] = value
       bodyParamNames.push(key)
     }
-    for (const key of bodySchema.required ?? []) {
+    for (const key of body.required ?? []) {
       if (!required.includes(key)) {
         required.push(key)
       }

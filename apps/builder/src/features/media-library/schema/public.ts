@@ -16,9 +16,32 @@ export const listMediaLibraryFoldersPublicResponse = publicListResponse(
   mediaLibraryFolderListItemPublicResource,
 )
 
-export const mediaLibraryFilePublicResource = mediaLibraryFileResource.omit({
-  workspaceId: true,
-})
+export const mediaLibraryFilePublicResource = mediaLibraryFileResource
+  .omit({ workspaceId: true })
+  .extend({
+    status: z
+      .enum(["processing", "ready", "failed"])
+      .describe(
+        "`processing`: the server is checking an image or video for the networks and may replace it with a converted copy (`url` and `size` then change); watch `status` until `ready`. `failed`: it cannot be used (see `statusReason`). Posts can use a `ready` file; one that is `processing` blocks publishing now (409 `mediaProcessing`).",
+      ),
+    statusReason: z
+      .string()
+      .nullable()
+      .describe(
+        "Why a `failed` file failed: `unreadable`, `noVideoStream`, `tooLarge`, `tooLong`, `hdrUnsupported`, `timeout` or `processingFailed`. `timeout` and `processingFailed` may be tried again with `mediaLibrary.retryProcessing`.",
+      ),
+    width: z.number().int().nullable().describe("Pixels; null until measured."),
+    height: z
+      .number()
+      .int()
+      .nullable()
+      .describe("Pixels; null until measured."),
+    durationMs: z
+      .number()
+      .int()
+      .nullable()
+      .describe("Video length in milliseconds; null for images."),
+  })
 
 export const mediaLibraryFileListItemPublicResource =
   mediaLibraryFilePublicResource.extend({ url: z.string() })
@@ -71,12 +94,23 @@ export const listMediaLibraryFilesPublicResponse = publicListResponse(
 export const createMediaLibraryUploadUrlPublicRequest = z.object({
   fileName: z.string().min(1).describe("File name for the upload."),
   mimeType: z.string().min(1).describe("File MIME type."),
+  size: z
+    .number()
+    .int()
+    .optional()
+    .describe(
+      "File size in bytes. When given, an empty file or one over `maxBytes` is refused with `mediaLibraryFileInvalid` before you upload it. The server measures the uploaded object when you register it, so this is a courtesy, not a promise.",
+    ),
 })
 
 export const createMediaLibraryUploadUrlPublicResponse = z.object({
   path: z.string(),
   uploadUrl: z.string(),
   publicUrl: z.string(),
+  maxBytes: z
+    .number()
+    .int()
+    .describe("Largest file the Media Library takes, in bytes (50 MB)."),
 })
 
 export const getMediaLibraryFilePublicRequest = z.object({
@@ -99,6 +133,12 @@ export const createMediaLibraryFilePublicRequest = z.object({
     .describe("Storage path from `mediaLibrary.createUploadUrl`."),
   mimeType: z.string().describe("File MIME type."),
   size: z.number().describe("File size in bytes."),
+})
+
+export const retryMediaLibraryFileProcessingPublicRequest = z.object({
+  fileId: zodBigintAsString().describe(
+    "Id of a `failed` file. Get it from `mediaLibrary.listFiles`.",
+  ),
 })
 
 export const deleteMediaLibraryFilePublicRequest = z.object({

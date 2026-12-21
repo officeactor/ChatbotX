@@ -17,10 +17,9 @@ import { publishDestinationStates } from "@chatbotx.io/utils/publish-destination
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { Loader2Icon } from "lucide-react"
 import { useTranslations } from "next-intl"
-import { useCallback, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import { ProviderNetworkIcon } from "@/features/social-accounts/components/provider-avatar"
-import { AiModelPicker } from "@/features/social-posts/components/ai-model-picker"
 import { DestinationProfileLink } from "@/features/social-posts/components/destination-profile-link"
 import { DestinationStateBadge } from "@/features/social-posts/components/destination-state-badge"
 import { usePublishDestinations } from "@/features/social-posts/hooks/use-publish-destinations"
@@ -29,7 +28,7 @@ import {
   flattenDestinations,
   isDestinationSelectable,
 } from "@/features/social-posts/lib/publish-destination-options"
-import type { AiModelChoice } from "@/features/social-posts-ai/model-choice"
+import { AiInUseLine } from "@/features/social-posts-ai/components/ai-in-use-line"
 import { orpc } from "@/lib/orpc/query"
 import {
   contentSettingsOf,
@@ -49,9 +48,11 @@ import {
   type FeedUrlProblem,
   useFeedErrorMessage,
 } from "../lib/use-feed-error-message"
+import { FeedAiTextModeField } from "./feed-ai-text-mode-field"
 import { FeedContentFields } from "./feed-content-fields"
 import { FeedFilterFields } from "./feed-filter-fields"
 import { FeedMediaFields } from "./feed-media-fields"
+import { FeedSignatureField } from "./feed-signature-field"
 
 type Draft = FeedDraft
 
@@ -154,21 +155,6 @@ export const FeedFormDialog = ({
       (template) => checkTemplate(template).ok,
     ) &&
     !isSaving
-  // The picker reports the chosen model (null while none is chosen: the Inbox translation model is used).
-  // The picker starts from the draft's current choice, so toggling AI writing off and on keeps what was picked.
-  const draftAiChoice: AiModelChoice | null =
-    draft.aiIntegrationId && draft.aiModel
-      ? { integrationId: draft.aiIntegrationId, model: draft.aiModel }
-      : null
-  const setAiChoice = useCallback(
-    (choice: AiModelChoice | null) =>
-      setDraft((current) => ({
-        ...current,
-        aiIntegrationId: choice?.integrationId ?? null,
-        aiModel: choice?.model ?? null,
-      })),
-    [],
-  )
   const toggleDestination = (id: string) =>
     setDraft({
       ...draft,
@@ -182,8 +168,11 @@ export const FeedFormDialog = ({
       aiInstructions: draft.aiWrite
         ? draft.aiInstructions.trim() || null
         : null,
-      aiIntegrationId: draft.aiIntegrationId,
-      aiModel: draft.aiModel,
+      // The AI that writes is the workspace's "AI in use"; the model the
+      // previous feed form saved on existing feeds is cleared.
+      aiIntegrationId: null,
+      aiModel: null,
+      aiTextMode: draft.aiTextMode,
       aiWrite: draft.aiWrite,
       dailyCap: draft.dailyCap,
       destinationIds: draft.destinationIds,
@@ -192,6 +181,7 @@ export const FeedFormDialog = ({
       mode: draft.mode,
       name: draft.name.trim(),
       postLatestOnFirstCheck: draft.postLatestOnFirstCheck,
+      signatureId: draft.signatureId,
       workspaceId,
     }
     if (feed) {
@@ -212,7 +202,7 @@ export const FeedFormDialog = ({
           </DialogTitle>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="space-y-5"
           onSubmit={(event) => {
             event.preventDefault()
             if (canSave) {
@@ -220,7 +210,7 @@ export const FeedFormDialog = ({
             }
           }}
         >
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="feed-name">{t("posts.feeds.form.name")}</Label>
             <Input
               id="feed-name"
@@ -231,7 +221,7 @@ export const FeedFormDialog = ({
               value={draft.name}
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="feed-url">{t("posts.feeds.form.url")}</Label>
             <div className="flex gap-2">
               <Input
@@ -296,7 +286,7 @@ export const FeedFormDialog = ({
               </p>
             ) : null}
           </div>
-          <fieldset className="space-y-1">
+          <fieldset className="space-y-2">
             <legend className="font-medium text-sm">
               {t("posts.feeds.form.destinations")}
             </legend>
@@ -305,7 +295,7 @@ export const FeedFormDialog = ({
                 {t("posts.feeds.form.noDestinations")}
               </p>
             ) : (
-              <div className="grid gap-1 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {destinations.map((destination) => (
                   <label
                     className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm"
@@ -336,8 +326,8 @@ export const FeedFormDialog = ({
               </div>
             )}
           </fieldset>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
               <Label htmlFor="feed-interval">
                 {t("posts.feeds.form.interval")}
               </Label>
@@ -359,7 +349,7 @@ export const FeedFormDialog = ({
                 ))}
               </select>
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2">
               <Label htmlFor="feed-cap">{t("posts.feeds.form.dailyCap")}</Label>
               <Input
                 id="feed-cap"
@@ -376,7 +366,7 @@ export const FeedFormDialog = ({
               />
             </div>
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <Label htmlFor="feed-mode">{t("posts.feeds.form.mode")}</Label>
             <select
               className={selectClass}
@@ -401,14 +391,17 @@ export const FeedFormDialog = ({
                 : t("posts.feeds.form.modeDraftHelp")}
             </p>
           </div>
-          <h3 className="font-medium text-sm">
-            {t("posts.feeds.form.contentTitle")}
-          </h3>
           <FeedContentFields
             draft={draft}
             isPreviewing={preview.isPending}
             onChange={patchDraft}
             preview={urlProblem ? null : (preview.data ?? null)}
+          />
+          <FeedSignatureField
+            isNewFeed={feed === null}
+            onChange={(signatureId) => patchDraft({ signatureId })}
+            signatureId={draft.signatureId}
+            workspaceId={workspaceId}
           />
           <FeedMediaFields
             draft={draft}
@@ -422,7 +415,7 @@ export const FeedFormDialog = ({
             workspaceId={workspaceId}
           />
           <FeedFilterFields draft={draft} onChange={patchDraft} />
-          <fieldset className="space-y-2 rounded-lg border p-3">
+          <fieldset className="space-y-3 rounded-lg border p-4">
             <label className="flex items-center gap-2 text-sm">
               <input
                 checked={draft.aiWrite}
@@ -438,10 +431,10 @@ export const FeedFormDialog = ({
             </p>
             {draft.aiWrite ? (
               <div className="space-y-2">
-                <AiModelPicker
-                  initialChoice={draftAiChoice}
-                  onChange={setAiChoice}
-                  workspaceId={workspaceId}
+                <AiInUseLine task="write" workspaceId={workspaceId} />
+                <FeedAiTextModeField
+                  onChange={(aiTextMode) => patchDraft({ aiTextMode })}
+                  value={draft.aiTextMode}
                 />
                 <Label htmlFor="feed-ai-instructions">
                   {t("posts.feeds.form.aiInstructions")}
@@ -480,7 +473,7 @@ export const FeedFormDialog = ({
               </span>
             </span>
           </label>
-          <DialogFooter>
+          <DialogFooter className="sticky -bottom-4 z-10 bg-popover">
             <Button
               onClick={() => onOpenChange(false)}
               type="button"

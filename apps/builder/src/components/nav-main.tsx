@@ -1,5 +1,6 @@
 "use client"
 
+import { Badge } from "@chatbotx.io/ui/components/ui/badge"
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -20,17 +21,25 @@ type NavItem = {
   items?: { title: string; url: string }[]
   crossZone?: boolean
   disabled?: boolean
+  badge?: string
 }
+
+/** The collapsed rail hides the tag, so the tooltip it shows instead carries it. */
+export const navItemTooltip = (
+  item: Pick<NavItem, "badge" | "title">,
+): string => (item.badge ? `${item.title} (${item.badge})` : item.title)
 
 function NavItemContent({
   item,
   className,
+  isActive,
   isDisabled,
   isCrossZone,
   onNavigate,
 }: {
   item: NavItem
   className: string
+  isActive: boolean
   isDisabled: boolean
   isCrossZone: boolean
   onNavigate: () => void
@@ -38,7 +47,15 @@ function NavItemContent({
   const label = (
     <>
       {item.icon && <item.icon className="size-5 shrink-0" />}
-      <span>{item.title}</span>
+      <span className="truncate">{item.title}</span>
+      {item.badge ? (
+        <Badge
+          className="ms-auto px-1.5 text-[0.625rem] uppercase group-data-[collapsible=icon]:hidden"
+          variant="secondary"
+        >
+          {item.badge}
+        </Badge>
+      ) : null}
     </>
   )
 
@@ -62,7 +79,12 @@ function NavItemContent({
   }
 
   return (
-    <Link className={className} href={item.url} onClick={onNavigate}>
+    <Link
+      aria-current={isActive ? "page" : undefined}
+      className={className}
+      href={item.url}
+      onClick={onNavigate}
+    >
       {label}
     </Link>
   )
@@ -101,10 +123,11 @@ export function NavMain({
                 aria-disabled={isDisabled}
                 className="h-9 cursor-pointer p-0"
                 isActive={isActive}
-                tooltip={isDisabled ? disabledTooltip : item.title}
+                tooltip={isDisabled ? disabledTooltip : navItemTooltip(item)}
               >
                 <NavItemContent
                   className={linkClass}
+                  isActive={Boolean(isActive)}
                   isCrossZone={crossZone || Boolean(item.crossZone)}
                   isDisabled={isDisabled}
                   item={item}

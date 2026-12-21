@@ -34,6 +34,10 @@ const member = {
     emailAndPhone: false,
     broadcast: false,
     ecommerce: false,
+    triggers: false,
+    webhooks: false,
+    conversions: false,
+    ads: false,
   },
 }
 const assignedScope = { chatScope: "assigned", teamIds: [], userId: "user-1" }

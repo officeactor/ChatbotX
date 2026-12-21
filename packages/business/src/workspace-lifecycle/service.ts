@@ -26,13 +26,16 @@ import {
   integrationInstagramModel,
   integrationLineModel,
   integrationMessengerModel,
+  integrationSmsModel,
   integrationSmtpModel,
   integrationTelegramModel,
   integrationThreadsModel,
   integrationTiktokModel,
+  integrationVoiceModel,
   integrationWebchatModel,
   integrationWhatsappModel,
   integrationZaloModel,
+  integrationZaloPersonalModel,
   tagChannelModel,
   whatsappCoexistStagingModel,
 } from "@chatbotx.io/database/schema"
@@ -62,6 +65,7 @@ import { integrationActiveCampaignService } from "../integration-active-campaign
 import { integrationClaudeService } from "../integration-claude/service"
 import { integrationDeepSeekService } from "../integration-deepseek/service"
 import { integrationDripService } from "../integration-drip/service"
+import { integrationElevenLabsService } from "../integration-elevenlabs/service"
 import { integrationGeminiService } from "../integration-gemini/service"
 import { integrationGetResponseService } from "../integration-get-response/service"
 import { integrationKlaviyoService } from "../integration-klaviyo/service"
@@ -71,7 +75,9 @@ import { integrationMoosendService } from "../integration-moosend/service"
 import { integrationMuseService } from "../integration-muse/service"
 import { integrationOpenAIService } from "../integration-openai/service"
 import { integrationOpenRouterService } from "../integration-openrouter/service"
+import { integrationSeedanceService } from "../integration-seedance/service"
 import { integrationSendGridService } from "../integration-sendgrid/service"
+import { integrationSmsService } from "../integration-sms/service"
 import { purgeLeaderboardDataForWorkspace } from "../leaderboard/purge"
 import { logger } from "../logger"
 import { shopifyIntegrationService } from "../shopify/integration.service"
@@ -167,6 +173,18 @@ class WorkspaceLifecycleService extends BaseService {
       disconnected += 1
     }
 
+    // Every number row is gone by now: drop the Messaging Services they leave
+    // empty (Twilio call + row delete). Only when no caller transaction is
+    // open: the Twilio delete must never run inside one, and the emptiness
+    // check must see committed state. A caller that passes its own `tx` calls
+    // `integrationSmsService.deleteEmptyServices` after that tx commits.
+    // Best effort, never throws.
+    if (!props.tx && (props.teardownLevel ?? "disconnect") === "disconnect") {
+      await integrationSmsService.deleteEmptyServices({
+        workspaceId: props.workspaceId,
+      })
+    }
+
     return { disconnected, pendingReleases }
   }
 
@@ -181,6 +199,7 @@ class WorkspaceLifecycleService extends BaseService {
       ["claude", integrationClaudeService],
       ["deepseek", integrationDeepSeekService],
       ["drip", integrationDripService],
+      ["elevenlabs", integrationElevenLabsService],
       ["gemini", integrationGeminiService],
       ["get-response", integrationGetResponseService],
       ["klaviyo", integrationKlaviyoService],
@@ -190,6 +209,7 @@ class WorkspaceLifecycleService extends BaseService {
       ["muse", integrationMuseService],
       ["openai", integrationOpenAIService],
       ["openrouter", integrationOpenRouterService],
+      ["seedance", integrationSeedanceService],
       ["sendgrid", integrationSendGridService],
       // Store sources: the stores stop calling the workspace's webhook URLs.
       ["shopify", shopifyIntegrationService],
@@ -808,6 +828,22 @@ class WorkspaceLifecycleService extends BaseService {
         await finish(integrations?.line)
         return
       }
+      case channelTypes.enum.zaloPersonal: {
+        // The worker's listener drops the account on its next sweep once the
+        // row (and with it the stored session) is gone.
+        if (removeIntegrationRow && inbox.integrationZaloPersonal) {
+          await tx
+            .delete(integrationZaloPersonalModel)
+            .where(
+              eq(
+                integrationZaloPersonalModel.id,
+                inbox.integrationZaloPersonal.id,
+              ),
+            )
+        }
+        await finish(integrations?.zaloPersonal)
+        return
+      }
       case channelTypes.enum.telegram: {
         if (removeIntegrationRow && inbox.integrationTelegram) {
           await tx
@@ -817,6 +853,32 @@ class WorkspaceLifecycleService extends BaseService {
             )
         }
         await finish(integrations?.telegram)
+        return
+      }
+      case channelTypes.enum.voice: {
+        if (removeIntegrationRow && inbox.integrationVoice) {
+          await tx
+            .delete(integrationVoiceModel)
+            .where(eq(integrationVoiceModel.id, inbox.integrationVoice.id))
+        }
+        // The voice disconnect puts the number back on its previous provider
+        // config (best effort, see `inboxToAuth`). A pause keeps the number
+        // pointed at the inbox: the inbox survives and calls are refused while
+        // the workspace is frozen.
+        await finish(removeIntegrationRow ? integrations?.voice : undefined)
+        return
+      }
+      case channelTypes.enum.sms: {
+        if (removeIntegrationRow && inbox.integrationSms) {
+          await tx
+            .delete(integrationSmsModel)
+            .where(eq(integrationSmsModel.id, inbox.integrationSms.id))
+        }
+        // The integration's `disconnect` takes the number out of its Messaging
+        // Service pool (best effort, see `inboxToAuth`). A pause keeps the
+        // number in the pool: the inbox survives and sends are refused while
+        // the workspace is frozen.
+        await finish(removeIntegrationRow ? integrations?.sms : undefined)
         return
       }
       case channelTypes.enum.instagram: {
@@ -908,6 +970,8 @@ const inboxToAuth = (inbox: InboxWithIntegrations): unknown => {
       return inbox.integrationZalo?.auth
     case channelTypes.enum.line:
       return inbox.integrationLine?.auth
+    case channelTypes.enum.zaloPersonal:
+      return inbox.integrationZaloPersonal?.auth
     case channelTypes.enum.telegram:
       return inbox.integrationTelegram?.auth
     case channelTypes.enum.tiktok:
@@ -920,6 +984,36 @@ const inboxToAuth = (inbox: InboxWithIntegrations): unknown => {
       return inbox.integrationInstagram?.auth
     case channelTypes.enum.threads:
       return inbox.integrationThreads?.auth
+    case channelTypes.enum.voice: {
+      const row = inbox.integrationVoice
+      // The voice integration's `disconnect` restores the number's previous
+      // provider config, which lives on the row next to `auth`
+      // (`VoiceDisconnectAuth` in @chatbotx.io/integration-voice).
+      return row
+        ? {
+            ...row.auth,
+            voiceNumber: {
+              provider: row.provider,
+              providerNumberId: row.providerNumberId,
+              previousVoiceConfig: row.previousVoiceConfig,
+            },
+          }
+        : null
+    }
+    case channelTypes.enum.sms: {
+      const row = inbox.integrationSms
+      // The SMS integration's `disconnect` removes the number from its
+      // Messaging Service pool with the service's credentials plus this pair.
+      return row?.service
+        ? {
+            ...row.service.auth,
+            smsNumber: {
+              messagingServiceSid: row.service.messagingServiceSid,
+              providerNumberId: row.providerNumberId,
+            },
+          }
+        : null
+    }
     default:
       return null
   }

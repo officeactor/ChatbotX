@@ -44,7 +44,9 @@ import {
   deleteContact,
   markEmailVerified,
   optInEmail,
+  optInSms,
   optOutEmail,
+  optOutSms,
   removeContactSequence,
   removeContactTag,
   setContactCustomField,
@@ -91,7 +93,6 @@ import { sendEmail } from "./send-email"
 import { buildSendFlowJob, pickSendFlowExtras } from "./send-flow-job"
 import { addSendGridContact } from "./sendgrid-handler"
 import { scheduleSmartDelayResume } from "./smart-delay"
-
 import {
   clearSpreadsheetRow,
   getSpreadsheetRandomRow,
@@ -99,7 +100,6 @@ import {
   sendSpreadsheetData,
   updateSpreadsheetRow,
 } from "./spreadsheet-handler"
-
 import {
   stepArchiveConversation,
   stepAssignConversation,
@@ -115,7 +115,10 @@ import {
   stepUnarchiveConversation,
   stepUnassignConversation,
   stepUnfollowConversation,
+  stepVoiceHangUp,
+  stepVoiceTransferCall,
 } from "./step-handlers"
+import { handleSendTiktokEventStep } from "./tiktok-events/send-tiktok-event-step-handler"
 import {
   countCharacters,
   externalRequest,
@@ -125,6 +128,10 @@ import {
   handleExecuteJavascript,
 } from "./tool-handler"
 import { handleTriggerN8nStep } from "./trigger-n8n-handler"
+import {
+  zaloPersonalFindUser,
+  zaloPersonalFriendRequest,
+} from "./zalo-personal-steps"
 
 /**
  * The delivery statuses of a template step whose button does anything when the
@@ -168,6 +175,7 @@ export async function sendFlowMessage(
     sentByUserId,
     commentAnchor,
     appointmentId,
+    precedesStepQuestion,
   } = props
   const statusBranches = connectedStatusBranches(step, flowVersion)
   await enqueueFlowStepMessage({
@@ -186,6 +194,8 @@ export async function sendFlowMessage(
     commentAnchor,
     appointmentId,
     ...(statusBranches.length > 0 && { statusBranches }),
+    ...(precedesStepQuestion ? { precedesStepQuestion: true } : {}),
+    ...(props.smsDirect ? { smsDirect: props.smsDirect } : {}),
   })
 }
 
@@ -450,6 +460,8 @@ export type ExecuteStepResult = {
   status: ExecuteStepStatus
   errorMessage?: string
   result: unknown
+  /** Hold the flow this long before the next step or node runs. */
+  delayNextMs?: number
 }
 
 function toHeavyStepProps<T extends { id: string }>(
@@ -508,6 +520,7 @@ export const flowStepHandlers: Record<
   [stepTypes.enum.facebookCustomAudience]: handleFacebookCustomAudience,
   [stepTypes.enum.sendMetaCapiEvent]: handleSendMetaCapiEventStep,
   [stepTypes.enum.sendGoogleAdsConversion]: handleSendGoogleAdsConversionStep,
+  [stepTypes.enum.sendTiktokEvent]: handleSendTiktokEventStep,
   [stepTypes.enum.getResponseAddContact]: addGetResponseContact,
   [stepTypes.enum.dripSubscribeSubscriber]: subscribeDripSubscriber,
   [stepTypes.enum.mailchimpAddMember]: addMailchimpMember,
@@ -537,6 +550,8 @@ export const flowStepHandlers: Record<
     runViaHeavyWorker(HeavyJobAction.aiTextToSpeech, toHeavyStepProps(props)),
   [stepTypes.enum.optInEmail]: optInEmail,
   [stepTypes.enum.optOutEmail]: optOutEmail,
+  [stepTypes.enum.optInSms]: optInSms,
+  [stepTypes.enum.optOutSms]: optOutSms,
   [stepTypes.enum.performAction]: undefined,
   [stepTypes.enum.removeContactTag]: removeContactTag,
   [stepTypes.enum.sendAudio]: sendFlowMessage,
@@ -600,8 +615,12 @@ export const flowStepHandlers: Record<
     setMessengerUserPersistentMenu,
   [stepTypes.enum.enableMessengerComposer]: enableMessengerComposer,
   [stepTypes.enum.disableMessengerComposer]: disableMessengerComposer,
+  [stepTypes.enum.voiceHangUp]: stepVoiceHangUp,
+  [stepTypes.enum.voiceTransferCall]: stepVoiceTransferCall,
   [stepTypes.enum.setMessengerPersona]: setMessengerPersona,
   [stepTypes.enum.updateMessengerContactData]: updateMessengerContactData,
   [stepTypes.enum.findPlacesNearMe]: (props) =>
     findPlacesNearMe(props, sendFlowMessage),
+  [stepTypes.enum.zaloPersonalFindUser]: zaloPersonalFindUser,
+  [stepTypes.enum.zaloPersonalFriendRequest]: zaloPersonalFriendRequest,
 }

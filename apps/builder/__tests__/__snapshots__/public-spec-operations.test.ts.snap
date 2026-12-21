@@ -3,6 +3,11 @@
 exports[`public API spec — operation naming guard > operation list (operationId, method, path) matches the committed snapshot 1`] = `
 [
   {
+    "method": "POST",
+    "operationId": "ads.batchCreateRules",
+    "path": "/v1/ads/conversion-rules/batch",
+  },
+  {
     "method": "GET",
     "operationId": "ads.checkCampaignPrerequisites",
     "path": "/v1/ads/campaigns/prerequisites",
@@ -38,6 +43,21 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/ads/connections/{channel}/{integrationId}",
   },
   {
+    "method": "DELETE",
+    "operationId": "ads.disconnectReportingConnection",
+    "path": "/v1/ads/reporting-connections/workspace",
+  },
+  {
+    "method": "GET",
+    "operationId": "ads.getAdConversationsReport",
+    "path": "/v1/ads/reports/conversations",
+  },
+  {
+    "method": "GET",
+    "operationId": "ads.getAdPerformanceReport",
+    "path": "/v1/ads/reports/ad-performance",
+  },
+  {
     "method": "GET",
     "operationId": "ads.getAnalyticsOverview",
     "path": "/v1/ads/analytics/overview",
@@ -71,6 +91,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "method": "GET",
     "operationId": "ads.getConversion",
     "path": "/v1/ads/conversions/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "ads.getDailyPerformanceReport",
+    "path": "/v1/ads/reports/daily-performance",
   },
   {
     "method": "GET",
@@ -114,6 +139,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
   },
   {
     "method": "GET",
+    "operationId": "ads.listConnectionStatuses",
+    "path": "/v1/ads/connection-statuses",
+  },
+  {
+    "method": "GET",
     "operationId": "ads.listConversionExportRows",
     "path": "/v1/ads/conversions/export",
   },
@@ -129,8 +159,18 @@ exports[`public API spec — operation naming guard > operation list (operationI
   },
   {
     "method": "GET",
+    "operationId": "ads.listReportingAdAccounts",
+    "path": "/v1/ads/ad-accounts",
+  },
+  {
+    "method": "GET",
     "operationId": "ads.listRules",
     "path": "/v1/ads/conversion-rules",
+  },
+  {
+    "method": "GET",
+    "operationId": "ads.listRuleStats",
+    "path": "/v1/ads/conversion-rules/stats",
   },
   {
     "method": "POST",
@@ -156,6 +196,16 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "method": "POST",
     "operationId": "ads.startRetargetAudienceSync",
     "path": "/v1/ads/retarget-audiences",
+  },
+  {
+    "method": "GET",
+    "operationId": "ads.suggestRules",
+    "path": "/v1/ads/conversion-rules/suggestions",
+  },
+  {
+    "method": "POST",
+    "operationId": "ads.testRule",
+    "path": "/v1/ads/conversion-rules/{id}/test",
   },
   {
     "method": "PATCH",
@@ -898,6 +948,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/channels/api/typing",
   },
   {
+    "method": "POST",
+    "operationId": "commentAutomations.createTestLink",
+    "path": "/v1/comment-automations/{id}/test-links",
+  },
+  {
     "method": "GET",
     "operationId": "commentAutomations.getMissedCommentRun",
     "path": "/v1/comment-automations/{id}/missed-comment-runs",
@@ -966,6 +1021,26 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "method": "POST",
     "operationId": "connections.verify",
     "path": "/v1/connections/{id}/verify",
+  },
+  {
+    "method": "POST",
+    "operationId": "connectLinks.create",
+    "path": "/v1/connect-links",
+  },
+  {
+    "method": "GET",
+    "operationId": "connectLinks.get",
+    "path": "/v1/connect-links/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "connectLinks.list",
+    "path": "/v1/connect-links",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "connectLinks.revoke",
+    "path": "/v1/connect-links/{id}",
   },
   {
     "method": "DELETE",
@@ -1393,9 +1468,24 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/conversations/{id}/participants",
   },
   {
+    "method": "GET",
+    "operationId": "conversations.listWebsiteSources",
+    "path": "/v1/conversations/website-sources",
+  },
+  {
+    "method": "POST",
+    "operationId": "conversations.markOrder",
+    "path": "/v1/conversations/{id}/mark-order",
+  },
+  {
     "method": "POST",
     "operationId": "conversations.read",
     "path": "/v1/conversations/{id}/read",
+  },
+  {
+    "method": "POST",
+    "operationId": "conversations.syncMessages",
+    "path": "/v1/conversations/{id}/sync-messages",
   },
   {
     "method": "POST",
@@ -1414,8 +1504,103 @@ exports[`public API spec — operation naming guard > operation list (operationI
   },
   {
     "method": "POST",
+    "operationId": "conversations.unmarkOrder",
+    "path": "/v1/conversations/{id}/unmark-order",
+  },
+  {
+    "method": "POST",
     "operationId": "conversations.unread",
     "path": "/v1/conversations/{id}/unread",
+  },
+  {
+    "method": "GET",
+    "operationId": "conversionDestinations.get",
+    "path": "/v1/conversion-destinations/{destinationKey}",
+  },
+  {
+    "method": "GET",
+    "operationId": "conversionDestinations.list",
+    "path": "/v1/conversion-destinations",
+  },
+  {
+    "method": "POST",
+    "operationId": "conversionEvents.cancelImport",
+    "path": "/v1/conversion-events/imports/{id}/cancel",
+  },
+  {
+    "method": "POST",
+    "operationId": "conversionEvents.createImportUpload",
+    "path": "/v1/conversion-events/imports/upload-url",
+  },
+  {
+    "method": "GET",
+    "operationId": "conversionEvents.get",
+    "path": "/v1/conversion-events/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "conversionEvents.getImport",
+    "path": "/v1/conversion-events/imports/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "conversionEvents.getImportTemplate",
+    "path": "/v1/conversion-events/import-template",
+  },
+  {
+    "method": "GET",
+    "operationId": "conversionEvents.list",
+    "path": "/v1/conversion-events",
+  },
+  {
+    "method": "GET",
+    "operationId": "conversionEvents.listImports",
+    "path": "/v1/conversion-events/imports",
+  },
+  {
+    "method": "GET",
+    "operationId": "conversionEvents.peekImportHeaders",
+    "path": "/v1/conversion-events/imports/files/{fileId}/headers",
+  },
+  {
+    "method": "POST",
+    "operationId": "conversionEvents.resend",
+    "path": "/v1/conversion-events/{id}/resend",
+  },
+  {
+    "method": "POST",
+    "operationId": "conversionEvents.retry",
+    "path": "/v1/conversion-events/{id}/retry",
+  },
+  {
+    "method": "POST",
+    "operationId": "conversionEvents.send",
+    "path": "/v1/conversion-events",
+  },
+  {
+    "method": "POST",
+    "operationId": "conversionEvents.startImport",
+    "path": "/v1/conversion-events/imports",
+  },
+  {
+    "method": "POST",
+    "operationId": "conversionEvents.testImportRow",
+    "path": "/v1/conversion-events/imports/test-row",
+  },
+  {
+    "method": "GET",
+    "operationId": "conversions.getOverview",
+    "path": "/v1/conversions/overview",
+  },
+  {
+    "method": "GET",
+    "operationId": "conversionSettings.get",
+    "path": "/v1/conversions/settings",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "conversionSettings.update",
+    "path": "/v1/conversions/settings",
   },
   {
     "method": "POST",
@@ -1663,9 +1848,34 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/ecommerce/settings",
   },
   {
+    "method": "GET",
+    "operationId": "ecommerceSettings.getAdSignals",
+    "path": "/v1/ecommerce/ad-signals",
+  },
+  {
+    "method": "GET",
+    "operationId": "ecommerceSettings.getOrderMessageTemplates",
+    "path": "/v1/ecommerce/order-message-templates",
+  },
+  {
     "method": "PATCH",
     "operationId": "ecommerceSettings.update",
     "path": "/v1/ecommerce/settings",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "ecommerceSettings.updateAdSignals",
+    "path": "/v1/ecommerce/ad-signals",
+  },
+  {
+    "method": "PUT",
+    "operationId": "ecommerceSettings.updateOrderMessageTemplates",
+    "path": "/v1/ecommerce/order-message-templates",
+  },
+  {
+    "method": "GET",
+    "operationId": "elevenlabs.listVoices",
+    "path": "/v1/integrations/elevenlabs/voices",
   },
   {
     "method": "POST",
@@ -1954,6 +2164,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
   },
   {
     "method": "GET",
+    "operationId": "googleAds.getOrderSettings",
+    "path": "/v1/google-ads/order-settings",
+  },
+  {
+    "method": "GET",
     "operationId": "googleAds.getStats",
     "path": "/v1/google-ads/stats",
   },
@@ -1961,6 +2176,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "method": "GET",
     "operationId": "googleAds.listEvents",
     "path": "/v1/google-ads/events",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "googleAds.updateOrderSettings",
+    "path": "/v1/google-ads/order-settings",
   },
   {
     "method": "POST",
@@ -2146,6 +2366,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "method": "PATCH",
     "operationId": "inboxTeams.update",
     "path": "/v1/teams/{id}",
+  },
+  {
+    "method": "PUT",
+    "operationId": "instagramChannels.connectCustomCapi",
+    "path": "/v1/instagram-channels/{id}/capi/custom-connection",
   },
   {
     "method": "DELETE",
@@ -2538,6 +2763,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/media-library/folders/{folderId}",
   },
   {
+    "method": "POST",
+    "operationId": "mediaLibrary.retryProcessing",
+    "path": "/v1/media-library/files/{fileId}/retry-processing",
+  },
+  {
     "method": "PUT",
     "operationId": "mediaLibrary.setFavourite",
     "path": "/v1/media-library/files/{fileId}/favourite",
@@ -2551,6 +2781,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "method": "POST",
     "operationId": "messages.create",
     "path": "/v1/conversations/{conversationId}/messages",
+  },
+  {
+    "method": "POST",
+    "operationId": "messages.createAttachmentUpload",
+    "path": "/v1/messages/attachment-uploads",
   },
   {
     "method": "DELETE",
@@ -2593,6 +2828,16 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/conversations/{conversationId}/messages/{messageId}",
   },
   {
+    "method": "PUT",
+    "operationId": "messengerChannels.connectCustomCapi",
+    "path": "/v1/messenger-channels/{id}/capi/custom-connection",
+  },
+  {
+    "method": "POST",
+    "operationId": "messengerChannels.createCommentHelperInvite",
+    "path": "/v1/messenger-channels/{id}/comment-helpers/invites",
+  },
+  {
     "method": "DELETE",
     "operationId": "messengerChannels.disconnect",
     "path": "/v1/messenger-channels/{id}",
@@ -2613,6 +2858,16 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/messenger-channels/{id}/coexist",
   },
   {
+    "method": "POST",
+    "operationId": "messengerChannels.getCommentHelperConnectLink",
+    "path": "/v1/messenger-channels/{id}/comment-helpers/connect-link",
+  },
+  {
+    "method": "GET",
+    "operationId": "messengerChannels.getCommentHelpers",
+    "path": "/v1/messenger-channels/{id}/comment-helpers",
+  },
+  {
     "method": "GET",
     "operationId": "messengerChannels.getSettings",
     "path": "/v1/messenger-channels/{id}/settings",
@@ -2623,9 +2878,29 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/messenger-channels",
   },
   {
+    "method": "GET",
+    "operationId": "messengerChannels.listCommentHelperInvites",
+    "path": "/v1/messenger-channels/{id}/comment-helpers/invites",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "messengerChannels.patchCommentHelperSettings",
+    "path": "/v1/messenger-channels/{id}/comment-helpers/settings",
+  },
+  {
     "method": "PATCH",
     "operationId": "messengerChannels.patchSettings",
     "path": "/v1/messenger-channels/{id}/settings",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "messengerChannels.removeCommentHelper",
+    "path": "/v1/messenger-channels/{id}/comment-helpers/{helperId}",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "messengerChannels.revokeCommentHelperInvite",
+    "path": "/v1/messenger-channels/{id}/comment-helpers/invites/{inviteId}",
   },
   {
     "method": "POST",
@@ -2696,6 +2971,281 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "method": "POST",
     "operationId": "messengerTemplates.sync",
     "path": "/v1/messenger-channels/{id}/templates/sync",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.addTestNumber",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/test-numbers",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.addWebsite",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/websites",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.checkFileUpload",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/files/uploads/{uploadId}/check",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.completeFileUpload",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/files/uploads/{uploadId}/complete",
+  },
+  {
+    "method": "PUT",
+    "operationId": "metaBusinessAgent.connectStore",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/store-connection",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.createConnector",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.createFaq",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/faqs",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.createFileUpload",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/files/uploads",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.createInstruction",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/instructions",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.createTool",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}/tools",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "metaBusinessAgent.deleteFaq",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/faqs/{faqId}",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "metaBusinessAgent.deleteInstruction",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/instructions/{instructionId}",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "metaBusinessAgent.disable",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/enabled",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "metaBusinessAgent.disconnectStore",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/store-connection",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "metaBusinessAgent.dismissFileUpload",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/files/uploads/{uploadId}",
+  },
+  {
+    "method": "PUT",
+    "operationId": "metaBusinessAgent.enable",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/enabled",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.get",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.getAudience",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/audience",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.getBehaviour",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/behaviour",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.getBudget",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/budget",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.getBusinessInfo",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/business-info",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.getConnector",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.getConnectorLogs",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}/logs",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.getFileUpload",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/files/uploads/{uploadId}",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.getSetupSummary",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/setup-summary",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.getStoreConnection",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/store-connection",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.getTool",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}/tools/{toolId}",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.listConnectors",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.listFaqs",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/faqs",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.listFiles",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/files",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.listInstructions",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/instructions",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.listNoReplyChats",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/no-reply-chats",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.listTestSteps",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/test-messages/{conversationId}/steps",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.listTools",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}/tools",
+  },
+  {
+    "method": "GET",
+    "operationId": "metaBusinessAgent.listWebsites",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/websites",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.refreshConnectorTools",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}/tool-refresh",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "metaBusinessAgent.removeConnector",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "metaBusinessAgent.removeFile",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/files/{fileId}",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "metaBusinessAgent.removeTestNumber",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/test-numbers/{testNumberId}",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "metaBusinessAgent.removeTool",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}/tools/{toolId}",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "metaBusinessAgent.removeWebsite",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/websites/{websiteId}",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.runToolTest",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}/tools/{toolId}/test-runs",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.sendTestMessage",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/test-messages",
+  },
+  {
+    "method": "PUT",
+    "operationId": "metaBusinessAgent.setConnectorCertificate",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}/certificate",
+  },
+  {
+    "method": "PUT",
+    "operationId": "metaBusinessAgent.setConnectorCredentials",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}/credentials",
+  },
+  {
+    "method": "POST",
+    "operationId": "metaBusinessAgent.setup",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/setup",
+  },
+  {
+    "method": "PUT",
+    "operationId": "metaBusinessAgent.updateAudience",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/audience",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "metaBusinessAgent.updateBehaviour",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/behaviour",
+  },
+  {
+    "method": "PUT",
+    "operationId": "metaBusinessAgent.updateBudget",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/budget",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "metaBusinessAgent.updateBusinessInfo",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/business-info",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "metaBusinessAgent.updateConnector",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "metaBusinessAgent.updateFaq",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/faqs/{faqId}",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "metaBusinessAgent.updateInstruction",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/instructions/{instructionId}",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "metaBusinessAgent.updateTool",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/connectors/{connectorId}/tools/{toolId}",
+  },
+  {
+    "method": "PUT",
+    "operationId": "metaBusinessAgent.updateWebsite",
+    "path": "/v1/inboxes/{inboxId}/meta-business-agent/websites/{websiteId}",
   },
   {
     "method": "POST",
@@ -2904,8 +3454,23 @@ exports[`public API spec — operation naming guard > operation list (operationI
   },
   {
     "method": "POST",
+    "operationId": "orders.markPaid",
+    "path": "/v1/orders/{id}/mark-paid",
+  },
+  {
+    "method": "POST",
+    "operationId": "orders.quote",
+    "path": "/v1/orders/quote",
+  },
+  {
+    "method": "POST",
     "operationId": "orders.ship",
     "path": "/v1/orders/{id}/ship",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "orders.updateDetails",
+    "path": "/v1/orders/{id}",
   },
   {
     "method": "POST",
@@ -3288,6 +3853,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/post-snippets",
   },
   {
+    "method": "PUT",
+    "operationId": "postSnippets.setDefault",
+    "path": "/v1/post-snippets/default",
+  },
+  {
     "method": "PATCH",
     "operationId": "postSnippets.update",
     "path": "/v1/post-snippets/{id}",
@@ -3658,6 +4228,21 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/response-sla",
   },
   {
+    "method": "GET",
+    "operationId": "reviews.get",
+    "path": "/v1/reviews/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "reviews.list",
+    "path": "/v1/reviews",
+  },
+  {
+    "method": "POST",
+    "operationId": "reviews.reply",
+    "path": "/v1/reviews/{id}/reply",
+  },
+  {
     "method": "POST",
     "operationId": "savedReplies.create",
     "path": "/v1/saved-replies",
@@ -3769,6 +4354,26 @@ exports[`public API spec — operation naming guard > operation list (operationI
   },
   {
     "method": "POST",
+    "operationId": "smsChannels.connectTwilio",
+    "path": "/v1/sms-channels/twilio",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "smsChannels.disconnect",
+    "path": "/v1/sms-channels/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "smsChannels.list",
+    "path": "/v1/sms-channels",
+  },
+  {
+    "method": "POST",
+    "operationId": "smsChannels.listTwilioNumbers",
+    "path": "/v1/sms-channels/twilio/numbers",
+  },
+  {
+    "method": "POST",
     "operationId": "smtpIntegrations.create",
     "path": "/v1/smtp-integrations",
   },
@@ -3843,6 +4448,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/posts",
   },
   {
+    "method": "POST",
+    "operationId": "socialPosts.createAiSeries",
+    "path": "/v1/posts/ai/series",
+  },
+  {
     "method": "DELETE",
     "operationId": "socialPosts.delete",
     "path": "/v1/posts/{id}",
@@ -3851,6 +4461,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "method": "POST",
     "operationId": "socialPosts.duplicate",
     "path": "/v1/posts/{id}/duplicate",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "socialPosts.endAiSeries",
+    "path": "/v1/posts/ai/series/{id}",
   },
   {
     "method": "DELETE",
@@ -3864,6 +4479,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
   },
   {
     "method": "GET",
+    "operationId": "socialPosts.getAiSeries",
+    "path": "/v1/posts/ai/series/{id}",
+  },
+  {
+    "method": "GET",
     "operationId": "socialPosts.getMetrics",
     "path": "/v1/posts/{id}/metrics",
   },
@@ -3874,8 +4494,28 @@ exports[`public API spec — operation naming guard > operation list (operationI
   },
   {
     "method": "GET",
+    "operationId": "socialPosts.listAiSeries",
+    "path": "/v1/posts/ai/series",
+  },
+  {
+    "method": "GET",
+    "operationId": "socialPosts.listAiSeriesRuns",
+    "path": "/v1/posts/ai/series/{id}/runs",
+  },
+  {
+    "method": "GET",
+    "operationId": "socialPosts.listAwaitingApprovalSocialPosts",
+    "path": "/v1/posts/ai/waiting",
+  },
+  {
+    "method": "GET",
     "operationId": "socialPosts.listOccurrences",
     "path": "/v1/posts/{id}/recurrence/occurrences",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPosts.pauseAiSeries",
+    "path": "/v1/posts/ai/series/{id}/pause",
   },
   {
     "method": "POST",
@@ -3914,6 +4554,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
   },
   {
     "method": "POST",
+    "operationId": "socialPosts.resumeAiSeries",
+    "path": "/v1/posts/ai/series/{id}/resume",
+  },
+  {
+    "method": "POST",
     "operationId": "socialPosts.resumeRecurrence",
     "path": "/v1/posts/{id}/recurrence/resume",
   },
@@ -3943,14 +4588,174 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/posts/{id}",
   },
   {
+    "method": "PATCH",
+    "operationId": "socialPosts.updateAiSeries",
+    "path": "/v1/posts/ai/series/{id}",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "socialPosts.updateAiStudio",
+    "path": "/v1/posts/{id}/ai-studio",
+  },
+  {
     "method": "POST",
     "operationId": "socialPosts.validate",
     "path": "/v1/posts/validate",
   },
   {
     "method": "POST",
+    "operationId": "socialPostsAi.assistant",
+    "path": "/v1/posts/ai/assistant",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.autoDraft",
+    "path": "/v1/posts/ai/auto-draft",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.cancelMedia",
+    "path": "/v1/posts/ai/media/{id}/cancel",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.createDraftPost",
+    "path": "/v1/posts/ai/draft-post",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.createMedia",
+    "path": "/v1/posts/ai/media",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.createPlan",
+    "path": "/v1/posts/ai/plans",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "socialPostsAi.deleteOccasion",
+    "path": "/v1/posts/ai/occasions/{id}",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.draftFromIdea",
+    "path": "/v1/posts/ai/draft",
+  },
+  {
+    "method": "POST",
     "operationId": "socialPostsAi.generate",
     "path": "/v1/posts/ai/generate",
+  },
+  {
+    "method": "GET",
+    "operationId": "socialPostsAi.getAiChoices",
+    "path": "/v1/posts/ai/choices",
+  },
+  {
+    "method": "GET",
+    "operationId": "socialPostsAi.getMedia",
+    "path": "/v1/posts/ai/media/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "socialPostsAi.getPageProfile",
+    "path": "/v1/posts/ai/page-profile",
+  },
+  {
+    "method": "GET",
+    "operationId": "socialPostsAi.getPlan",
+    "path": "/v1/posts/ai/plans/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "socialPostsAi.getStatus",
+    "path": "/v1/posts/ai/status",
+  },
+  {
+    "method": "GET",
+    "operationId": "socialPostsAi.listOccasions",
+    "path": "/v1/posts/ai/occasions",
+  },
+  {
+    "method": "GET",
+    "operationId": "socialPostsAi.listPlans",
+    "path": "/v1/posts/ai/plans",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.rebuildPageProfile",
+    "path": "/v1/posts/ai/page-profile/rebuild",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.replacePlanItem",
+    "path": "/v1/posts/ai/plans/{id}/items/{itemId}/replace",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.research",
+    "path": "/v1/posts/ai/research",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.restorePlanItem",
+    "path": "/v1/posts/ai/plans/{id}/items/{itemId}/restore",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.reviewDraft",
+    "path": "/v1/posts/ai/review",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.saveOccasion",
+    "path": "/v1/posts/ai/occasions",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.skipPlanItem",
+    "path": "/v1/posts/ai/plans/{id}/items/{itemId}/skip",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.startPlanDrafts",
+    "path": "/v1/posts/ai/plans/{id}/drafts",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.suggestCarousel",
+    "path": "/v1/posts/ai/carousel",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.suggestIdeas",
+    "path": "/v1/posts/ai/ideas",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.suggestOpenings",
+    "path": "/v1/posts/ai/openings",
+  },
+  {
+    "method": "GET",
+    "operationId": "socialPostsAi.suggestTimes",
+    "path": "/v1/posts/ai/time-suggestions",
+  },
+  {
+    "method": "PUT",
+    "operationId": "socialPostsAi.updateAiChoices",
+    "path": "/v1/posts/ai/choices",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "socialPostsAi.updatePageProfile",
+    "path": "/v1/posts/ai/page-profile",
+  },
+  {
+    "method": "POST",
+    "operationId": "socialPostsAi.writeVideoPrompt",
+    "path": "/v1/posts/ai/video-prompt",
   },
   {
     "method": "POST",
@@ -4268,6 +5073,36 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/tiktok-comments/{id}",
   },
   {
+    "method": "POST",
+    "operationId": "tiktokEvents.connect",
+    "path": "/v1/tiktok-events/connection",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "tiktokEvents.disconnect",
+    "path": "/v1/tiktok-events/connection",
+  },
+  {
+    "method": "GET",
+    "operationId": "tiktokEvents.getConnection",
+    "path": "/v1/tiktok-events/connection",
+  },
+  {
+    "method": "GET",
+    "operationId": "tiktokEvents.listEvents",
+    "path": "/v1/tiktok-events/events",
+  },
+  {
+    "method": "POST",
+    "operationId": "tiktokEvents.sendTestEvent",
+    "path": "/v1/tiktok-events/test-event",
+  },
+  {
+    "method": "PATCH",
+    "operationId": "tiktokEvents.update",
+    "path": "/v1/tiktok-events/connection",
+  },
+  {
     "method": "GET",
     "operationId": "token.get",
     "path": "/v1/token",
@@ -4364,6 +5199,41 @@ exports[`public API spec — operation naming guard > operation list (operationI
   },
   {
     "method": "POST",
+    "operationId": "voiceChannels.connectAudioCodes",
+    "path": "/v1/voice-channels/audiocodes",
+  },
+  {
+    "method": "POST",
+    "operationId": "voiceChannels.connectTwilio",
+    "path": "/v1/voice-channels/twilio",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "voiceChannels.disconnect",
+    "path": "/v1/voice-channels/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "voiceChannels.getAudioCodesEndpoint",
+    "path": "/v1/voice-channels/audiocodes/endpoint",
+  },
+  {
+    "method": "GET",
+    "operationId": "voiceChannels.list",
+    "path": "/v1/voice-channels",
+  },
+  {
+    "method": "POST",
+    "operationId": "voiceChannels.listTwilioNumbers",
+    "path": "/v1/voice-channels/twilio/numbers",
+  },
+  {
+    "method": "POST",
+    "operationId": "voiceChannels.regenerateAudioCodesToken",
+    "path": "/v1/voice-channels/audiocodes/token",
+  },
+  {
+    "method": "POST",
     "operationId": "webchats.create",
     "path": "/v1/webchats",
   },
@@ -4456,6 +5326,11 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "method": "GET",
     "operationId": "whatsappCalls.listSummaryProviders",
     "path": "/v1/whatsapp/calls/summary-providers",
+  },
+  {
+    "method": "PUT",
+    "operationId": "whatsappChannels.connectCustomCapi",
+    "path": "/v1/whatsapp-channels/{id}/capi/custom-connection",
   },
   {
     "method": "DELETE",
@@ -4653,6 +5528,31 @@ exports[`public API spec — operation naming guard > operation list (operationI
     "path": "/v1/members",
   },
   {
+    "method": "POST",
+    "operationId": "workspaces.create",
+    "path": "/v1/workspaces",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "workspaces.delete",
+    "path": "/v1/workspaces/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "workspaces.get",
+    "path": "/v1/workspaces/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "workspaces.list",
+    "path": "/v1/workspaces",
+  },
+  {
+    "method": "PUT",
+    "operationId": "workspaces.rename",
+    "path": "/v1/workspaces/{id}",
+  },
+  {
     "method": "GET",
     "operationId": "workspaceSettings.get",
     "path": "/v1/workspace/settings",
@@ -4669,13 +5569,93 @@ exports[`public API spec — operation naming guard > operation list (operationI
   },
   {
     "method": "GET",
+    "operationId": "zaloChannels.getZnsTemplate",
+    "path": "/v1/zalo-channels/{id}/zns-templates/{templateId}",
+  },
+  {
+    "method": "GET",
     "operationId": "zaloChannels.list",
     "path": "/v1/zalo-channels",
+  },
+  {
+    "method": "GET",
+    "operationId": "zaloChannels.listZnsTemplates",
+    "path": "/v1/zalo-channels/{id}/zns-templates",
   },
   {
     "method": "PATCH",
     "operationId": "zaloChannels.updateTagSync",
     "path": "/v1/zalo-channels/{id}/tag-sync",
+  },
+  {
+    "method": "POST",
+    "operationId": "zaloPersonal.cancelQrLogin",
+    "path": "/v1/zalo-personal/qr-logins/{id}/cancel",
+  },
+  {
+    "method": "DELETE",
+    "operationId": "zaloPersonal.delete",
+    "path": "/v1/zalo-personal/{id}",
+  },
+  {
+    "method": "POST",
+    "operationId": "zaloPersonal.findUser",
+    "path": "/v1/zalo-personal/{id}/find-user",
+  },
+  {
+    "method": "GET",
+    "operationId": "zaloPersonal.get",
+    "path": "/v1/zalo-personal/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "zaloPersonal.getHistorySync",
+    "path": "/v1/zalo-personal/{id}/history-sync",
+  },
+  {
+    "method": "GET",
+    "operationId": "zaloPersonal.getQrLogin",
+    "path": "/v1/zalo-personal/qr-logins/{id}",
+  },
+  {
+    "method": "GET",
+    "operationId": "zaloPersonal.list",
+    "path": "/v1/zalo-personal",
+  },
+  {
+    "method": "POST",
+    "operationId": "zaloPersonal.reconnect",
+    "path": "/v1/zalo-personal/{id}/reconnect",
+  },
+  {
+    "method": "POST",
+    "operationId": "zaloPersonal.sendFriendRequest",
+    "path": "/v1/zalo-personal/{id}/friend-requests",
+  },
+  {
+    "method": "PUT",
+    "operationId": "zaloPersonal.setHistorySync",
+    "path": "/v1/zalo-personal/{id}/history-sync",
+  },
+  {
+    "method": "PUT",
+    "operationId": "zaloPersonal.setProxy",
+    "path": "/v1/zalo-personal/{id}/proxy",
+  },
+  {
+    "method": "PUT",
+    "operationId": "zaloPersonal.setProxyRetry",
+    "path": "/v1/zalo-personal/{id}/proxy-retry",
+  },
+  {
+    "method": "POST",
+    "operationId": "zaloPersonal.startQrLogin",
+    "path": "/v1/zalo-personal/qr-logins",
+  },
+  {
+    "method": "POST",
+    "operationId": "zaloPersonal.testProxy",
+    "path": "/v1/zalo-personal/proxy-tests",
   },
 ]
 `;

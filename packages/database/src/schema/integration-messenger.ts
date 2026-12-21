@@ -2,6 +2,7 @@ import type { EncryptedData } from "@chatbotx.io/encryption"
 import { sql } from "drizzle-orm"
 import {
   boolean,
+  foreignKey,
   index,
   jsonb,
   pgTable,
@@ -16,10 +17,15 @@ import type {
   MessengerPersona,
 } from "../partials/integration-messenger"
 import {
+  metaCapiBusinessIdColumn,
+  metaCapiSetupAuditColumns,
+} from "../partials/meta-capi-setup"
+import {
   bigintAsString,
   sharedColumns,
   timestampConfig,
 } from "../partials/shared"
+import { userModel } from "./auth-user"
 import { flowModel } from "./flow"
 import { inboxModel } from "./inbox"
 import { workspaceModel } from "./workspace"
@@ -54,6 +60,14 @@ export const integrationMessengerModel = pgTable(
     personaId: text(),
     coexistEnabled: boolean().notNull().default(false),
     coexistAiReadsSyncedHistory: boolean().notNull().default(false),
+    // Helper accounts ("nick phụ") answer and like this page's comments with
+    // their own page token — see `FacebookPageHelperAccount`.
+    commentHelperEnabled: boolean().notNull().default(false),
+    // Also use them for comment replies typed in the Inbox (never for DMs).
+    commentHelperForInboxReplies: boolean().notNull().default(false),
+    // With no usable helper left: false = do not send (protects the admin
+    // account), true = send with the page's own token.
+    commentHelperFallbackToMainToken: boolean().notNull().default(false),
     hasCapiScope: boolean().notNull().default(false),
     capiScopeCheckedAt: timestamp(timestampConfig),
     datasetId: text(),
@@ -62,6 +76,8 @@ export const integrationMessengerModel = pgTable(
     // Meta Events Manager "test_event_code": while set, every CAPI event for
     // this integration is routed to the dataset's Test Events view.
     capiTestEventCode: text(),
+    ...metaCapiSetupAuditColumns,
+    ...metaCapiBusinessIdColumn,
     workspaceId: bigintAsString()
       .notNull()
       .references(() => workspaceModel.id, {
@@ -87,6 +103,21 @@ export const integrationMessengerModel = pgTable(
     }),
   },
   (table) => [
+    foreignKey({
+      name: "IntegrationMessenger_capiSettingsUpdatedById_User_id_fkey",
+      columns: [table.capiSettingsUpdatedById],
+      foreignColumns: [userModel.id],
+    })
+      .onDelete("set null")
+      .onUpdate("cascade"),
+    index("IntegrationMessenger_capiSettingsUpdatedById_idx")
+      .on(table.capiSettingsUpdatedById)
+      .where(sql`${table.capiSettingsUpdatedById} IS NOT NULL`),
+    // The Meta ads grant holder check finds Lead Ads Pages by the Facebook user
+    // that authorized the Messenger integration.
+    index("IntegrationMessenger_userInfoUserId_idx")
+      .using("btree", sql`(${table.userInfo}->>'userId')`)
+      .where(sql`${table.userInfo} IS NOT NULL`),
     index("IntegrationMessenger_workspaceId_idx").using(
       "btree",
       table.workspaceId.asc().nullsLast(),

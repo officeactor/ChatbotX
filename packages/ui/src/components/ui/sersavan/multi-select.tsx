@@ -903,12 +903,21 @@ export const MultiSelect = React.forwardRef<MultiSelectRef, MultiSelectProps>(
                 ref={buttonRef}
                 {...props}
                 aria-controls={isPopoverOpen ? listboxId : undefined}
-                aria-describedby={`${triggerDescriptionId} ${selectedCountId}`}
+                aria-describedby={[
+                  triggerDescriptionId,
+                  selectedCountId,
+                  props["aria-describedby"],
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
                 aria-expanded={isPopoverOpen}
                 aria-haspopup="listbox"
-                aria-label={`Multi-select: ${selectedValues.length} of ${
-                  getAllOptions().length
-                } options selected. ${placeholder}`}
+                aria-label={
+                  props["aria-label"] ??
+                  `Multi-select: ${selectedValues.length} of ${
+                    getAllOptions().length
+                  } options selected. ${placeholder}`
+                }
                 className={cn(
                   "flex h-auto min-h-9 items-center justify-between rounded-md border bg-inherit p-1 hover:bg-inherit [&_svg]:pointer-events-auto",
                   autoSize ? "w-auto" : "w-full",
@@ -1025,11 +1034,12 @@ export const MultiSelect = React.forwardRef<MultiSelectRef, MultiSelectProps>(
                                 role="button"
                                 tabIndex={0}
                               >
+                                {/* `size-*`, not `h-* w-*`: the trigger button sizes every other svg to 16 px, which pushed this one off centre. */}
                                 <XCircle
                                   className={cn(
-                                    "h-3 w-3",
+                                    "size-3",
                                     responsiveSettings.compactMode &&
-                                      "h-2.5 w-2.5",
+                                      "size-2.5",
                                   )}
                                 />
                               </div>

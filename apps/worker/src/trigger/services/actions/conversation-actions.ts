@@ -1,5 +1,6 @@
 import { conversationService } from "@chatbotx.io/business"
 import baseLogger from "@chatbotx.io/logger"
+import { botPauseDurationOf } from "../../../lib/bot-pause-duration"
 import {
   succeeded,
   type TriggerActionHandler,
@@ -74,6 +75,7 @@ export const unassignConversation = mutatesConversation(({ conversation }) =>
 export const disableBot = mutatesConversation(({ context, conversation }) =>
   conversationService.disableBotState({
     workspaceId: context.workspaceId,
+    botPauseReason: "trigger",
     conversations: [conversation],
     triggerContext: triggerContext("disableBot"),
   }),
@@ -91,6 +93,8 @@ export const transferConversationToHuman = mutatesConversation(
   async ({ context, conversation }) => {
     await conversationService.disableBotState({
       workspaceId: context.workspaceId,
+      botPauseReason: "trigger",
+      botPauseDuration: botPauseDurationOf(context.action.botPauseDuration),
       conversations: [conversation],
       triggerContext: triggerContext("transferConversationToHuman"),
     })

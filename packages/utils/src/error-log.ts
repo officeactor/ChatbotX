@@ -98,10 +98,13 @@ export const errorLogProviderLabels = {
   smtp: "Email",
   telegram: "Telegram",
   line: "LINE",
+  zaloPersonal: "Zalo Personal",
   instagram: "Instagram",
   threads: "Threads",
   tiktok: "TikTok",
   api: "API",
+  voice: "Voice",
+  sms: "SMS",
   // meta platform surfaces
   "meta-catalog": "Meta catalog",
   "meta-conversions": "Meta conversions",

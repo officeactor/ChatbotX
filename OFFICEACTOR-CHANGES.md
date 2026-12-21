@@ -6,7 +6,7 @@ lists every change the fork makes to ChatbotX, so upstream releases of
 conflicts. The integration itself is described in `CHATBOTX.md` of the
 OfficeActor repository (`officeactor/frontend-2.0`).
 
-Upstream release: `v1.24.0` (`544292b2190f8682e390559dcaebf317ca2f16b3`)
+Upstream release: `v2.1.0` (`1c215643fe468f527638c191b264e1517e503cb6`)
 
 Update this line with every merged release. OfficeActor's test
 `scripts/tests/chatbotxFork.test.js` compares the fork against this commit.

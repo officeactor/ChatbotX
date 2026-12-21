@@ -116,6 +116,16 @@ export const INBOUND_WEBHOOK_CHANNEL_SPECS: Record<
     channelUserId: null,
     creationIdentities: ["email"],
   },
+  voice: {
+    inboxIdentifiers: noInboxIdentifiers,
+    channelUserId: null,
+    creationIdentities: ["phone"],
+  },
+  sms: {
+    inboxIdentifiers: noInboxIdentifiers,
+    channelUserId: null,
+    creationIdentities: ["phone"],
+  },
   api: {
     inboxIdentifiers: noInboxIdentifiers,
     channelUserId: { kind: "apiSourceId", examplePath: "$.contact.id" },
@@ -179,6 +189,14 @@ export const INBOUND_WEBHOOK_CHANNEL_SPECS: Record<
         examplePath: "$.oa_id",
       },
     ],
+    channelUserId: { kind: "zaloUserId", examplePath: "$.user_id" },
+    creationIdentities: ["channelUserId"],
+  },
+  // A personal Zalo inbox is never resolved from a payload (its `sourceId`
+  // is the account's own uid, which no third party sends); the contact is the
+  // other person's Zalo uid.
+  zaloPersonal: {
+    inboxIdentifiers: noInboxIdentifiers,
     channelUserId: { kind: "zaloUserId", examplePath: "$.user_id" },
     creationIdentities: ["channelUserId"],
   },

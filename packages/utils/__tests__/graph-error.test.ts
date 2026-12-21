@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest"
 import {
   formatGraphErrorMessage,
-  isGraphAppNotInstalled,
+  isGraphNothingToUnsubscribe,
+  isGraphReadPermissionError,
 } from "../src/graph-error"
 
 describe("formatGraphErrorMessage", () => {
@@ -111,18 +112,61 @@ describe("formatGraphErrorMessage", () => {
   })
 })
 
-describe("isGraphAppNotInstalled", () => {
+describe("isGraphNothingToUnsubscribe", () => {
   it("needs both code 100 and Meta's sentence", () => {
     const message = "(#100) App is not installed: 123"
 
-    expect(isGraphAppNotInstalled({ code: 100, message })).toBe(true)
-    expect(isGraphAppNotInstalled({ code: 200, message })).toBe(false)
+    expect(isGraphNothingToUnsubscribe({ code: 100, message })).toBe(true)
+    expect(isGraphNothingToUnsubscribe({ code: 200, message })).toBe(false)
     expect(
-      isGraphAppNotInstalled({
+      isGraphNothingToUnsubscribe({
         code: 100,
         message: "(#100) Invalid parameter",
       }),
     ).toBe(false)
-    expect(isGraphAppNotInstalled({ code: 100 })).toBe(false)
+    expect(isGraphNothingToUnsubscribe({ code: 100 })).toBe(false)
+  })
+
+  it("matches an app that is no longer subscribed to the account", () => {
+    const message = "(#100) App is not subscribed to the user: 123"
+
+    expect(isGraphNothingToUnsubscribe({ code: 100, message })).toBe(true)
+    expect(isGraphNothingToUnsubscribe({ code: 200, message })).toBe(false)
+  })
+})
+
+describe("isGraphReadPermissionError", () => {
+  it.each([
+    [10, undefined],
+    [200, undefined],
+    [210, 1234],
+    [299, undefined],
+    ["200", null],
+  ])("code %s is a missing read permission", (code, subCode) => {
+    expect(isGraphReadPermissionError({ code, subCode })).toBe(true)
+  })
+
+  it.each([
+    [341, "application limit, temporary"],
+    [368, "temporary policy block"],
+    [25, "account restricted"],
+    [190, "expired token"],
+    [4, "rate limit"],
+    [2, "service error"],
+    [3, "capability, not decided as a read permission"],
+    [300, "outside the permission range"],
+    [-1, "no code"],
+  ])("code %s (%s) is not", (code) => {
+    expect(isGraphReadPermissionError({ code })).toBe(false)
+  })
+
+  it("code 200 with the opted-out subcode is a send-path state, not a permission", () => {
+    expect(isGraphReadPermissionError({ code: 200, subCode: 1_545_041 })).toBe(
+      false,
+    )
+  })
+
+  it("no code at all is not", () => {
+    expect(isGraphReadPermissionError({})).toBe(false)
   })
 })

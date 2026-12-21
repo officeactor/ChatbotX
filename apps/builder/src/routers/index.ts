@@ -22,6 +22,11 @@ export const router = {
       default: m.googleAdsAPI,
     })),
   ),
+  zaloPersonalAPI: lazy(() =>
+    import("@/features/integration-zalo-personal/api").then((m) => ({
+      default: m.zaloPersonalAPI,
+    })),
+  ),
   appointmentCalendarsAPI: lazy(() =>
     import("@/features/appointment-calendars/api").then((m) => ({
       default: m.appointmentCalendarsAPI,
@@ -55,6 +60,11 @@ export const router = {
   broadcastAPIs: lazy(() =>
     import("@/features/broadcasts/api").then((m) => ({
       default: m.broadcastAPIs,
+    })),
+  ),
+  conversionsAPI: lazy(() =>
+    import("@/features/conversions/api").then((m) => ({
+      default: m.conversionsAPI,
     })),
   ),
   conversationsAPI: lazy(() =>
@@ -169,6 +179,11 @@ export const router = {
       default: m.aiHandoverAPIs,
     })),
   ),
+  metaBusinessAgentAPIs: lazy(() =>
+    import("@/features/meta-business-agent/api").then((m) => ({
+      default: m.metaBusinessAgentAPIs,
+    })),
+  ),
   channelPostAPIs: lazy(() =>
     import("@/features/channel-posts/api").then((m) => ({
       default: m.channelPostAPIs,
@@ -177,6 +192,21 @@ export const router = {
   socialPostsAPIs: lazy(() =>
     import("@/features/social-posts/api/private").then((m) => ({
       default: m.socialPostsAPIs,
+    })),
+  ),
+  socialPostsApprovalAPIs: lazy(() =>
+    import("@/features/social-posts/api/approval-private").then((m) => ({
+      default: m.socialPostsApprovalAPIs,
+    })),
+  ),
+  socialPostsAiSeriesAPIs: lazy(() =>
+    import("@/features/social-posts/api/ai-series-private").then((m) => ({
+      default: m.socialPostsAiSeriesAPIs,
+    })),
+  ),
+  elevenlabsAPIs: lazy(() =>
+    import("@/features/integration-elevenlabs/api/private").then((m) => ({
+      default: m.elevenlabsAPIs,
     })),
   ),
   socialPostsAiAPIs: lazy(() =>
@@ -282,6 +312,16 @@ export const router = {
   integrationWhatsappAPIs: lazy(() =>
     import("@/features/integration-whatsapp/api").then((m) => ({
       default: m.integrationWhatsappAPIs,
+    })),
+  ),
+  sms: lazy(() =>
+    import("@/features/integration-sms/api").then((m) => ({
+      default: m.smsAPIs,
+    })),
+  ),
+  voice: lazy(() =>
+    import("@/features/integration-voice/api").then((m) => ({
+      default: m.voiceAPIs,
     })),
   ),
   whatsappMessageTemplateAPIs: lazy(() =>
@@ -400,6 +440,9 @@ export const router = {
     import("@/features/platform-credentials/api").then((m) => ({
       default: m.platformCredentialsAPI,
     })),
+  ),
+  ordersAPI: lazy(() =>
+    import("@/features/orders/api").then((m) => ({ default: m.ordersAPI })),
   ),
   productsAPI: lazy(() =>
     import("@/features/products/api").then((m) => ({ default: m.productsAPI })),

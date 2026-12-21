@@ -1,6 +1,21 @@
+import type {
+  AI_SERIES_ENDED_CODE,
+  AI_SERIES_LIMIT_REACHED_CODE,
+  OWN_DATES_LIMIT_CODE,
+  PLAN_DRAFTS_IN_PROGRESS_CODE,
+  PLAN_ITEM_NOT_EDITABLE_CODE,
+  PLAN_NO_FREE_SLOT_CODE,
+  PLAN_NOTHING_TO_DRAFT_CODE,
+  PLAN_START_INVALID_CODE,
+  PLAN_START_PAST_CODE,
+} from "@chatbotx.io/business"
+import { conversionsErrors } from "@chatbotx.io/business/conversions/error-table"
 import { BROADCAST_PLAN_LIMIT_CODE } from "@chatbotx.io/business/errors"
+import { metaConversionsErrors } from "@chatbotx.io/business/meta-conversions/error-table"
 import type { CONTACT_SYNC_ERROR_CODES } from "@chatbotx.io/database/partials"
 import {
+  ATTACHMENT_UPLOAD_INVALID_CODE,
+  attachmentUploadInvalidDataSchema,
   broadcastPlanLimitDataSchema,
   CHANNEL_POST_SHARE_REFUSED_CODE,
   channelPostShareRefusedDataSchema,
@@ -9,8 +24,12 @@ import {
   contactSyncMappingInvalidDataSchema,
   IMAGES_NOT_SUPPORTED_ON_CHANNEL_CODE,
   imagesNotSupportedOnChannelDataSchema,
+  MEDIA_LIBRARY_FILE_INVALID_CODE,
+  mediaLibraryFileInvalidDataSchema,
   PRODUCT_MESSAGE_UNRESOLVABLE_CODE,
   productMessageUnresolvableDataSchema,
+  REVIEW_UNAVAILABLE_CODE,
+  reviewUnavailableDataSchema,
 } from "@chatbotx.io/database/partials"
 import type { ErrorMap } from "@orpc/server"
 import { z } from "zod"
@@ -27,6 +46,33 @@ const notFound = {
   message: "Resource not found",
   status: 404,
 }
+
+type ErrorDefinition = { code: string; status: number; message: string }
+
+/**
+ * Declares failures a business module defines (a table of `{ code, status,
+ * message }`) under the code the service throws, with the status and message it
+ * throws, so the spec cannot drift from the service (oRPC treats a declared code
+ * with another status as undeclared).
+ */
+export const declareBusinessErrors = <
+  TTable extends Record<string, ErrorDefinition>,
+>(
+  table: TTable,
+  keys: readonly (keyof TTable)[],
+): ErrorMap =>
+  Object.fromEntries(
+    keys.map((key) => {
+      const { code, status, message } = table[key]
+      return [code, { message, status }]
+    }),
+  )
+
+/** A range that starts before the 13 months of raw history, or ends before it starts. */
+export const conversionRangeErrors = declareBusinessErrors(conversionsErrors, [
+  "invalidRange",
+  "rangeTooOld",
+])
 
 const businessError = {
   message: "An error occurred while processing your request",
@@ -70,11 +116,52 @@ export const imagesNotSupportedOnChannel = {
   data: imagesNotSupportedOnChannelDataSchema,
 }
 
+/**
+ * An `attachments[].uploadId` of a send cannot be used. `data.uploadId` and
+ * `data.reason` say which and why (never claimed on a refusal, except
+ * `alreadyUsed`, which is final).
+ */
+export const attachmentUploadInvalid = {
+  message: "The attachment upload cannot be sent",
+  status: 422,
+  data: attachmentUploadInvalidDataSchema,
+}
+
+/** A file registered in the Media Library that is missing, empty or over 50 MB. */
+export const mediaLibraryFileInvalid = {
+  message: "The file cannot be kept in the Media Library",
+  status: 422,
+  data: mediaLibraryFileInvalidDataSchema,
+}
+
+/** A manual or API send into a Voice conversation: a call carries no typed messages. */
+export const voiceSendNotSupported = {
+  message: "Messages can't be sent into a voice call",
+  status: 422,
+}
+
+/** A manual or API send to an SMS contact who has not opted in. */
+export const smsOptInRequired = {
+  message:
+    "This contact has not opted in to SMS. Messages and flows can't be sent to them from the Inbox or the API until an automation opts them in, such as a flow with the Set SMS Opt-In step triggered by their own text or run on another channel.",
+  status: 422,
+}
+
+/** A manual or API send with an attachment into an SMS conversation. */
+export const smsAttachmentsNotSupported = {
+  message:
+    "SMS can only send text. Remove the attachment and send the text alone.",
+  status: 422,
+}
+
 export const STRUCTURED_ERROR_CODES: ReadonlySet<string> = new Set([
   BROADCAST_PLAN_LIMIT_CODE,
+  REVIEW_UNAVAILABLE_CODE,
   PRODUCT_MESSAGE_UNRESOLVABLE_CODE,
   CHANNEL_POST_SHARE_REFUSED_CODE,
   IMAGES_NOT_SUPPORTED_ON_CHANNEL_CODE,
+  ATTACHMENT_UPLOAD_INVALID_CODE,
+  MEDIA_LIBRARY_FILE_INVALID_CODE,
   // Literals checked against the code table at compile time only: no
   // module-scope read of a value a narrow test mock may leave out.
   "contactSyncMappingInvalid" satisfies ContactSyncErrorCodes["mappingInvalid"],
@@ -83,6 +170,22 @@ export const STRUCTURED_ERROR_CODES: ReadonlySet<string> = new Set([
   "translationNotSent" satisfies typeof TRANSLATION_NOT_SENT_CODE,
   "feedNotParseable",
   "templateInvalid",
+  // A refused retry or resend carries the stable `data.reason`.
+  "notRetryable" satisfies typeof metaConversionsErrors.notRetryable.code,
+  // A refused sample row of an import carries its outcome and the stable code of why.
+  "conversionImportSampleRowRefused",
+  "mediaJobInProgress",
+  "aiVideoDailyLimit",
+  "aiVideoDisabled",
+  "aiVideoNotConnected",
+  // A refused "publish now" lists the files still being optimized in `data.fileIds`.
+  "mediaProcessing",
+  "pageProfileRebuildTooSoon",
+  "mediaKindUnavailable",
+  "aiNotConnected",
+  "factsChanged",
+  "approvalRequired",
+  "aiSeriesLimitReached" satisfies typeof AI_SERIES_LIMIT_REACHED_CODE,
 ])
 
 /**
@@ -202,10 +305,10 @@ export const possibleErrorsOnFindingResource = {
   businessError,
 } satisfies ErrorMap
 
-/** Refused when the owner has no message left (a download or a publish consumes one). */
+/** Refused when the owner has fewer messages left than the action costs (a download 1, a publish 50 per page). */
 const postMessageQuotaExceeded = {
   message:
-    "The message quota of this account is used up. Upgrade the plan or wait for the next billing period.",
+    "This account does not have enough messages left for this action. Upgrade the plan or wait for the next billing period.",
   status: 429,
 }
 
@@ -288,6 +391,113 @@ export const possibleErrorsOnMutatingResource = {
   ...possibleIdempotencyErrors,
 } satisfies ErrorMap
 
+/** Zalo ZNS templates: an OA Zalo refuses ZNS for answers `permission: "denied"`. */
+export const possibleErrorsOnListingZnsTemplates = {
+  ...possibleErrorsOnListingResource,
+  // An id that is not a Zalo channel of the workspace.
+  notFound,
+} satisfies ErrorMap
+
+/** Order confirmation templates: a bad entry is a 422 naming it. */
+export const possibleErrorsOnSettingOrderMessageTemplates = {
+  ...possibleErrorsOnMutatingResource,
+} satisfies ErrorMap
+
+/** TikTok Events reads. */
+export const possibleErrorsOnReadingTiktokEvents = {
+  ...possibleErrorsOnListingResource,
+} satisfies ErrorMap
+
+/** TikTok Events writes: TikTok must accept the token for the pixel. */
+export const possibleErrorsOnMutatingTiktokEvents = {
+  ...possibleErrorsOnMutatingResource,
+  tiktokPermissionDenied: {
+    message:
+      "TikTok refused the access token for this pixel; generate a new one in Events Manager",
+    status: 422,
+  },
+} satisfies ErrorMap
+
+/** Messenger comment helper connect link: the page already holds its limit of helper accounts. */
+export const possibleErrorsOnStartingCommentHelperConnect = {
+  ...possibleErrorsOnMutatingResource,
+  helperAccountLimitReached: {
+    message:
+      "The page already has the most helper accounts it may hold; remove one first",
+    status: 400,
+  },
+} satisfies ErrorMap
+
+/** `conversations.markOrder` / `unmarkOrder`: only a comment conversation carries the mark (`orderMarkNotSupportedException`). */
+export const possibleErrorsOnMarkingOrder = {
+  ...possibleErrorsOnMutatingResource,
+  orderMarkNotSupported: {
+    message: "Only a comment conversation can be marked as an order created",
+    status: 422,
+  },
+} satisfies ErrorMap
+
+/** A review conversation refuses every action but a public reply (`reviewActionNotSupportedException`). */
+export const reviewActionNotSupported = {
+  message: "This action is not supported in a review conversation",
+  status: 422,
+}
+
+/** A review cannot be replied to; `data.reason` says why (`reviewUnavailableException`). */
+export const reviewUnavailable = {
+  message: "The review cannot be replied to",
+  status: 409,
+  data: reviewUnavailableDataSchema,
+}
+
+/** The conversation's contact inbox is not the review's inbox (`reviewInboxMismatchException`). */
+export const reviewInboxMismatch = {
+  message: "The inbox does not match the inbox of this review",
+  status: 422,
+}
+
+/** `messages.create` into a review conversation: guards of `createOutgoing`. */
+export const possibleErrorsOnReviewReply = {
+  reviewActionNotSupported,
+  reviewUnavailable,
+  reviewInboxMismatch,
+  reviewReplyTargetRequired: {
+    message:
+      "A reply in a review conversation must name the message it answers",
+    status: 422,
+  },
+  reviewReplyTargetInvalid: {
+    message:
+      "The message to reply to is not a comment of this review conversation",
+    status: 422,
+  },
+} satisfies ErrorMap
+
+/** `reviews.reply`: the review is missing, removed, disconnected or has no message to answer; every guard of `createOutgoing` still applies to the queued reply. */
+export const possibleErrorsOnReplyingToReview = {
+  ...possibleErrorsOnCreatingResource,
+  notFound,
+  ...possibleErrorsOnReviewReply,
+  [IMAGES_NOT_SUPPORTED_ON_CHANNEL_CODE]: imagesNotSupportedOnChannel,
+} satisfies ErrorMap
+
+/** `messages.delete` / `edit` / `changeAttributes` on a message of a review conversation the provider owns (the review message; an incoming comment's text; our own reply's like or hide). */
+export const possibleErrorsOnModeratingReviewMessage = {
+  reviewMessageNotModeratable: {
+    message: "This message of a review conversation cannot be changed",
+    status: 422,
+  },
+} satisfies ErrorMap
+
+/** `conversations.syncMessages`: a second sync of the same inbox is refused while one runs. */
+export const possibleErrorsOnSyncingMessages = {
+  ...possibleErrorsOnMutatingResource,
+  messageSyncInProgress: {
+    message: "The messages of this conversation are already syncing",
+    status: 409,
+  },
+} satisfies ErrorMap
+
 /** A post topic name is unique per workspace: `postTopicService` answers `topicNameTaken`. */
 const topicNameTaken = {
   topicNameTaken: {
@@ -314,17 +524,14 @@ const workspaceBlockedError = {
   },
 } satisfies ErrorMap
 
-/** Writing post text with AI: `generatePostText` answers these codes. */
-export const possibleErrorsOnGeneratingPostText = {
+/** What every paid Posts AI call can answer; the guard and the provider map onto these codes. */
+const postAiCallErrors = {
   businessError,
   ...workspaceBlockedError,
   ...possibleIdempotencyErrors,
-  aiModelNotChosen: {
-    message: "Choose an AI integration and model to write with AI",
-    status: 409,
-  },
   aiNeedsReconfiguration: {
-    message: "The chosen AI integration is missing, disabled or invalid",
+    message:
+      "The AI integration was refused: it is missing or disabled, its key is invalid, or its account has no credit or reached a spend limit",
     status: 409,
   },
   aiRequestInProgress: {
@@ -336,9 +543,245 @@ export const possibleErrorsOnGeneratingPostText = {
     status: 422,
   },
   aiRateLimited: { message: "Too many AI writing requests", status: 429 },
+  aiDailyLimitReached: {
+    message: "The AI limit for today is reached",
+    status: 429,
+  },
   aiTimeout: { message: "The AI model did not answer in time", status: 504 },
   aiProviderError: { message: "The AI provider failed", status: 502 },
   aiEmptyOutput: { message: "The AI model returned no text", status: 502 },
+} satisfies ErrorMap
+
+const fixDataSchema = z.object({
+  fix: z.string().describe("What the caller can do next."),
+  url: z
+    .string()
+    .optional()
+    .describe(
+      "The page in the app that fixes it, such as Settings > Integrations.",
+    ),
+})
+
+/** `DestinationChoiceError` (`toKnownOrpcError` emits `data`): the destinations the caller can name instead. */
+const destinationChoiceDataSchema = fixDataSchema.extend({
+  options: z
+    .array(
+      z.object({
+        channel: z.string().describe("The channel, such as `facebook`."),
+        id: z.string().describe("Send this id to pick the destination."),
+        name: z.string(),
+      }),
+    )
+    .describe(
+      "The destinations to choose from: the ones that share the name, or every connected one.",
+    ),
+})
+
+/** Choosing where a post goes: `resolveDestinations` answers these codes, each with a `fix`. */
+const destinationChoiceErrors = {
+  notFound,
+  destinationAmbiguous: {
+    message: "More than one destination has this name",
+    status: 422,
+    data: destinationChoiceDataSchema,
+  },
+  destinationUnmatched: {
+    message: "No destination matches this name",
+    status: 422,
+    data: destinationChoiceDataSchema,
+  },
+  noDestinationReady: {
+    message: "No destination is ready to publish",
+    status: 422,
+    data: destinationChoiceDataSchema,
+  },
+} satisfies ErrorMap
+
+const aiNotConnectedError = {
+  aiNotConnected: {
+    message: "No AI integration is connected",
+    status: 409,
+    data: fixDataSchema,
+  },
+} satisfies ErrorMap
+
+/** Writing post text with AI: `generatePostText` answers these codes. */
+export const possibleErrorsOnGeneratingPostText = {
+  ...postAiCallErrors,
+  ...aiNotConnectedError,
+} satisfies ErrorMap
+
+/** The AI studio's model calls (ideas, openings, drafts, auto draft, the one-call draft post). */
+export const possibleErrorsOnStudioAi = {
+  ...postAiCallErrors,
+  ...destinationChoiceErrors,
+  ...aiNotConnectedError,
+} satisfies ErrorMap
+
+/** `research`: the AI in use has no web search of its own (OpenAI, Claude and Gemini do). */
+export const possibleErrorsOnResearch = {
+  ...possibleErrorsOnStudioAi,
+  researchUnavailable: {
+    message:
+      "The AI in use cannot search the web; choose an OpenAI, Claude or Gemini model for writing",
+    status: 409,
+  },
+} satisfies ErrorMap
+
+/** `createDraftPost`: without `prompt`, the page has too little for the AI to choose a topic. */
+export const possibleErrorsOnCreatingDraftPost = {
+  ...possibleErrorsOnStudioAi,
+  needsBusinessDescription: {
+    message:
+      "The page has too little information for the AI to choose a topic: send a prompt, or describe what the business sells",
+    status: 422,
+  },
+} satisfies ErrorMap
+
+/** What a content plan answers when a line or the plan cannot change: `socialPostPlanService` raises these codes. */
+const planConflictErrors = {
+  planDraftsInProgress: {
+    message: "Drafts are already being written for a plan of this workspace",
+    status: 409,
+  },
+  planItemNotEditable: {
+    message: "This line is being written or was already drafted",
+    status: 409,
+  },
+  planNoFreeSlot: {
+    message: "No posting time is free in this period",
+    status: 422,
+  },
+  planNothingToDraft: {
+    message: "No line of this plan is waiting for a draft",
+    status: 422,
+  },
+  planStartInPast: {
+    message: "The start date of the plan is already over",
+    status: 422,
+  },
+  planStartInvalid: {
+    message: "The start date is not a real day, or is more than a year ahead",
+    status: 422,
+  },
+} satisfies ErrorMap &
+  // Keyed by the codes `socialPostPlanService` raises: a rename there fails here.
+  Record<
+    | typeof PLAN_DRAFTS_IN_PROGRESS_CODE
+    | typeof PLAN_ITEM_NOT_EDITABLE_CODE
+    | typeof PLAN_NO_FREE_SLOT_CODE
+    | typeof PLAN_NOTHING_TO_DRAFT_CODE
+    | typeof PLAN_START_INVALID_CODE
+    | typeof PLAN_START_PAST_CODE,
+    unknown
+  >
+
+/** Adding an own date: the workspace keeps at most 50 (`workspaceOccasionService`). */
+export const possibleErrorsOnSavingOccasion = {
+  ...possibleErrorsOnMutatingResource,
+  ownDatesLimitReached: {
+    message: "The workspace already has the most own dates it may keep",
+    status: 409,
+  },
+} satisfies ErrorMap & Record<typeof OWN_DATES_LIMIT_CODE, unknown>
+
+/** Making a plan, or another idea for one line: the AI studio's model calls plus the plan's own conflicts. */
+export const possibleErrorsOnStudioPlan = {
+  ...possibleErrorsOnStudioAi,
+  ...planConflictErrors,
+} satisfies ErrorMap
+
+/** Changing a plan without a model call (skip a line, start the drafts). */
+export const possibleErrorsOnChangingPlan = {
+  ...possibleErrorsOnMutatingResource,
+  ...aiNotConnectedError,
+  ...planConflictErrors,
+} satisfies ErrorMap
+
+/** The AI studio's calls that need no model (times, review). */
+export const possibleErrorsOnStudioReading = {
+  businessError,
+  ...destinationChoiceErrors,
+} satisfies ErrorMap
+
+/** A page profile edit is a compare-and-set: it can lose to a rebuild three times in a row. */
+export const possibleErrorsOnUpdatingPageProfile = {
+  ...possibleErrorsOnMutatingResource,
+  pageProfileWriteConflict: {
+    message: "The page profile changed while it was saved. Try again.",
+    status: 409,
+  },
+} satisfies ErrorMap
+
+/** Reading the page again is a paid model call, so it waits 10 minutes after the last read. */
+export const possibleErrorsOnRebuildingPageProfile = {
+  ...possibleErrorsOnMutatingResource,
+  pageProfileRebuildTooSoon: {
+    message: "The page was read a moment ago.",
+    status: 429,
+    data: fixDataSchema,
+  },
+} satisfies ErrorMap
+
+/** Making a media job: `aiMediaJobService.create` answers these codes. */
+export const possibleErrorsOnCreatingMedia = {
+  notFound,
+  businessError,
+  ...workspaceBlockedError,
+  ...possibleIdempotencyErrors,
+  // The AI pictures a job will draw are counted against the Posts AI day limit when it is created.
+  aiDailyLimitReached: postAiCallErrors.aiDailyLimitReached,
+  mediaJobInProgress: {
+    message: "A job of this kind is already running for this workspace",
+    status: 409,
+    data: fixDataSchema,
+  },
+  mediaKindUnavailable: {
+    message: "This kind of media cannot be created on this server yet",
+    status: 501,
+    data: fixDataSchema,
+  },
+  aiVideoDailyLimit: {
+    message: "This workspace reached its AI video limit for today",
+    status: 429,
+    data: fixDataSchema,
+  },
+  aiVideoDisabled: {
+    message: "AI video is turned off on this server",
+    status: 409,
+    data: fixDataSchema,
+  },
+  aiVideoNotConnected: {
+    message: "No AI video provider is connected to this workspace",
+    status: 409,
+    data: fixDataSchema,
+  },
+  videoOptionUnsupported: {
+    message: "The connected video model does not make this length or frame",
+    status: 422,
+  },
+} satisfies ErrorMap
+
+/** The ElevenLabs voice list: the saved key was rejected (409) or the list could not be loaded (502). */
+export const possibleErrorsOnListingElevenLabsVoices = {
+  ...possibleErrorsOnFindingResource,
+  elevenLabsKeyRejected: {
+    message: "ElevenLabs rejected the API key",
+    status: 409,
+  },
+  elevenLabsUnavailable: {
+    message: "The ElevenLabs voice list could not be loaded",
+    status: 502,
+  },
+} satisfies ErrorMap
+
+/** Optimizing a library file again: a file whose failure is its own answers `mediaNotRetryable`. */
+export const possibleErrorsOnRetryingMediaProcessing = {
+  ...possibleErrorsOnMutatingResource,
+  mediaNotRetryable: {
+    message: "This file cannot be made usable; upload another one",
+    status: 409,
+  },
 } satisfies ErrorMap
 
 /** A snippet or set name is unique per workspace: the services answer `snippetNameTaken` / `targetSetNameTaken`. */
@@ -358,6 +801,12 @@ export const possibleErrorsOnMutatingPostSnippet = {
     message: "A snippet with this name already exists",
     status: 409,
   },
+} satisfies ErrorMap
+
+/** Only a `signature` can be the default: anything else answers 422. */
+export const possibleErrorsOnSettingDefaultSignature = {
+  ...possibleErrorsOnMutatingResource,
+  ...workspaceBlockedError,
 } satisfies ErrorMap
 
 export const possibleErrorsOnCreatingPostTargetSet = {
@@ -563,6 +1012,10 @@ export const possibleErrorsOnChangingSocialPost = {
     message: "This idempotency key was already used with a different post",
     status: 409,
   },
+  socialPostChangedMeanwhile: {
+    message: "The post changed since it was read",
+    status: 409,
+  },
   socialPostNotRemovable: {
     message: "The post has no published destination to remove",
     status: 409,
@@ -574,6 +1027,18 @@ export const possibleErrorsOnChangingSocialPost = {
   socialPostNotPublishable: {
     message: "Only a draft or scheduled post can be published",
     status: 409,
+  },
+  mediaProcessing: {
+    message:
+      "A file of this post is still being optimized; publish when it is ready, or schedule the post",
+    status: 409,
+    data: z.object({
+      fileIds: z
+        .string()
+        .describe(
+          "Comma-separated ids of the Media Library files still `processing`, such as `12,34`: wait until `mediaLibrary.getFile` shows them `ready`.",
+        ),
+    }),
   },
   socialPostContentInvalid: {
     message: "A destination cannot publish the post as composed",
@@ -631,15 +1096,54 @@ export const possibleErrorsOnChangingSocialPost = {
       "A repeating post is a template: end its series before publishing or scheduling it",
     status: 409,
   },
+  approvalRequired: {
+    message:
+      "This post waits for approval: approve it with the approve action before scheduling or publishing it",
+    status: 409,
+    data: fixDataSchema,
+  },
+  needsHumanApproval: {
+    message:
+      "This post waits for a person to approve it in the Posts page, or a person already approved it: only a member can schedule, publish, copy or change it now",
+    status: 403,
+  },
   ...workspaceBlockedError,
 } satisfies ErrorMap
 
+/** `socialPosts.updateAiStudio`: only a draft keeps the AI screens' state. */
+export const possibleErrorsOnChangingSocialPostAiStudio = {
+  ...possibleErrorsOnMutatingResource,
+  socialPostNotDraft: {
+    message: "Only a draft keeps AI studio state",
+    status: 409,
+  },
+} satisfies ErrorMap
+
+/**
+ * Making or changing an AI series: a missing AI to write with, destinations
+ * the caller must name differently, the cap on live series, an ended series.
+ */
+export const possibleErrorsOnChangingAiSeries = {
+  ...possibleErrorsOnChangingSocialPost,
+  ...aiNotConnectedError,
+  ...destinationChoiceErrors,
+  aiSeriesLimitReached: {
+    message: "The workspace already has the most AI series it may keep",
+    status: 409,
+    data: fixDataSchema,
+  },
+  aiSeriesEnded: {
+    message: "The series has ended and cannot be changed",
+    status: 409,
+  },
+} satisfies ErrorMap &
+  Record<
+    typeof AI_SERIES_ENDED_CODE | typeof AI_SERIES_LIMIT_REACHED_CODE,
+    unknown
+  >
+
 export const possibleErrorsOnSchedulingAccountDeletion = {
   ...possibleErrorsOnMutatingResource,
-  accountDeletionSupportRequired: {
-    message: "Reseller accounts must contact support to delete their account",
-    status: 403,
-  },
 } satisfies ErrorMap
 
 /** Reindex with parameters while a processing run is already active. */
@@ -722,7 +1226,11 @@ export const possibleErrorsOnSendingMessage = {
   [PRODUCT_MESSAGE_UNRESOLVABLE_CODE]: productMessageUnresolvable,
   [CHANNEL_POST_SHARE_REFUSED_CODE]: channelPostShareRefused,
   [IMAGES_NOT_SUPPORTED_ON_CHANNEL_CODE]: imagesNotSupportedOnChannel,
+  [ATTACHMENT_UPLOAD_INVALID_CODE]: attachmentUploadInvalid,
   ...possibleErrorsOnClosedMessagingWindow,
+  VOICE_SEND_NOT_SUPPORTED: voiceSendNotSupported,
+  SMS_OPT_IN_REQUIRED: smsOptInRequired,
+  SMS_ATTACHMENTS_NOT_SUPPORTED: smsAttachmentsNotSupported,
 } satisfies ErrorMap
 
 /** WhatsApp calling settings/hours: Meta or the local mirror failing is a 502. */
@@ -750,7 +1258,7 @@ export const possibleErrorsOnCreatingImportUpload = {
   ...possibleIdempotencyErrors,
 } satisfies ErrorMap
 
-/** Reading an uploaded import file's headers: all three failures are 400s. */
+/** Reading an uploaded import file's headers: all four failures are 400s. */
 export const possibleErrorsOnPeekingImportHeaders = {
   notFound,
   businessError,
@@ -764,6 +1272,10 @@ export const possibleErrorsOnPeekingImportHeaders = {
   },
   importFileTooLarge: {
     message: "The file exceeds the size limit for this import.",
+    status: 400,
+  },
+  importTooManyRows: {
+    message: "The file has more rows than this import allows.",
     status: 400,
   },
 } satisfies ErrorMap
@@ -793,7 +1305,7 @@ export const possibleErrorsOnStartingContactImport = {
 
 /**
  * A read that uses POST because its filter body does not fit a query string.
- * It is exempt from idempotency (`IDEMPOTENCY_EXEMPT_READ_PATHS`), so it does
+ * It is exempt from idempotency (`IDEMPOTENCY_EXEMPT_PATHS`), so it does
  * not declare the idempotency codes.
  */
 export const possibleErrorsOnReadingWithBody = {
@@ -818,6 +1330,7 @@ export const possibleErrorsOnStartingProductImport = {
   importUnsupportedFileType:
     possibleErrorsOnPeekingImportHeaders.importUnsupportedFileType,
   importFileTooLarge: possibleErrorsOnPeekingImportHeaders.importFileTooLarge,
+  importTooManyRows: possibleErrorsOnPeekingImportHeaders.importTooManyRows,
   productImportFileNotFound: {
     message: "The uploaded product import file was not found.",
     status: 404,
@@ -944,6 +1457,21 @@ export const possibleErrorsOnSettingCoexist = {
   },
 } satisfies ErrorMap
 
+/** Zalo personal old message sync: a contact import still holds the inbox (409). */
+export const possibleErrorsOnSettingZaloPersonalHistorySync = {
+  ...possibleErrorsOnMutatingResource,
+  coexistContactImportRunning: {
+    message:
+      "This account's contacts are still importing and its old message sync follows by itself: wait for it.",
+    status: 409,
+  },
+  zaloPersonalProxyRequired: {
+    message:
+      "Old message sync needs the channel to use a proxy in Vietnam. Set one with zaloPersonal.setProxy first.",
+    status: 409,
+  },
+} satisfies ErrorMap
+
 /** Conversions API test event: Meta or the channel refused it (422). */
 export const possibleErrorsOnSettingCapiDataset = {
   ...possibleErrorsOnMutatingResource,
@@ -971,6 +1499,9 @@ export const possibleErrorsOnSendingCapiTestEvent = {
 export const possibleErrorsOnSendingMetaCapiEvent = {
   ...possibleErrorsOnCreatingResource,
   notFound,
+  // The customer's latest conversation can be a review thread.
+  reviewUnavailable,
+  reviewInboxMismatch,
   metaCapiSignalNotManual: {
     message: "This event cannot be sent manually",
     status: 422,
@@ -1020,6 +1551,25 @@ export const possibleErrorsOnSendingMetaCapiEvent = {
     message: "This idempotency key was already used for a different event",
     status: 409,
   },
+  // `orderNumber` fills the event from an order of the workspace.
+  ...declareBusinessErrors(metaConversionsErrors, [
+    "orderNotFound",
+    "orderFieldsConflict",
+    "dryRunNotIdempotent",
+    "testNotIdempotent",
+    // `oncePerOrder` refused a second send of the order's event.
+    "orderEventAlreadySent",
+    // `occurredAt` (or the order's own time) outside the chat window.
+    "eventTooOld",
+    "eventInFuture",
+    // `testEventCode`: a code Events Manager does not show, or Meta refusing the test.
+    "testEventCodeInvalid",
+    "testEventFailed",
+    // A test the customer's conversation cannot carry, or a destination that cannot send.
+    "contactNoConversation",
+    "contactNotFound",
+    "destinationNotConnected",
+  ]),
 } satisfies ErrorMap
 
 /** Syncing WhatsApp routing roles: Meta's lookup can fail (502). */
@@ -1038,6 +1588,33 @@ export const possibleErrorsOnListingWithCursor = {
     message: "The cursor is invalid. Start again without a cursor.",
     status: 400,
   },
+} satisfies ErrorMap
+
+/**
+ * Ads funnel, daily funnel and delivery summary: a range that starts more than
+ * 13 months ago is a 400 (the conversion history keeps 13 months).
+ */
+export const possibleErrorsOnAdsRange = {
+  ...possibleErrorsOnListingResource,
+  ...declareBusinessErrors(conversionsErrors, ["rangeTooOld"]),
+} satisfies ErrorMap
+
+/** The ad performance and daily reports: the range rule, and an `inboxIds` selection that is not valid (400). */
+export const possibleErrorsOnAdsReport = {
+  ...possibleErrorsOnAdsRange,
+  ...declareBusinessErrors(conversionsErrors, ["invalidInboxIds"]),
+} satisfies ErrorMap
+
+/** The ad conversations report counts conversations (no history limit), so it has no `rangeTooOld`; only a bad `inboxIds` selection is a 400. */
+export const possibleErrorsOnAdsConversationsReport = {
+  ...possibleErrorsOnListingResource,
+  ...declareBusinessErrors(conversionsErrors, ["invalidInboxIds"]),
+} satisfies ErrorMap
+
+/** The Ads conversion export: the same range rule, and a cursor that no longer resolves. */
+export const possibleErrorsOnAdsExport = {
+  ...possibleErrorsOnListingWithCursor,
+  ...possibleErrorsOnAdsRange,
 } satisfies ErrorMap
 
 /** Cursor-paged children of one resource: the parent can also be absent. */
@@ -1165,6 +1742,9 @@ const appointmentCalendarInactive = {
 export const possibleErrorsOnBookingAppointment = {
   notFound,
   businessError,
+  // `inboxId` on a review conversation (`resolveContactInboxForConversation`).
+  reviewUnavailable,
+  reviewInboxMismatch,
   invalidAppointmentConversation,
   slotUnavailable,
   appointmentAvailabilityChanged,
@@ -1181,8 +1761,13 @@ export const possibleErrorsOnBookingAppointment = {
  */
 export const possibleErrorsOnCreatingBookingLink = {
   notFound,
+  reviewUnavailable,
+  reviewInboxMismatch,
   appointmentCalendarInactive,
   ...possibleErrorsOnCreatingResource,
+  // `send=true` into a voice conversation (a call carries no typed messages).
+  VOICE_SEND_NOT_SUPPORTED: voiceSendNotSupported,
+  SMS_OPT_IN_REQUIRED: smsOptInRequired,
 } satisfies ErrorMap
 
 /**
@@ -1538,6 +2123,12 @@ const connectionNotOAuth = {
   status: 400,
 }
 
+/** `connections.create` for Instagram asked for a `config.loginType` the platform credential does not offer. */
+const instagramLoginUnavailable = {
+  message: "This Instagram login is not configured",
+  status: 400,
+}
+
 /** The provider's OAuth code exchange or live credential-check failed with a transient upstream/transport error — see `connectionProviderUnavailableException` in `@chatbotx.io/business/errors`, thrown by `packages/connections`'s `credentials.ts` and `connect-session-flow.ts`. The exception itself carries either 502 or 503; this map documents the common 502 case. */
 const connectionProviderUnavailable = {
   message: "The provider is temporarily unavailable. Please try again.",
@@ -1566,7 +2157,34 @@ export const possibleErrorsOnCreatingConnection = {
   connectionCredentialsRejected,
   connectionNotOAuth,
   connectionNotConfigured,
+  instagramLoginUnavailable,
   connectionProviderUnavailable,
+  channelHidden,
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+/** `POST /v1/workspaces`: the owner's workspace quota, trial or MAC gate refused the create. */
+export const possibleErrorsOnCreatingWorkspace = {
+  businessError,
+  workspaceLimitReached: {
+    message: "Workspace limit reached for this plan",
+    status: 400,
+  },
+  trialExpired: { message: "Trial expired", status: 403 },
+  macLimitReached: {
+    message: "Monthly active contact limit reached",
+    status: 403,
+  },
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+/** `POST /v1/connect-links`: provider not connectable by link, target missing, or the workspace policy refuses it. */
+export const possibleErrorsOnCreatingConnectLink = {
+  businessError,
+  notFound,
+  connectionNotOAuth,
+  connectionNotConfigured,
+  connectionProviderDedicatedOnly,
   channelHidden,
   ...possibleIdempotencyErrors,
 } satisfies ErrorMap
@@ -1586,6 +2204,113 @@ export const possibleErrorsOnConnectingLine = {
     message: "LINE rejected the webhook URL",
     status: 400,
   },
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+/** A Zalo personal call (reconnect, phone lookup, friend request) Zalo answered. */
+const zaloPersonalErrors = {
+  zaloPersonalSessionExpired: {
+    message: "Zalo no longer accepts this account's login. Scan a new QR code.",
+    status: 409,
+  },
+  zaloPersonalRateLimited: {
+    message: "Zalo is limiting this account. Wait a while before trying again.",
+    status: 429,
+  },
+  zaloPersonalUnavailable: {
+    message: "Could not reach Zalo. Try again shortly.",
+    status: 503,
+  },
+  zaloPersonalRequestFailed: {
+    message: "Zalo refused the request",
+    status: 400,
+  },
+} satisfies ErrorMap
+
+export const possibleErrorsOnStartingZaloPersonalQrLogin = {
+  notFound,
+  businessError,
+  channelHidden,
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+export const possibleErrorsOnZaloPersonalRequest = {
+  notFound,
+  businessError,
+  ...zaloPersonalErrors,
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+const zaloPersonalProxyTestRateLimited = {
+  tooManyRequests: {
+    message: "Too many proxy tests. Wait a minute.",
+    status: 429,
+  },
+} satisfies ErrorMap
+
+export const possibleErrorsOnTestingZaloPersonalProxy = {
+  businessError,
+  ...zaloPersonalProxyTestRateLimited,
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+export const possibleErrorsOnSettingZaloPersonalProxy = {
+  ...possibleErrorsOnZaloPersonalRequest,
+  ...zaloPersonalProxyTestRateLimited,
+  zaloPersonalProxyFailed: {
+    message: "The proxy does not work. Check it with zaloPersonal.testProxy.",
+    status: 400,
+  },
+} satisfies ErrorMap
+
+/** Twilio rejected the Account SID / Auth Token of a Voice connect (`TWILIO_AUTH_FAILED`). */
+const twilioAuthFailed = {
+  message: "Twilio rejected the Account SID or Auth Token",
+  status: 422,
+}
+
+/** `POST /v1/voice-channels/twilio/numbers`: list a Twilio account's numbers. */
+export const possibleErrorsOnListingTwilioNumbers = {
+  notFound,
+  businessError,
+  connectionProviderUnavailable,
+  TWILIO_AUTH_FAILED: twilioAuthFailed,
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+/** `POST /v1/voice-channels/twilio`: credentials rejected, channel hidden, Twilio unavailable. */
+export const possibleErrorsOnConnectingTwilioVoice = {
+  ...possibleErrorsOnListingTwilioNumbers,
+  channelHidden,
+} satisfies ErrorMap
+
+/** Another connect (or disconnect) holds the per-account Twilio SMS lock. */
+const smsConnectInProgress = {
+  message:
+    "Another connect for this Twilio account is in progress. Try again shortly.",
+  status: 409,
+}
+
+/** `POST /v1/sms-channels/twilio`: credentials rejected, channel hidden, Twilio unavailable, account busy. */
+export const possibleErrorsOnConnectingTwilioSms = {
+  ...possibleErrorsOnListingTwilioNumbers,
+  channelHidden,
+  SMS_CONNECT_IN_PROGRESS: smsConnectInProgress,
+} satisfies ErrorMap
+
+/** `DELETE /v1/sms-channels/{id}`: unknown id, or the account lock is busy. */
+export const possibleErrorsOnDeletingSmsChannel = {
+  notFound,
+  businessError,
+  SMS_CONNECT_IN_PROGRESS: smsConnectInProgress,
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+/** `POST /v1/voice-channels/audiocodes`: channel hidden or over quota; no provider call. */
+export const possibleErrorsOnConnectingAudioCodesVoice = {
+  notFound,
+  businessError,
+  channelHidden,
   ...possibleIdempotencyErrors,
 } satisfies ErrorMap
 
@@ -1723,15 +2448,28 @@ const invalidFieldOperation = {
   status: 400,
 }
 
+/** A member without the email-and-phone permission writing either (`contactEmailAndPhoneForbiddenException`). */
+const emailAndPhoneForbidden = {
+  message: "The caller may not edit contact emails and phone numbers",
+  status: 403,
+}
+
 export const possibleErrorsOnWritingContactFields = {
   ...possibleErrorsOnMutatingResource,
   invalidCustomFieldValue,
   invalidFieldOperation,
 } satisfies ErrorMap
 
+/** Updating a contact's own columns: a member may not write email or phone. */
+export const possibleErrorsOnUpdatingContact = {
+  ...possibleErrorsOnWritingContactFields,
+  emailAndPhoneForbidden,
+} satisfies ErrorMap
+
 /** Create-or-update by identifier: unknown `id:` contact (404), phone taken (422). */
 export const possibleErrorsOnUpsertingContact = {
   ...possibleErrorsOnCreatingResource,
+  emailAndPhoneForbidden,
   notFound,
   invalidCustomFieldValue,
   phoneExists: {
@@ -1742,6 +2480,7 @@ export const possibleErrorsOnUpsertingContact = {
 
 export const possibleErrorsOnCreatingContact = {
   ...possibleErrorsOnCreatingResource,
+  emailAndPhoneForbidden,
   notFound,
   invalidCustomFieldValue,
 } satisfies ErrorMap
@@ -1947,6 +2686,48 @@ export const possibleErrorsOnPlacingOrder = {
     message: "An order paid online needs a contact",
     status: 400,
   },
+  orderManualFieldsNotAllowed: {
+    message:
+      "A web shop order takes its prices, delivery cost and payment from the store",
+    status: 400,
+  },
+  orderDiscountTooLarge: {
+    message: "The discount is larger than the order's goods",
+    status: 400,
+  },
+  orderPaymentNotManual: {
+    message: "Only cash on delivery and bank transfer orders are marked paid",
+    status: 409,
+  },
+} satisfies ErrorMap
+
+/** Marking a cash or bank transfer order paid. */
+export const possibleErrorsOnMarkingOrderPaid = {
+  ...externalStoreManagedErrors,
+  ...possibleErrorsOnMutatingResource,
+  orderPaymentNotManual: {
+    message: "Only cash on delivery and bank transfer orders are marked paid",
+    status: 409,
+  },
+  orderAlreadyPaid: { message: "The order is already paid", status: 409 },
+  orderNotConfirmed: {
+    message: "Confirm the order before marking it paid",
+    status: 409,
+  },
+  orderNotEditable: {
+    message: "A completed or cancelled order can no longer be changed",
+    status: 409,
+  },
+} satisfies ErrorMap
+
+/** Correcting an open order's customer, address or note. */
+export const possibleErrorsOnUpdatingOrderDetails = {
+  ...externalStoreManagedErrors,
+  ...possibleErrorsOnMutatingResource,
+  orderNotEditable: {
+    message: "A completed or cancelled order can no longer be changed",
+    status: 409,
+  },
 } satisfies ErrorMap
 
 /**
@@ -2022,6 +2803,11 @@ export const possibleErrorsOnTransitioningOrder = {
   orderPaymentProcessing: {
     message: "A payment for this order is still being processed",
     status: 409,
+  },
+  orderPhoneRequired: {
+    message:
+      "The order has no customer phone number; add one before accepting it",
+    status: 400,
   },
 } satisfies ErrorMap
 
@@ -2121,4 +2907,168 @@ export const possibleErrorsOnReadingSocialAccount = {
     possibleErrorsOnUsingSocialAccount.socialAccountDisconnected,
   socialAccountNeedsReauth:
     possibleErrorsOnUsingSocialAccount.socialAccountNeedsReauth,
+} satisfies ErrorMap
+
+/**
+ * Meta Business Agent: the named errors `metaBusinessAgentService` throws
+ * (`packages/business/src/meta-business-agent/errors.ts`), with the status they
+ * are thrown with. `busy` and `rateLimited` also carry a `Retry-After` header
+ * (set by `setRetryAfterOnError`).
+ */
+const metaBusinessAgentFailures = {
+  metaBusinessAgentTermsRequired: {
+    message: "Accept Meta's Terms of Service for the business account first",
+    status: 409,
+  },
+  metaBusinessAgentNoAccess: {
+    message:
+      "Meta refused the connection to this number: reconnect the channel",
+    status: 409,
+  },
+  metaBusinessAgentNotSetUp: {
+    message: "Set up Meta's AI agent for this number first",
+    status: 409,
+  },
+  metaBusinessAgentRateLimited: {
+    message: "Meta's AI agent service is rate limiting this number",
+    status: 429,
+  },
+  metaBusinessAgentUnavailable: {
+    message: "Meta's AI agent service did not answer",
+    status: 502,
+  },
+  metaBusinessAgentBusy: {
+    message: "Another change to this number's agent is running",
+    status: 409,
+  },
+  metaBusinessAgentUnexpectedResponse: {
+    message:
+      "Meta's AI agent service answered in a way this platform cannot read",
+    status: 502,
+  },
+} satisfies ErrorMap
+
+/** Reads of a number's agent (overview, business info, FAQs, instructions). */
+export const possibleErrorsOnMetaBusinessAgentRead = {
+  notFound,
+  ...metaBusinessAgentFailures,
+} satisfies ErrorMap
+
+/** Changes to a number's agent: Meta can refuse the content or a concurrent change. */
+export const possibleErrorsOnMetaBusinessAgentWrite = {
+  ...possibleErrorsOnMetaBusinessAgentRead,
+  ...possibleIdempotencyErrors,
+  metaBusinessAgentContentRejected: {
+    message: "Meta rejected this content",
+    status: 422,
+  },
+  metaBusinessAgentOutcomeUnknown: {
+    message: "Meta may have applied this change but it could not be confirmed",
+    status: 409,
+  },
+  metaBusinessAgentBusinessInfoReset: {
+    message:
+      "Meta reset the business info while clearing a field and could not save it back",
+    status: 409,
+  },
+  conflict: {
+    message: "Meta changed this at the same time",
+    status: 409,
+  },
+} satisfies ErrorMap
+
+/** Adding to the test list: Meta allows 20 entries. */
+export const possibleErrorsOnMetaBusinessAgentTestNumbers = {
+  ...possibleErrorsOnMetaBusinessAgentWrite,
+  metaBusinessAgentTestNumbersFull: {
+    message: "The test list is full",
+    status: 409,
+  },
+} satisfies ErrorMap
+
+/** Custom connections and their tools: the store's own connection is never editable. */
+export const possibleErrorsOnMetaBusinessAgentConnectors = {
+  ...possibleErrorsOnMetaBusinessAgentWrite,
+  metaBusinessAgentConnectorManaged: {
+    message: "This platform manages this connection: it cannot be changed here",
+    status: 409,
+  },
+  metaBusinessAgentNameTaken: {
+    message: "A connection or tool with this name already exists",
+    status: 409,
+  },
+} satisfies ErrorMap
+
+/** Reading one upload: the record may not exist. */
+export const possibleErrorsOnMetaBusinessAgentFileUploadRead = {
+  ...possibleErrorsOnMetaBusinessAgentRead,
+  metaBusinessAgentUploadNotFound: {
+    message: "Upload not found",
+    status: 404,
+  },
+} satisfies ErrorMap
+
+/** Knowledge files: an upload record and the checks before it reaches Meta. */
+export const possibleErrorsOnMetaBusinessAgentFiles = {
+  ...possibleErrorsOnMetaBusinessAgentWrite,
+  ...possibleErrorsOnMetaBusinessAgentFileUploadRead,
+  workspaceDeletionStarted: {
+    message: "Workspace deletion is already in progress",
+    status: 409,
+  },
+  metaBusinessAgentFileTooLarge: {
+    message: "The file is larger than Meta accepts",
+    status: 413,
+  },
+  metaBusinessAgentFileTypeUnsupported: {
+    message: "Meta does not accept this file type",
+    status: 422,
+  },
+  metaBusinessAgentTooManyUploads: {
+    message: "Too many uploads are unfinished: wait for one to finish",
+    status: 429,
+  },
+  metaBusinessAgentFileChanged: {
+    message: "The file changed after it was uploaded",
+    status: 409,
+  },
+} satisfies ErrorMap
+
+/** Usage limits of the business portfolio. */
+export const possibleErrorsOnMetaBusinessAgentBudget = {
+  ...possibleErrorsOnMetaBusinessAgentWrite,
+  metaBusinessAgentBudgetChanged: {
+    message: "The budgets changed elsewhere: reload them",
+    status: 409,
+  },
+  metaBusinessAgentBudgetInvalid: {
+    message: "These budgets are not valid",
+    status: 422,
+  },
+} satisfies ErrorMap
+
+/** Turning the agent on or off. */
+export const possibleErrorsOnMetaBusinessAgentRollout = {
+  ...possibleErrorsOnMetaBusinessAgentWrite,
+  metaBusinessAgentPaymentRequired: {
+    message: "Meta needs a payment method on the business account",
+    status: 409,
+  },
+  metaBusinessAgentRoutingSetupRequired: {
+    message: "Finish the conversation routing setup for this number in Meta",
+    status: 409,
+  },
+  metaBusinessAgentReviewRequired: {
+    message: "Meta must review this number's agent first",
+    status: 409,
+  },
+} satisfies ErrorMap
+
+/** Connecting or disconnecting the store the agent reads products from. */
+export const possibleErrorsOnMetaBusinessAgentStoreConnection = {
+  ...possibleErrorsOnMetaBusinessAgentWrite,
+  metaBusinessAgentStoreEmpty: {
+    message: "Add at least one product to the store first",
+    status: 409,
+  },
 } satisfies ErrorMap

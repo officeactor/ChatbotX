@@ -1,3 +1,7 @@
+import {
+  type ContactIdentifierFilterField,
+  contactIdentifierFilterFields,
+} from "@chatbotx.io/utils/contact-identifier"
 import { EXTERNAL_REFERENCE_KIND } from "./external-reference-kind"
 
 /**
@@ -17,8 +21,29 @@ export type ContactFilterFieldReference = {
   readonly kind: string
 }
 
+// Channel ids (WhatsApp ID, BSUID, PSID, ...) are third-party ids this product
+// never owns; a numeric PSID must not be mistaken for one of our ids.
+const CHANNEL_IDENTIFIER_REFERENCES = Object.fromEntries(
+  contactIdentifierFilterFields.options.map((field) => [
+    field,
+    { kind: EXTERNAL_REFERENCE_KIND },
+  ]),
+) as Record<
+  ContactIdentifierFilterField,
+  { readonly kind: typeof EXTERNAL_REFERENCE_KIND }
+>
+
 export const CONTACT_FILTER_FIELD_REFERENCE = {
+  ...CHANNEL_IDENTIFIER_REFERENCES,
+  // `contactId` is deliberately absent. `Contact.id` is a global primary key
+  // and every filter query is scoped by the workspace, so in another workspace
+  // an `eq`/`in` on it matches nobody and a `ne`/`notIn` matches everyone: kept
+  // verbatim it never broadens the original meaning. Stripping it would leave a
+  // `{ field, operator }` row with no value (invalid), and dropping a positive
+  // condition would turn "only contact X" into "everyone".
   inbox: { kind: "inbox" },
+  // The pages an order was created in: inbox ids, rewritten like `inbox`.
+  channelOrderCreated: { kind: "inbox" },
   tags: { kind: "tag" },
   subscribedToDripCampaign: { kind: "sequence" },
   conversationAssigned: { kind: "workspaceMember" },
@@ -41,6 +66,16 @@ export const CONTACT_FILTER_FIELD_REFERENCE = {
   // Third-party ids this product never owns.
   commentedOnPost: { kind: EXTERNAL_REFERENCE_KIND },
   clickedAd: { kind: EXTERNAL_REFERENCE_KIND },
+  originatedFromAd: { kind: EXTERNAL_REFERENCE_KIND },
+  privateReplyReceived: { kind: EXTERNAL_REFERENCE_KIND },
+  // Dictionary ids of a workspace's web pages and campaign parameters
+  // (`ContactActivityTextReference`): no resource a template carries, so they
+  // are kept verbatim like the ids above. An id from another workspace's
+  // dictionary matches nobody here, as a foreign ad id does.
+  visitedWebPage: { kind: EXTERNAL_REFERENCE_KIND },
+  visitedWebParam: { kind: EXTERNAL_REFERENCE_KIND },
+  originatedFromWebPage: { kind: EXTERNAL_REFERENCE_KIND },
+  originatedFromWebParam: { kind: EXTERNAL_REFERENCE_KIND },
   emailSent: { kind: EXTERNAL_REFERENCE_KIND },
   emailDelivered: { kind: EXTERNAL_REFERENCE_KIND },
   emailOpened: { kind: EXTERNAL_REFERENCE_KIND },

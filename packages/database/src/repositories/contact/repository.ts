@@ -15,6 +15,8 @@ import { contactModel, contactsToTagsModel, tagModel } from "../../schema"
 import type { ContactCustomFieldModel, ContactModel } from "../../types"
 import { userColumnsWithoutSecrets } from "../user/columns"
 import { buildContactListWhere, resolveContactOrderBy } from "./list-where"
+import { phoneAutoFillableSql } from "./phone-fill"
+import { markContactTagsChanged } from "./tags-changed"
 
 /** What a contact-export page loads besides the contact row itself. */
 export type ContactExportRelations = {
@@ -30,7 +32,11 @@ export type ContactExportRow = ContactModel & {
     "customFieldId" | "value"
   >[]
   tags?: { id: string }[]
-  contactInboxes?: { sourceId: string; sourceUserId: string | null }[]
+  contactInboxes?: {
+    channel: string
+    sourceId: string
+    sourceUserId: string | null
+  }[]
 }
 
 type ContactListInput = {
@@ -94,14 +100,24 @@ const MERGEABLE_CONTACT_COLUMNS: readonly MergeableColumn[] = [
 
 const mergedValueSql = (spec: MergeableColumn, mode: ContactMergeMode) => {
   const current = sql.raw(`t."${spec.column}"`)
-  const incoming = sql.raw(`u."${spec.column}"`)
-  if (mode === "overwrite") {
-    return sql`COALESCE(${incoming}, ${current})`
-  }
+  const isPhone = spec.column === "phoneNumber"
+  // A blank incoming phone is absent, never a clear.
+  const incoming = isPhone
+    ? sql`NULLIF(btrim(u."phoneNumber"), '')`
+    : sql.raw(`u."${spec.column}"`)
   const isEmpty = spec.isText
     ? sql`(${current} IS NULL OR ${current} = '')`
     : sql`${current} IS NULL`
-  return sql`CASE WHEN ${isEmpty} THEN COALESCE(${incoming}, ${current}) ELSE ${current} END`
+  const merged =
+    mode === "overwrite"
+      ? sql`COALESCE(${incoming}, ${current})`
+      : sql`CASE WHEN ${isEmpty} THEN COALESCE(${incoming}, ${current}) ELSE ${current} END`
+  if (!isPhone) {
+    return merged
+  }
+  // An empty phone is filled only by the shared rule (a phone cleared on
+  // purpose stays empty); other columns still merge.
+  return sql`CASE WHEN ${isEmpty} AND NOT ${phoneAutoFillableSql("t")} THEN ${current} ELSE ${merged} END`
 }
 
 const incomingValueSql = (
@@ -136,6 +152,31 @@ export type LinkedContactTags = {
 
 export const contactRepository = {
   buildListWhere: buildContactListWhere,
+  /**
+   * The ids of the contacts a keyword names, through the contacts list's own
+   * keyword search (so the two never disagree), ids only. Read `limit` to bound
+   * it; the caller asks for one more than it can use to know there were more.
+   */
+  async findIdsByKeyword(
+    input: {
+      workspaceId: string
+      keyword: string
+      includeEmailAndPhone: boolean
+      limit: number
+    },
+    tx: DatabaseClient = db,
+  ): Promise<string[]> {
+    const rows = await tx.query.contactModel.findMany({
+      where: buildContactListWhere({
+        workspaceId: input.workspaceId,
+        keyword: input.keyword,
+        includeEmailAndPhone: input.includeEmailAndPhone,
+      }),
+      columns: { id: true },
+      limit: input.limit,
+    })
+    return rows.map(({ id }) => id)
+  },
   resolveOrderBy: resolveContactOrderBy,
   findIdByIdentityWhere(
     input: {
@@ -149,6 +190,36 @@ export const contactRepository = {
     return tx.query.contactModel
       .findFirst({ where: input, columns: { id: true } })
       .then((contact) => contact ?? null)
+  },
+  /**
+   * The contacts of the workspace named by any of these ids, emails or phone
+   * numbers, in one query: the bulk form of `findIdByIdentityWhere`. Carries the
+   * email and phone so a caller can match rows back to identifiers.
+   */
+  async listByIdentities(
+    input: {
+      workspaceId: string
+      ids: string[]
+      emails: string[]
+      phoneNumbers: string[]
+    },
+    tx: DatabaseClient = db,
+  ) {
+    const matches = [
+      input.ids.length > 0 ? { id: { in: input.ids } } : undefined,
+      input.emails.length > 0 ? { email: { in: input.emails } } : undefined,
+      input.phoneNumbers.length > 0
+        ? { phoneNumber: { in: input.phoneNumbers } }
+        : undefined,
+    ].filter((match) => match !== undefined)
+    if (matches.length === 0) {
+      return []
+    }
+    return await tx.query.contactModel.findMany({
+      where: { workspaceId: input.workspaceId, OR: matches },
+      columns: { id: true, email: true, phoneNumber: true },
+      orderBy: { id: "asc" },
+    })
   },
   findPublicById(
     input: { workspaceId: string; id: string },
@@ -219,7 +290,10 @@ export const contactRepository = {
             channel: true,
             source: true,
             contactLastReadAt: true,
+            lastMessageAt: true,
           },
+          // The Page a customer chats on (the customer search of Send event).
+          with: { inbox: { columns: { name: true } } },
         },
         conversation: {
           columns: { id: true },
@@ -312,7 +386,30 @@ export const contactRepository = {
     )
   },
   /**
-   * Fill `Contact.phoneNumber` / `Contact.email` only when currently NULL —
+   * Fills a phone the contact never had, from its channel identity, in one
+   * guarded UPDATE (`phoneAutoFillableSql`: NULL, never cleared, no phone
+   * capture). Returns the row, or nothing when the guard missed.
+   */
+  async fillEmptyPhone(
+    props: { workspaceId: string; id: string; phoneNumber: string },
+    tx: DatabaseClient = db,
+  ): Promise<ContactModel | undefined> {
+    const [updated] = await tx
+      .update(contactModel)
+      .set({ phoneNumber: props.phoneNumber })
+      .where(
+        and(
+          eq(contactModel.id, props.id),
+          eq(contactModel.workspaceId, props.workspaceId),
+          phoneAutoFillableSql("Contact"),
+        ),
+      )
+      .returning()
+    return updated
+  },
+  /**
+   * Fill `Contact.phoneNumber` / `Contact.email` only when currently NULL (and
+   * the phone only by the shared `phoneAutoFillableSql` rule) —
    * moved VERBATIM from `bulk-historical-import.ts`'s contact-enrichment
    * transaction. The double-`::text` cast and the compound `WHERE` guard are
    * load-bearing; do not simplify.
@@ -329,11 +426,18 @@ export const contactRepository = {
     await tx.transaction(async (innerTx) => {
       await innerTx.execute(sql`
         UPDATE "Contact" SET
-          "phoneNumber" = COALESCE("phoneNumber", ${phoneNumber ?? null}::text),
+          "phoneNumber" = CASE
+            WHEN ${phoneAutoFillableSql("Contact")}
+              THEN COALESCE("phoneNumber", ${phoneNumber ?? null}::text)
+            ELSE "phoneNumber"
+          END,
           "email"       = COALESCE("email",       ${email ?? null}::text)
         WHERE "id" = ${contactId}
           AND (
-            (${phoneNumber ?? null}::text IS NOT NULL AND "phoneNumber" IS NULL)
+            (
+              ${phoneNumber ?? null}::text IS NOT NULL
+              AND ${phoneAutoFillableSql("Contact")}
+            )
             OR (${email ?? null}::text IS NOT NULL AND "email" IS NULL)
           )
       `)
@@ -434,7 +538,7 @@ export const contactRepository = {
         // WhatsApp User ID column scans every row for one with a sourceUserId.
         ...(contactInboxes !== "none" && {
           contactInboxes: {
-            columns: { sourceId: true, sourceUserId: true },
+            columns: { channel: true, sourceId: true, sourceUserId: true },
             orderBy: { id: "asc" },
             ...(contactInboxes === "earliest" && { limit: 1 }),
           },
@@ -597,6 +701,7 @@ export const contactRepository = {
           changedContactIds.add(row.contactId)
         }
       }
+      await markContactTagsChanged([...changedContactIds], trx)
       return { contactIds: [...changedContactIds], linked }
     })
   },

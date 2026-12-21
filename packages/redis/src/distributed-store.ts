@@ -32,18 +32,23 @@ function withIncrIfExists(client: Redis): IncrIfExistsClient {
 }
 
 // Fixed-window rate-limit counter in one round-trip: increments unconditionally,
-// then sets the TTL only on the request that created the key (result === 1) —
+// then sets the TTL only on the request that created the key (the result equals
+// the increment) —
 // a plain `EXPIRE` on every call would let a steady stream of requests keep
 // extending the window's TTL indefinitely, which is exactly the bug the
 // separate SETNX-then-INCR two-call pattern was written to avoid.
 const INCR_WITH_WINDOW_LUA = `
-local next = redis.call('INCR', KEYS[1])
-if next == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+local next = redis.call('INCRBY', KEYS[1], ARGV[2])
+if next == tonumber(ARGV[2]) then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
 return next
 `
 
 type IncrWithWindowClient = Redis & {
-  incrWithWindow: (key: string, ttlSeconds: string) => Promise<number>
+  incrWithWindow: (
+    key: string,
+    ttlSeconds: string,
+    by: string,
+  ) => Promise<number>
 }
 
 const clientsWithIncrWithWindow = new WeakSet<Redis>()
@@ -342,9 +347,49 @@ export const distributedStoreFactory = (
     return items.map((item) => JSON.parse(item))
   },
 
-  async sadd(key: string, member: string): Promise<number> {
+  /**
+   * Removes one occurrence of each value (as `rpush` stored it), leaving every
+   * other entry, including ones pushed meanwhile, in place.
+   */
+  async lremEach(key: string, values: readonly unknown[]): Promise<void> {
+    if (values.length === 0) {
+      return
+    }
     const redisClient = await getRedisClient()
-    return await redisClient.sadd(key, member)
+    const pipeline = redisClient.pipeline()
+    for (const value of values) {
+      pipeline.lrem(key, 1, JSON.stringify(value))
+    }
+    // A pipeline reports a failed command in its result, it does not throw.
+    const failed = (await pipeline.exec())?.find(([error]) => error)
+    if (failed?.[0]) {
+      throw failed[0]
+    }
+  },
+
+  /**
+   * Adds `member` to a tag set and keeps the set alive at least `ttlSeconds`.
+   * `NX` gives a new set its expiry and `GT` only ever extends it, so a
+   * short-lived entry never shortens a set that still lists longer-lived
+   * entries: invalidating the tag must find them all.
+   */
+  async addToTagSet(
+    key: string,
+    member: string,
+    ttlSeconds: number,
+  ): Promise<void> {
+    const redisClient = await getRedisClient()
+    const results = await redisClient
+      .multi()
+      .sadd(key, member)
+      .expire(key, ttlSeconds, "NX")
+      .expire(key, ttlSeconds, "GT")
+      .exec()
+    // A transaction reports a failed command in its result, it does not throw.
+    const failed = results?.find(([error]) => error)
+    if (failed?.[0]) {
+      throw failed[0]
+    }
   },
 
   async smembers(key: string): Promise<string[]> {
@@ -425,10 +470,15 @@ export const distributedStoreFactory = (
    * Redis round-trips on the very first request of a window (a failed SETNX
    * then an INCR) and 1 on every request after. See `INCR_WITH_WINDOW_LUA`
    * above for why this can't just be `INCR` + unconditional `EXPIRE`.
+   * `by` is a positive integer: several units charged in the same round-trip.
    */
-  async incrWithWindow(key: string, ttlSeconds: number): Promise<number> {
+  async incrWithWindow(
+    key: string,
+    ttlSeconds: number,
+    by = 1,
+  ): Promise<number> {
     const redisClient = withIncrWithWindow(await getRedisClient())
-    return await redisClient.incrWithWindow(key, String(ttlSeconds))
+    return await redisClient.incrWithWindow(key, String(ttlSeconds), String(by))
   },
 
   /**

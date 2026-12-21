@@ -1,5 +1,6 @@
 import { type ConversationHandlers, SdkException } from "@chatbotx.io/sdk"
 import { sendChatAction } from "../apis/bot"
+import { withBusinessRoute } from "../lib/business-route"
 import type { TelegramAuthValue } from "../schema"
 
 const sendTyping: ConversationHandlers<TelegramAuthValue>["sendTyping"] =
@@ -14,12 +15,17 @@ const sendTyping: ConversationHandlers<TelegramAuthValue>["sendTyping"] =
       throw new SdkException("Missing chat ID in conversation")
     }
 
-    if (typing) {
-      await sendChatAction(ctx.auth, {
+    if (!typing) {
+      return { shown: false }
+    }
+    await sendChatAction(
+      ctx.auth,
+      withBusinessRoute(contact)({
         chat_id: chatId,
         action: "typing",
-      })
-    }
+      }),
+    )
+    return { shown: true }
   }
 
 export const conversationHandlers = {

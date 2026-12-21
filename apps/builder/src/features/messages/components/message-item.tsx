@@ -1,6 +1,7 @@
 "use client"
 
 import { isResendableMessage } from "@chatbotx.io/database/partials"
+import type { PreviewTextFormatting } from "@chatbotx.io/flow-config"
 import type {
   MessageButtonTemplate,
   MessageStoryReplyEntity,
@@ -14,8 +15,10 @@ import {
   getWhatsappCallPermissionReply,
   getWhatsappFlowResponse,
   getWhatsappPaymentMethod,
+  isMessageChannelOrderEntity,
   isMessageChannelPostEntity,
   isMessageProductEntity,
+  isMessageUnsupportedContentEntity,
 } from "@chatbotx.io/sdk"
 import {
   Avatar,
@@ -37,7 +40,6 @@ import {
   TooltipTrigger,
 } from "@chatbotx.io/ui/components/ui/tooltip"
 import { cn } from "@chatbotx.io/ui/lib/utils"
-import { format } from "date-fns"
 import {
   BotIcon,
   CopyIcon,
@@ -57,15 +59,21 @@ import Link from "next/link"
 import { useTranslations } from "next-intl"
 import { type ReactNode, useState } from "react"
 import { useCopyToClipboard } from "usehooks-ts"
+import { FormattedText } from "@/components/formatted-text"
 import type { AttachmentResource } from "@/features/attachments/schema/resource"
 import { useAttachmentSource } from "@/features/attachments/utils"
 import { contactDisplayName } from "@/features/contacts/lib/contact-display-name"
 import { ParticipantAvatar } from "@/features/conversations/components/participant-avatar"
+import {
+  ReviewRootReplyFailedNotice,
+  ReviewRootVerdict,
+} from "@/features/conversations/components/review-thread-parts"
 import type { ConversationParticipantResource } from "@/features/conversations/schema/resource"
 import {
   OutgoingTranslationStatus,
   useOutgoingTranslationStatus,
 } from "@/features/translation/components/outgoing-translation-status"
+import { useTimeDisplayFormat } from "@/features/workspaces/provider/workspace-display-settings-provider"
 import { getEmailSubject } from "../lib/get-email-subject"
 import {
   getSentPaymentRequests,
@@ -77,6 +85,7 @@ import {
   isThreadControlEcho,
 } from "../lib/thread-control-content"
 import type { MessageResourceWithRelations } from "../schema/resource"
+import { ChannelOrderCard } from "./channel-order-card"
 import { ChannelPostCard } from "./channel-post-card"
 import { InboundOrderBubble } from "./inbound-order-bubble"
 import { MessageActions, MessageActionsEditor } from "./message-actions"
@@ -90,6 +99,13 @@ import { WhatsappCallCard } from "./whatsapp-call-card"
 import { WhatsappFlowResponseCard } from "./whatsapp-flow-response-card"
 import { WhatsappPaymentConfirmation } from "./whatsapp-payment-confirmation"
 import { WhatsappPaymentRequestCard } from "./whatsapp-payment-request-card"
+
+/** A bubble that shows the text exactly as stored. */
+const RAW_TEXT: PreviewTextFormatting = {
+  styles: [],
+  removedStyles: [],
+  nestsStyles: true,
+}
 
 type MessageItemProps = {
   message: MessageResourceWithRelations
@@ -138,6 +154,26 @@ type MessageItemProps = {
    * under the bubble's end edge (see `findLatestMessageIdByAuthor`).
    */
   authorMarker?: ConversationParticipantResource
+  /**
+   * Inbox only: this message is the review itself (the root of the reviewer's
+   * thread). It shows the review's verdict and offers Reply only: Facebook
+   * accepts no like, hide, edit or delete on a review.
+   */
+  isReviewRoot?: boolean
+  /** Inbox only: this failed reply went to the review itself; a note says Facebook may not take it. */
+  isFailedReviewRootReply?: boolean
+  /**
+   * How the bubble shows message text formatting: the way the contact's
+   * channel renders it. Omitted keeps the raw text (a comment, or a channel
+   * that formats nothing).
+   */
+  textFormatting?: PreviewTextFormatting
+  /**
+   * Inbox only: the message went over SMS while the conversation is on
+   * another channel (an SMS node in a Messenger flow, or the contact's text
+   * back). Draws a small SMS badge on the bubble's corner.
+   */
+  viaSms?: boolean
 }
 
 /**
@@ -149,6 +185,33 @@ export type MessageItemTranslation = {
   mainText?: string
   footer: ReactNode
 }
+
+const TOOLTIP_DATE_PATTERN = "yyyy/MM/dd"
+
+/**
+ * The corner badge of a bubble delivered over SMS in a non-SMS conversation.
+ * It sits half outside the bubble's top-end corner; the bubble reserves that
+ * room (`SMS_BADGE_ROOM`) so it never overflows the list into a horizontal
+ * scroll.
+ */
+const SMS_BADGE_ROOM = "me-2 mt-1"
+
+const SmsChannelBadge = ({
+  label,
+  title,
+}: {
+  label: string
+  title: string
+}) => (
+  <span
+    aria-label={title}
+    className="absolute -end-2 -top-2 flex h-4 items-center justify-center rounded-full bg-orange-500 px-1 font-bold text-[9px] text-white leading-none shadow ring-2 ring-background"
+    role="img"
+    title={title}
+  >
+    {label}
+  </span>
+)
 
 export const MessageItem = (props: MessageItemProps) => {
   const {
@@ -165,9 +228,14 @@ export const MessageItem = (props: MessageItemProps) => {
     onEdit,
     translation,
     authorMarker,
+    isReviewRoot = false,
+    isFailedReviewRootReply = false,
+    textFormatting = RAW_TEXT,
+    viaSms = false,
   } = props
   const t = useTranslations("messages")
   const tRouting = useTranslations("conversationRouting")
+  const { formatClock } = useTimeDisplayFormat()
   const [isEditing, setIsEditing] = useState(false)
   // Only an agent's own message in this tab has one; the guest widget never.
   const outgoingTranslationStatus = useOutgoingTranslationStatus(
@@ -206,6 +274,12 @@ export const MessageItem = (props: MessageItemProps) => {
   const hasAttachments = !!message.attachments?.length
   const emailSubject = getEmailSubject(message.contentAttributes)
   const storyReply = getStoryReplyEntity(message.contentAttributes)
+  // Show the existing notice alongside any displayable text or attachments.
+  const unsupportedContent =
+    !(isComment || isDeleted) &&
+    isMessageUnsupportedContentEntity(message.contentAttributes)
+      ? message.contentAttributes
+      : undefined
   // Call rows render localized labels from contentAttributes; the stored
   // text is only an English fallback for previews and must not double-render.
   const whatsappCall = getWhatsappCallEntity(message.contentAttributes)
@@ -299,18 +373,22 @@ export const MessageItem = (props: MessageItemProps) => {
               isHidden && "opacity-50",
             )}
           >
-            {!isEditing && (isDeleted || message.text || !hasAttachments) && (
-              <pre className="wrap-break-word whitespace-pre-line font-sans">
-                <CommentText
-                  deletedLabel={t("messageDeleted")}
-                  hiddenLabel={t("commentHidden")}
-                  isDeleted={isDeleted}
-                  isHidden={isHidden}
-                  mediaUnavailableLabel={t("commentMediaUnavailable")}
-                  text={message.text}
-                />
-              </pre>
-            )}
+            {isReviewRoot && !isDeleted && <ReviewRootVerdict />}
+            {!isEditing &&
+              (isDeleted ||
+                message.text ||
+                !(hasAttachments || isReviewRoot)) && (
+                <pre className="wrap-break-word whitespace-pre-line font-sans">
+                  <CommentText
+                    deletedLabel={t("messageDeleted")}
+                    hiddenLabel={t("commentHidden")}
+                    isDeleted={isDeleted}
+                    isHidden={isHidden}
+                    mediaUnavailableLabel={t("commentMediaUnavailable")}
+                    text={message.text}
+                  />
+                </pre>
+              )}
             {!(isEditing || isDeleted) && hasAttachments && (
               <RenderAttachments message={message} />
             )}
@@ -333,11 +411,22 @@ export const MessageItem = (props: MessageItemProps) => {
               !suppressRawText && (
                 <div
                   className={cn(
-                    "text-sm",
+                    "relative text-sm",
                     isPartnerEcho ? variants.left : variants[variant],
                     isDeleted && "opacity-50",
+                    viaSms && SMS_BADGE_ROOM,
                   )}
                 >
+                  {viaSms && (
+                    <SmsChannelBadge
+                      label={t("smsChannelBadge")}
+                      title={
+                        message.messageType === "incoming"
+                          ? t("receivedViaSms")
+                          : t("sentViaSms")
+                      }
+                    />
+                  )}
                   {emailSubject && !isDeleted && (
                     <p className="mb-1 font-semibold text-xs">{emailSubject}</p>
                   )}
@@ -350,12 +439,36 @@ export const MessageItem = (props: MessageItemProps) => {
                         {t("messageDeleted")}
                       </span>
                     ) : (
-                      (translation?.mainText ?? message.text)
+                      <FormattedText
+                        {...textFormatting}
+                        text={translation?.mainText ?? message.text ?? ""}
+                      />
                     )}
                   </pre>
                   {!isDeleted && translation?.footer}
                 </div>
               )}
+            {unsupportedContent && (
+              <div
+                className={cn(
+                  "text-xs",
+                  isPartnerEcho ? variants.left : variants[variant],
+                )}
+              >
+                {unsupportedContent.title ? (
+                  <>
+                    <p className="wrap-break-word text-sm">
+                      {unsupportedContent.title}
+                    </p>
+                    <p className="italic opacity-75">
+                      {t("unsupportedContentOpenApp")}
+                    </p>
+                  </>
+                ) : (
+                  <p className="italic opacity-75">{t("unsupportedContent")}</p>
+                )}
+              </div>
+            )}
             {!isDeleted && hasAttachments && !whatsappCall && !flowResponse && (
               <RenderAttachments message={message} />
             )}
@@ -368,6 +481,7 @@ export const MessageItem = (props: MessageItemProps) => {
           </>
         )}
         {RenderContentAttributes(props, paymentRequests)}
+        {isFailedReviewRootReply && <ReviewRootReplyFailedNotice />}
         {outgoingTranslationStatus && (
           <OutgoingTranslationStatus status={outgoingTranslationStatus} />
         )}
@@ -398,17 +512,22 @@ export const MessageItem = (props: MessageItemProps) => {
             label={t("callFailed")}
           />
         )}
-        {isComment && !isEditing && message.messageType === "incoming" && (
-          <Button
-            className="self-center opacity-0 transition-opacity group-hover:opacity-100"
-            onClick={onChangeLike}
-            size="icon"
-            type="button"
-            variant="ghost"
-          >
-            <ThumbsUp className={cn("size-4", isLiked && "fill-current")} />
-          </Button>
-        )}
+        {isComment &&
+          !isEditing &&
+          !isReviewRoot &&
+          message.messageType === "incoming" && (
+            <Button
+              aria-label={t("changeLikeState")}
+              aria-pressed={isLiked}
+              className="self-center opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+              onClick={onChangeLike}
+              size="icon"
+              type="button"
+              variant="ghost"
+            >
+              <ThumbsUp className={cn("size-4", isLiked && "fill-current")} />
+            </Button>
+          )}
 
         {isComment &&
           !isEditing &&
@@ -416,7 +535,8 @@ export const MessageItem = (props: MessageItemProps) => {
           message.messageType === "incoming" &&
           message.sourceId && (
             <Button
-              className="self-center opacity-0 transition-opacity group-hover:opacity-100"
+              aria-label={t("reply")}
+              className="self-center opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
               onClick={() =>
                 onReply({
                   commentId: message.sourceId as string,
@@ -462,7 +582,7 @@ export const MessageItem = (props: MessageItemProps) => {
             </Tooltip>
           )}
 
-        {isComment && !isEditing && (
+        {isComment && !isEditing && !isReviewRoot && (
           <MessageActions
             message={message}
             onChangeHide={onChangeHide}
@@ -485,12 +605,15 @@ export const MessageItem = (props: MessageItemProps) => {
                 dateTime={createdAt.toISOString()}
                 suppressHydrationWarning
               >
-                {format(createdAt, "HH:mm")}
+                {formatClock(createdAt)}
               </time>
             }
           />
           <TooltipContent side="top">
-            {format(createdAt, "yyyy/MM/dd HH:mm:ss")}
+            {formatClock(createdAt, {
+              datePattern: TOOLTIP_DATE_PATTERN,
+              withSeconds: true,
+            })}
           </TooltipContent>
         </Tooltip>
       )}
@@ -798,7 +921,7 @@ const RenderAttachmentItem = (props: { attachment: AttachmentResource }) => {
             href={fallbackUrl ?? attachmentUrl}
             prefetch={false}
           >
-            {attachmentUrl}
+            {attachment.name || attachmentUrl}
           </Link>
           {retryUrl ? (
             <Link
@@ -1096,6 +1219,13 @@ const RenderContentAttributes = (
         sentText={message.text}
       />
     )
+  }
+
+  if (
+    message.deletedAt == null &&
+    isMessageChannelOrderEntity(message.contentAttributes)
+  ) {
+    return <ChannelOrderCard order={message.contentAttributes} />
   }
 
   if (isMessageProductEntity(message.contentAttributes)) {
