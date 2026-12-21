@@ -165,7 +165,9 @@ because a stylesheet import cannot depend on a variable.
   ChatbotX's language cookie.
 - **Not changed:** the font, the light mode as the default, status and info
   colors, the comment "ChatbotX Widget" in the embed code, the placeholder
-  `email@chatbotx.io` of the contact form, the npm name `chatbotx-mcp`, and the
+  `email@chatbotx.io` of the contact form, the npm name `chatbotx-mcp`, the
+  name of the Twilio Messaging Service an SMS channel creates, the error texts
+  of Meta's AI agent on WhatsApp and of Conversions that name ChatbotX, and the
   color of webchats created through the API or a template.
 
 After merging an upstream release, run `npm run test:dev` in OfficeActor's

@@ -59,7 +59,14 @@ export function createAd({
     if (!officeActorHasId(response)) {
       return createResponseSchema.parse(
         await officeActorCreateAdAsForm(
-          { accessToken, adAccountId, name, adSetId, creativeId, version },
+          {
+            accessToken,
+            adAccountId,
+            name,
+            adSetId,
+            creativeId,
+            version: DEFAULT_API_VERSION,
+          },
           response,
         ),
       )

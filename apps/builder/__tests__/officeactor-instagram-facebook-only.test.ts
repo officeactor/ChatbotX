@@ -46,6 +46,11 @@ vi.mock("@/lib/workspace/preview-channels", () => ({
   filterPreviewChannels: vi.fn(async (channels: string[]) => [...channels]),
 }))
 
+// Without a workspace the page reads the tenant of the request's host.
+vi.mock("@/lib/tenant/request-tenant", () => ({
+  resolveRequestTenantId: vi.fn(async () => "root"),
+}))
+
 vi.mock("@/lib/platform-credential-owner", () => ({
   resolvePlatformOwnerId: vi.fn(async () => "owner-1"),
 }))

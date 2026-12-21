@@ -82,9 +82,6 @@ export default async function AccountPage() {
           </Card>
         </section>
 
-        {
-          // biome-ignore format: OfficeActor: no account deletion while the login via OfficeActor is on; upstream lines stay as they are.
-          !isOfficeActorLoginEnabled() && (
         <section className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div className="space-y-1">
             <h2 className="font-semibold text-lg">{tTokens("title")}</h2>
@@ -99,6 +96,9 @@ export default async function AccountPage() {
           </Card>
         </section>
 
+        {
+          // biome-ignore format: OfficeActor: no account deletion while the login via OfficeActor is on; upstream lines stay as they are.
+          !isOfficeActorLoginEnabled() && (
         <section className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div className="space-y-1">
             <h2 className="font-semibold text-lg">{t("dangerZone.title")}</h2>
