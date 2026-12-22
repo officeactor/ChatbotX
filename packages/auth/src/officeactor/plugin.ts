@@ -1,7 +1,6 @@
-import {
-  officeActorBridgeService,
-  readOfficeActorSessionVersion,
-} from "@chatbotx.io/business"
+// Only this subpath, like upstream's auth code: the whole business package
+// would break upstream's auth tests (packages/business/src/officeactor/login-checks.ts).
+import { officeActorLoginChecks } from "@chatbotx.io/business/user"
 import type { BetterAuthPlugin } from "better-auth"
 import {
   APIError,
@@ -96,7 +95,7 @@ export const officeActorPlugin = () => {
         session: {
           cookieCache: {
             version: async (_session: unknown, user: { id: string }) =>
-              await readOfficeActorSessionVersion(user.id),
+              await officeActorLoginChecks.readSessionVersion(user.id),
           },
         },
         databaseHooks: {
@@ -104,9 +103,7 @@ export const officeActorPlugin = () => {
             create: {
               before: async (session: { userId: string }) => {
                 if (
-                  await officeActorBridgeService.isDeactivatedUser(
-                    session.userId,
-                  )
+                  await officeActorLoginChecks.isDeactivatedUser(session.userId)
                 ) {
                   throw new APIError("FORBIDDEN", {
                     code: "OFFICEACTOR_ACCOUNT_DEACTIVATED",

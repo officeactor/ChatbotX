@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 // OfficeActor's login (OFFICEACTOR-CHANGES.md); the full flow runs against the
 // real ChatbotX in OfficeActor's scripts/tests/chatbotxLogin.integration.test.js.
-vi.mock("@chatbotx.io/business", () => ({
-  officeActorBridgeService: { isDeactivatedUser: vi.fn() },
-  readOfficeActorSessionVersion: vi.fn(),
+vi.mock("@chatbotx.io/business/user", () => ({
+  officeActorLoginChecks: {
+    isDeactivatedUser: vi.fn(),
+    readSessionVersion: vi.fn(),
+  },
 }))
 
 const { readOfficeActorLoginConfig } = await import("../src/officeactor/login")

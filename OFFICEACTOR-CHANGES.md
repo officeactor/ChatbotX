@@ -44,7 +44,10 @@ service (`packages/business/src/officeactor/`) → repository
 (`packages/database/src/repositories/officeactor/`). Deactivating ends running
 sessions at once: the auth plugin gives better-auth's five-minute cookie cache
 a per-user version that the bridge renews, and refuses new sessions of
-deactivated users. Deleting a workspace uses ChatbotX's own workspace deletion
+deactivated users. The plugin reads both through `officeActorLoginChecks` of
+`@chatbotx.io/business/user`, never through `@chatbotx.io/business`: the whole
+business package does not load under the partial mocks of upstream's auth
+tests. Deleting a workspace uses ChatbotX's own workspace deletion
 with its deadline set to now: the workspace is frozen at once and the
 `purgeWorkspaces` schedule removes it on its next run. The connector token is
 ChatbotX's own default token of the workspace
@@ -261,6 +264,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/proxy.ts` | Import and a call of `officeActorProxy` before the public-route check | Sends ChatbotX's `/auth` pages to the login via OfficeActor. |
 | `packages/business/src/workspace/service.ts` | Import and `await assertOfficeActorWorkspaceCreation(props)` at the start of `create` | Only the bridge creates workspaces of OfficeActor users. |
 | `packages/business/src/user/service.ts` | Import and `assertOfficeActorAllows("accountDeletion")` at the start of `requestAccountDeletion` | Refuses ChatbotX's account deletion while the login via OfficeActor is on. |
+| `packages/business/src/user/index.ts` | `export { officeActorLoginChecks } from "../officeactor/login-checks"` | Gives the auth plugin its two checks through the subpath `@chatbotx.io/business/user`, the way upstream's auth code reaches the business layer. |
 | `packages/business/src/invitation/service.ts` | Import, `assertOfficeActorAllows("invitations")` at the start of `create`, and an early "not found" in `lookupActive` | Refuses new invitations and resolves no invitation code while the login via OfficeActor is on. |
 | `apps/builder/src/app/account/page.tsx` | Import and a condition around the danger zone section | Hides the account deletion while the login via OfficeActor is on. |
 | `apps/builder/src/features/workspace-members/workspace-members-table.tsx` | Prop `hideInvitations` and a condition around the invite dialog | Hides the invite button when the page asks for it. |
@@ -301,6 +305,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/business/src/officeactor/service.ts` | Bridge service: users, workspaces, memberships, deactivation, workspace deletion, the connector token, locks. |
 | `packages/business/src/officeactor/schema.ts` | Validation of `sub`, workspace id and request bodies. |
 | `packages/business/src/officeactor/session-version.ts` | Per-user session version in Redis for the cookie cache. |
+| `packages/business/src/officeactor/login-checks.ts` | The auth plugin's checks: whether a user is deactivated, and the session version. |
 | `packages/database/src/repositories/officeactor/index.ts` | Exports of the bridge repository. |
 | `packages/database/src/repositories/officeactor/repository.ts` | Bridge repository: the queries of the service. |
 | `packages/auth/src/officeactor/plugin.ts` | better-auth plugin: cookie cache version, no sessions for deactivated users, login via OfficeActor. |

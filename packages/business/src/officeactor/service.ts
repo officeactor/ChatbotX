@@ -211,11 +211,6 @@ class OfficeActorBridgeService extends BaseService {
     await renewOfficeActorSessionVersion(userId)
   }
 
-  // Whether the auth plugin must refuse new sessions for this user.
-  async isDeactivatedUser(userId: string): Promise<boolean> {
-    return await officeActorRepository.isDeactivated(userId)
-  }
-
   // Creates the workspace with OfficeActor's id, or renames it, and adds all
   // active admins.
   async upsertWorkspace(idInput: string, body: unknown) {
