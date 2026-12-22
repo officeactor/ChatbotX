@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   deactivateUser: vi.fn(),
   addMember: vi.fn(),
   deleteWorkspace: vi.fn(),
+  getConnectorToken: vi.fn(),
   loggerError: vi.fn(),
 }))
 
@@ -27,6 +28,7 @@ vi.mock("@chatbotx.io/business", () => ({
     deactivateUser: mocks.deactivateUser,
     addMember: mocks.addMember,
     deleteWorkspace: mocks.deleteWorkspace,
+    getConnectorToken: mocks.getConnectorToken,
   },
 }))
 
@@ -40,6 +42,9 @@ const members = await import(
 )
 const workspaces = await import(
   "../src/app/api/officeactor/workspaces/[id]/route"
+)
+const connectorToken = await import(
+  "../src/app/api/officeactor/workspaces/[id]/connector-token/route"
 )
 
 const request = (method: string, authorization?: string, body?: unknown) =>
@@ -164,5 +169,22 @@ describe("OfficeActor bridge routes", () => {
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ deleted: true })
     expect(mocks.deleteWorkspace).toHaveBeenCalledWith(WORKSPACE_ID, body)
+  })
+
+  test("hand out the workspace's token only with the secret, never cached", async () => {
+    const context = { params: Promise.resolve({ id: WORKSPACE_ID }) }
+    const refused = await connectorToken.GET(request("GET"), context)
+    expect(refused.status).toBe(401)
+    expect(mocks.getConnectorToken).not.toHaveBeenCalled()
+
+    mocks.getConnectorToken.mockResolvedValue({ token: "cbx_ws_token" })
+    const response = await connectorToken.GET(
+      request("GET", `Bearer ${SECRET}`),
+      context,
+    )
+    expect(response.status).toBe(200)
+    expect(response.headers.get("cache-control")).toBe("no-store")
+    expect(await response.json()).toEqual({ token: "cbx_ws_token" })
+    expect(mocks.getConnectorToken).toHaveBeenCalledWith(WORKSPACE_ID)
   })
 })

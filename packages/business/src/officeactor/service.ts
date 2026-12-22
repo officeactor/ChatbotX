@@ -20,6 +20,7 @@ import {
 } from "../errors"
 import { tryRevokeWorkspaceMemberRealtimeConnections } from "../platform/realtime-broadcast"
 import { workspaceService } from "../workspace/service"
+import { workspaceApiTokenService } from "../workspace-api-token/service"
 import { FULL_WORKSPACE_MEMBER_PERMISSIONS } from "../workspace-member/permissions"
 import {
   workspaceMemberCacheTag,
@@ -421,6 +422,46 @@ class OfficeActorBridgeService extends BaseService {
         activated,
       })),
     }
+  }
+
+  /**
+   * The workspace's default API token for OfficeActor's connector gateway,
+   * which calls the public API (/api/v1) with it and keeps it in memory
+   * only. It is ChatbotX's own default token (`resolveDefaultTokenPlaintext`,
+   * which backs `{{api_key}}`): the only one whose plaintext ChatbotX can
+   * recover, minted on first use as one `WorkspaceApiToken` row, with full
+   * permission and every scope. Repeated calls return the same token until a
+   * member deletes it in the settings; the next call then mints a new one.
+   */
+  async getConnectorToken(idInput: string) {
+    const id = parseOfficeActorInput(
+      officeActorWorkspaceIdSchema,
+      idInput,
+      "workspace id",
+    )
+
+    return await this.withWorkspaceLock(id, async () => {
+      const workspace = await officeActorRepository.findWorkspace(id)
+      if (!workspace) {
+        throw notFoundException("Workspace not found")
+      }
+      if (workspace.scheduledDeletionAt) {
+        throw conflictException(
+          "The workspace is scheduled for deletion",
+          "workspaceScheduledDeletion",
+        )
+      }
+      const token = await workspaceApiTokenService.resolveDefaultTokenPlaintext(
+        { workspaceId: id },
+      )
+      if (!token) {
+        throw conflictException(
+          "The default token cannot be recovered",
+          "defaultTokenUnavailable",
+        )
+      }
+      return { token }
+    })
   }
 
   async addMember(idInput: string, subInput: string) {
