@@ -58,6 +58,7 @@ import { logger } from "../../../lib/logger"
 // OfficeActor: agents say that they are an AI (OFFICEACTOR-CHANGES.md).
 import {
   appendOfficeActorAiNotice,
+  appendOfficeActorTextOnlyLine,
   isOfficeActorAiNoticeOn,
 } from "../../../lib/officeactor/ai-notice"
 import { handoffExecutorService } from "../../../trigger/services/handoff-executor.service"
@@ -216,10 +217,12 @@ export function buildGenerateOnlyGuardedSystemPrompt(
 ): string {
   // OfficeActor: replies to comments say that they come from an AI, too.
   if (isOfficeActorAiNoticeOn()) {
-    return appendOfficeActorAiNotice(
-      [baseSystemPrompt.trim(), GENERATE_ONLY_UNTRUSTED_INPUT_POLICY]
-        .filter(Boolean)
-        .join("\n\n"),
+    return appendOfficeActorTextOnlyLine(
+      appendOfficeActorAiNotice(
+        [baseSystemPrompt.trim(), GENERATE_ONLY_UNTRUSTED_INPUT_POLICY]
+          .filter(Boolean)
+          .join("\n\n"),
+      ),
     )
   }
   return [baseSystemPrompt.trim(), GENERATE_ONLY_UNTRUSTED_INPUT_POLICY]

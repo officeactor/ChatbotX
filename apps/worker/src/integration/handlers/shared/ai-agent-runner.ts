@@ -35,6 +35,11 @@ import { contactVariableService } from "@chatbotx.io/variables"
 import { isStepCount, type ModelMessage, streamText, type ToolSet } from "ai"
 import { normalizeError } from "universal-error-normalizer"
 import { logger } from "../../../lib/logger"
+// OfficeActor: no default reply follows this step (OFFICEACTOR-CHANGES.md).
+import {
+  appendOfficeActorTextOnlyLine,
+  isOfficeActorAiNoticeOn,
+} from "../../../lib/officeactor/ai-notice"
 import {
   type AgentToolStats,
   createAgentToolStatsCollector,
@@ -197,6 +202,10 @@ async function runAIReplyInternal(
     const result = await streamText({
       model,
       instructions: systemPrompt,
+      // OfficeActor: the flow continues with this text.
+      ...(isOfficeActorAiNoticeOn() && {
+        instructions: appendOfficeActorTextOnlyLine(systemPrompt),
+      }),
       messages,
       maxOutputTokens: aiAgent.maxOutputTokens,
       temperature: aiAgent.temperature,

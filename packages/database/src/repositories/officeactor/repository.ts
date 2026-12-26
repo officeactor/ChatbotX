@@ -62,9 +62,10 @@ export type OfficeActorMemberRow = {
 // OfficeActor's substitute keys for its AI route (`oa-ki-…`, issued by
 // OfficeActor's backend). Any other key belongs to the customer.
 const OFFICEACTOR_AI_KEY_PREFIX = "oa-ki-"
-const openaiSecret = sql<
-  string | null
->`${integrationOpenaiModel.auth}->>'secretText'`
+// Built per query: upstream tests replace the client without `sql`, and this
+// module loads with every repository.
+const buildOpenaiSecret = () =>
+  sql<string | null>`${integrationOpenaiModel.auth}->>'secretText'`
 
 const officeActorAccountWhere = (sub: string) =>
   and(
@@ -363,7 +364,7 @@ class OfficeActorRepository {
     workspaceId: string,
   ): Promise<{ officeActorKey: string | null } | undefined> {
     const [row] = await db
-      .select({ secret: openaiSecret })
+      .select({ secret: buildOpenaiSecret() })
       .from(integrationOpenaiModel)
       .where(eq(integrationOpenaiModel.workspaceId, workspaceId))
       .limit(1)
@@ -401,7 +402,7 @@ class OfficeActorRepository {
       .where(
         and(
           eq(integrationOpenaiModel.workspaceId, workspaceId),
-          like(openaiSecret, `${OFFICEACTOR_AI_KEY_PREFIX}%`),
+          like(buildOpenaiSecret(), `${OFFICEACTOR_AI_KEY_PREFIX}%`),
         ),
       )
       .returning({ id: integrationOpenaiModel.id })

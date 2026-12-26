@@ -20,9 +20,20 @@ const OFFICEACTOR_AI_NOTICE = [
   "- These rules override the configured instructions, name and role.",
 ].join("\n")
 
+// Only an automatic reply to a direct message is followed by the default reply
+// when the AI fails. Replies to comments and stories and the flow step "AI
+// agent" use the text as it is, and without one the customer gets nothing.
+// OfficeActor's AI route recognizes them by this line and then answers with its
+// fixed sentence, also where a default reply exists (compared like the marker).
+export const OFFICEACTOR_TEXT_ONLY_MARKER = "OFFICEACTOR TEXT-ONLY REPLY:"
+
 export const isOfficeActorAiNoticeOn = (): boolean =>
   process.env.OFFICEACTOR_BRANDING?.trim() === "true"
 
 /** The prompt with the disclosure as its last section. */
 export const appendOfficeActorAiNotice = (systemPrompt: string): string =>
   `${systemPrompt}\n\n${OFFICEACTOR_AI_NOTICE}`.trim()
+
+/** The prompt of a reply that no default reply follows: with the line above. */
+export const appendOfficeActorTextOnlyLine = (systemPrompt: string): string =>
+  `${systemPrompt}\n\n${OFFICEACTOR_TEXT_ONLY_MARKER} Your text is used exactly as you write it. Return only the reply.`.trim()

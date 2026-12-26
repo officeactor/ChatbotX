@@ -3,6 +3,7 @@ import { appendOfficeActorAiNotice as appendInAiPackage } from "../../../package
 import { buildGenerateOnlyGuardedSystemPrompt } from "../src/integration/handlers/automated-response/replies"
 import {
   appendOfficeActorAiNotice,
+  appendOfficeActorTextOnlyLine,
   OFFICEACTOR_AI_NOTICE_MARKER,
 } from "../src/lib/officeactor/ai-notice"
 
@@ -22,7 +23,7 @@ describe("OfficeActor's AI disclosure in replies to comments", () => {
     expect(upstream).not.toContain(OFFICEACTOR_AI_NOTICE_MARKER)
     vi.stubEnv("OFFICEACTOR_BRANDING", "true")
     expect(buildGenerateOnlyGuardedSystemPrompt("Base prompt")).toBe(
-      appendOfficeActorAiNotice(upstream),
+      appendOfficeActorTextOnlyLine(appendOfficeActorAiNotice(upstream)),
     )
   })
 })

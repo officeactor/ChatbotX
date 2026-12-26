@@ -78,6 +78,11 @@ key and counts (`CHATBOTX.md` → OfficeActor's AI in the OfficeActor repository
   comments) append it. It is an instruction to the model, no guarantee.
   OfficeActor's route recognizes a customer answer by its first line. The text is
   in both files below, because upstream's worker tests mock the ai package.
+- **Text-only line:** ChatbotX sends the default reply only when the automatic
+  reply to a direct message fails. Replies to comments and stories
+  (`buildGenerateOnlyGuardedSystemPrompt`) and the flow step "AI agent"
+  (`ai-agent-runner.ts`) therefore end with one more line, by which OfficeActor's
+  route knows that its fixed sentence is the only possible answer.
 
 ## Login via OfficeActor
 
@@ -314,7 +319,8 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/features/spreadsheets/edit-spreadsheet-dialog.tsx` | The same | Chooses it again after another account was connected. |
 | `apps/builder/src/features/spreadsheets/lib/google-sheets.ts` | Import and an earlier exception in the `catch` of `resolveSpreadsheetIdFromUrl` | Says how to give the Chatbot access to a spreadsheet. |
 | `packages/ai/src/server/prompt-utils.ts` | Import and an early return in `appendCustomerInputGuard` | Agents say that they are an AI ([OfficeActor's AI](#officeactors-ai)). |
-| `apps/worker/src/integration/handlers/automated-response/replies.ts` | Import and an early return in `buildGenerateOnlyGuardedSystemPrompt` | The same for replies to comments. |
+| `apps/worker/src/integration/handlers/automated-response/replies.ts` | Import and an early return in `buildGenerateOnlyGuardedSystemPrompt` | The same for replies to comments and stories, with the text-only line. |
+| `apps/worker/src/integration/handlers/shared/ai-agent-runner.ts` | Import and a conditional second `instructions` in `streamText` | The text-only line for the flow step "AI agent". |
 | `integrations/facebook-ads/src/apis/ads.ts` | Import and, in `createAd`, a call of `officeActorCreateAdAsForm` when Meta's answer has no id | Creates Click-to-Message ads Meta accepts ([Click-to-Message ads](#click-to-message-ads)). |
 
 ## Added files
@@ -330,8 +336,9 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/business/__tests__/officeactor-ai-key.test.ts` | Tests that a customer's key is never overwritten, and the refusals. |
 | `packages/ai/src/officeactor/ai-notice.ts` | The AI disclosure for automatic replies and the flow step "AI agent". |
 | `packages/ai/__tests__/officeactor-ai-notice.test.ts` | Tests it with and without the branding. |
-| `apps/worker/src/lib/officeactor/ai-notice.ts` | The same text for replies to comments. |
+| `apps/worker/src/lib/officeactor/ai-notice.ts` | The same text for replies to comments and stories, and the text-only line. |
 | `apps/worker/__tests__/officeactor-ai-notice.test.ts` | Tests that both texts are the same and that replies to comments carry it. |
+| `apps/worker/__tests__/officeactor-ai-agent-step.test.ts` | Tests the text-only line of the flow step "AI agent". |
 | `apps/builder/src/lib/officeactor/bridge-route.ts` | Bridge: secret check, JSON answers, error statuses. |
 | `apps/builder/__tests__/officeactor-bridge-route.test.ts` | Tests the secret check and the answers of the routes. |
 | `packages/business/src/officeactor/index.ts` | Exports of the bridge service and the branding. |
