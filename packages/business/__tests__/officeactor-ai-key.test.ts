@@ -31,6 +31,19 @@ vi.mock("../src/integration-ai-provider/connect", () => ({
 }))
 
 const { officeActorBridgeService } = await import("../src/officeactor/service")
+const { workspaceService } = await import("../src/workspace/service")
+const setSchedule = (schedule: {
+  isActive?: boolean
+  startTime?: string
+  endTime?: string
+}) =>
+  vi.spyOn(workspaceService, "findForAuth").mockResolvedValue({
+    isActive: true,
+    startTime: null,
+    endTime: null,
+    timezone: "Europe/Berlin",
+    ...schedule,
+  } as Awaited<ReturnType<typeof workspaceService.findForAuth>>)
 
 const ID = "123456789012345678"
 const KEY = `oa-ki-${"a".repeat(43)}`
@@ -50,9 +63,11 @@ describe("OfficeActor's AI key", () => {
     mocks.findWorkspace.mockResolvedValue({ id: ID, scheduledDeletionAt: null })
     mocks.hasGeminiKey.mockResolvedValue(false)
     mocks.hasRunnableDefaultReply.mockResolvedValue(false)
+    setSchedule({})
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllEnvs()
   })
 
@@ -152,6 +167,7 @@ describe("OfficeActor's AI key", () => {
     await expect(officeActorBridgeService.getAiKey(ID)).resolves.toEqual({
       state: "active",
       hasDefaultReply: true,
+      bot: { isSwitchedOn: true, isActiveNow: true, hours: null },
     })
     mocks.findOpenaiKey.mockResolvedValue({ officeActorKey: null })
     await expect(officeActorBridgeService.getAiKey(ID)).resolves.toMatchObject({
@@ -161,5 +177,28 @@ describe("OfficeActor's AI key", () => {
     await expect(officeActorBridgeService.getAiKey(ID)).resolves.toMatchObject({
       state: "none",
     })
+  })
+
+  test("comes with whether the bot answers right now, by the worker's rule", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-26T19:30:00Z") })
+    const readBot = async () =>
+      (await officeActorBridgeService.getAiKey(ID)).bot
+    setSchedule({ isActive: false })
+    await expect(readBot()).resolves.toEqual({
+      isSwitchedOn: false,
+      isActiveNow: false,
+      hours: null,
+    })
+    // 20:30 in Berlin.
+    setSchedule({ startTime: "09:00", endTime: "18:00" })
+    await expect(readBot()).resolves.toEqual({
+      isSwitchedOn: true,
+      isActiveNow: false,
+      hours: { from: "09:00", to: "18:00", timezone: "Europe/Berlin" },
+    })
+    setSchedule({ startTime: "20:00", endTime: "06:00" })
+    await expect(readBot()).resolves.toMatchObject({ isActiveNow: true })
+    vi.spyOn(workspaceService, "findForAuth").mockResolvedValue(undefined)
+    await expect(readBot()).rejects.toMatchObject({ httpStatusCode: 404 })
   })
 })

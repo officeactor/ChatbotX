@@ -69,8 +69,10 @@ key and counts (`CHATBOTX.md` → OfficeActor's AI in the OfficeActor repository
   a Gemini key on Gemini, and refuses with `aiRouteMissing` while
   `OPENAI_BASE_URL` does not contain `/chatbot-ai/`. ChatbotX's own connect is
   not used: it checks the key at api.openai.com and overwrites. No `Connection`
-  row is created. `GET` names whose key it is, never the key, and whether the
-  default reply can run.
+  row is created. `GET` names whose key it is, never the key, whether the
+  default reply can run, and in `bot` whether the bot answers at all right now
+  (its switch and hours in the dashboard, which no API operation of a workspace
+  token shows).
 - **AI disclosure:** with `OFFICEACTOR_BRANDING=true` every agent that answers
   customers is told to say that it is an AI, whatever its own prompt says, with
   every provider and key: `appendCustomerInputGuard` (automatic replies and the

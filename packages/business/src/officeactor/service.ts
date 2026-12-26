@@ -478,8 +478,10 @@ class OfficeActorBridgeService extends BaseService {
     })
   }
 
-  // Whose AI key the workspace uses, and whether its default reply can answer
-  // when the AI does not. Never the key itself.
+  // Whose AI key the workspace uses, whether its default reply can answer when
+  // the AI does not, and whether the bot answers at all right now: outside its
+  // hours or switched off the worker stops before every automatic answer
+  // (`workspaceService.isActiveNow`). Never the key itself.
   async getAiKey(idInput: string) {
     const id = parseOfficeActorInput(
       officeActorWorkspaceIdSchema,
@@ -489,18 +491,34 @@ class OfficeActorBridgeService extends BaseService {
     if (!(await officeActorRepository.findWorkspace(id))) {
       throw notFoundException("Workspace not found")
     }
-    const [openai, hasGemini, hasDefaultReply] = await Promise.all([
+    const [openai, hasGemini, hasDefaultReply, workspace] = await Promise.all([
       officeActorRepository.findOpenaiKey(id),
       officeActorRepository.hasGeminiKey(id),
       officeActorRepository.hasRunnableDefaultReply(id),
+      workspaceService.findForAuth({ id }),
     ])
+    if (!workspace) {
+      throw notFoundException("Workspace not found")
+    }
     let state: OfficeActorAiKeyState = "none"
     if (openai?.officeActorKey) {
       state = "active"
     } else if (openai || hasGemini) {
       state = "own"
     }
-    return { state, hasDefaultReply }
+    const { isActive, startTime, endTime, timezone } = workspace
+    return {
+      state,
+      hasDefaultReply,
+      bot: {
+        isSwitchedOn: isActive,
+        isActiveNow: workspaceService.isActiveNow(workspace),
+        hours:
+          startTime && endTime
+            ? { from: startTime, to: endTime, timezone }
+            : null,
+      },
+    }
   }
 
   /**
