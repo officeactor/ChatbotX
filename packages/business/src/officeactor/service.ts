@@ -10,6 +10,7 @@ import {
   sessionRepository,
   userDeviceTokenRepository,
 } from "@chatbotx.io/database/repositories"
+import { integrationOpenaiModel } from "@chatbotx.io/database/schema"
 import { distributedLock } from "@chatbotx.io/redis"
 import { createId } from "@chatbotx.io/utils"
 import { BaseService } from "../base.service"
@@ -18,6 +19,7 @@ import {
   conflictException,
   notFoundException,
 } from "../errors"
+import { connectAiProviderIntegration } from "../integration-ai-provider/connect"
 import { tryRevokeWorkspaceMemberRealtimeConnections } from "../platform/realtime-broadcast"
 import { workspaceService } from "../workspace/service"
 import { workspaceApiTokenService } from "../workspace-api-token/service"
@@ -29,6 +31,7 @@ import {
 } from "../workspace-member/service"
 import {
   isOfficeActorAdminSub,
+  officeActorAiKeyBodySchema,
   officeActorSubSchema,
   officeActorUserBodySchema,
   officeActorWorkspaceBodySchema,
@@ -63,6 +66,22 @@ const MEMBER_NOTIFICATION_CHANNELS = {
   telegram: true,
   browser: true,
 }
+
+// OfficeActor's AI (CHATBOTX.md → OfficeActor's AI in OfficeActor's
+// repository): the model OfficeActor's route answers with, and its limits.
+const AI_KEY_DEFAULTS = {
+  model: "gpt-6-luna",
+  temperature: 1,
+  maxOutputTokens: 1024,
+}
+// A member may connect or disconnect a key between reading and writing; the
+// state is then read again.
+const AI_KEY_ATTEMPTS = 3
+// The path of OfficeActor's AI route. Without it in OPENAI_BASE_URL this
+// ChatbotX would send the substitute key to OpenAI.
+const AI_ROUTE_PATH = "/chatbot-ai/"
+
+type OfficeActorAiKeyState = "active" | "own" | "none"
 
 const isOwnerRole = (role: string) => role === workspaceMemberRoles.enum.owner
 
@@ -457,6 +476,117 @@ class OfficeActorBridgeService extends BaseService {
       }
       return { token }
     })
+  }
+
+  // Whose AI key the workspace uses, and whether its default reply can answer
+  // when the AI does not. Never the key itself.
+  async getAiKey(idInput: string) {
+    const id = parseOfficeActorInput(
+      officeActorWorkspaceIdSchema,
+      idInput,
+      "workspace id",
+    )
+    if (!(await officeActorRepository.findWorkspace(id))) {
+      throw notFoundException("Workspace not found")
+    }
+    const [openai, hasGemini, hasDefaultReply] = await Promise.all([
+      officeActorRepository.findOpenaiKey(id),
+      officeActorRepository.hasGeminiKey(id),
+      officeActorRepository.hasRunnableDefaultReply(id),
+    ])
+    let state: OfficeActorAiKeyState = "none"
+    if (openai?.officeActorKey) {
+      state = "active"
+    } else if (openai || hasGemini) {
+      state = "own"
+    }
+    return { state, hasDefaultReply }
+  }
+
+  /**
+   * Stores OfficeActor's substitute key as the workspace's OpenAI key, so its
+   * agents and its knowledge base run on OfficeActor's AI. A key of the
+   * customer always wins: an OpenAI key stays untouched, and a workspace with
+   * only a Gemini key stays on Gemini, because its knowledge base was embedded
+   * with it and ChatbotX would prefer OpenAI from then on. Members do not take
+   * the bridge's lock, so every write is conditional. ChatbotX's own connect
+   * is not used: it verifies the key at OpenAI, and overwrites.
+   */
+  async saveAiKey(idInput: string, body: unknown) {
+    const id = parseOfficeActorInput(
+      officeActorWorkspaceIdSchema,
+      idInput,
+      "workspace id",
+    )
+    const { apiKey } = parseOfficeActorInput(
+      officeActorAiKeyBodySchema,
+      body,
+      "AI key",
+    )
+
+    return await this.withWorkspaceLock(id, async () => {
+      const workspace = await officeActorRepository.findWorkspace(id)
+      if (!workspace) {
+        throw notFoundException("Workspace not found")
+      }
+      if (workspace.scheduledDeletionAt) {
+        throw conflictException(
+          "The workspace is scheduled for deletion",
+          "workspaceScheduledDeletion",
+        )
+      }
+      if (!process.env.OPENAI_BASE_URL?.includes(AI_ROUTE_PATH)) {
+        throw conflictException(
+          "OPENAI_BASE_URL does not lead to OfficeActor's AI route",
+          "aiRouteMissing",
+        )
+      }
+      for (let attempt = 0; attempt < AI_KEY_ATTEMPTS; attempt++) {
+        const state = await this.tryToSaveAiKey(id, apiKey)
+        if (state) {
+          return { state }
+        }
+      }
+      throw conflictException("The AI key keeps changing", "aiKeyBusy")
+    })
+  }
+
+  // Null when a member changed the connection meanwhile.
+  private async tryToSaveAiKey(
+    workspaceId: string,
+    apiKey: string,
+  ): Promise<OfficeActorAiKeyState | null> {
+    const existing = await officeActorRepository.findOpenaiKey(workspaceId)
+    if (existing) {
+      if (!existing.officeActorKey) {
+        return "own"
+      }
+      if (existing.officeActorKey === apiKey) {
+        return "active"
+      }
+      const isReplaced = await officeActorRepository.replaceOfficeActorAiKey(
+        workspaceId,
+        apiKey,
+      )
+      return isReplaced ? "active" : null
+    }
+    if (await officeActorRepository.hasGeminiKey(workspaceId)) {
+      return "own"
+    }
+    try {
+      await connectAiProviderIntegration({
+        table: integrationOpenaiModel,
+        integrationType: "openai",
+        input: { workspaceId, apiKey, ...AI_KEY_DEFAULTS },
+        existing: null,
+      })
+      return "active"
+    } catch (err) {
+      if (isUniqueViolationError(err)) {
+        return null
+      }
+      throw err
+    }
   }
 
   async addMember(idInput: string, subInput: string) {

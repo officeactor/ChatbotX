@@ -36,6 +36,12 @@ export const officeActorWorkspaceOwnerBodySchema = z.object({
   owner: businessOwnerSchema,
 })
 
+// OfficeActor's substitute key for its AI route: a prefix that tells it from a
+// key of OpenAI, then 32 bytes as base64url.
+export const officeActorAiKeyBodySchema = z.object({
+  apiKey: z.string().regex(/^oa-ki-[A-Za-z0-9_-]{43}$/),
+})
+
 export const isOfficeActorAdminSub = (sub: string): boolean =>
   sub.startsWith("admin:")
 

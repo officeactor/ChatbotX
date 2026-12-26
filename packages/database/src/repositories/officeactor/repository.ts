@@ -5,6 +5,7 @@ import {
   db,
   eq,
   inArray,
+  isNotNull,
   isNull,
   like,
   sql,
@@ -12,6 +13,9 @@ import {
 import { ROOT_TENANT_ID } from "../../partials/shared"
 import {
   accountModel,
+  flowModel,
+  integrationGeminiModel,
+  integrationOpenaiModel,
   userModel,
   workspaceDeletionRecordModel,
   workspaceMemberModel,
@@ -54,6 +58,13 @@ export type OfficeActorMemberRow = {
   sub: string | null
   activated: boolean
 }
+
+// OfficeActor's substitute keys for its AI route (`oa-ki-…`, issued by
+// OfficeActor's backend). Any other key belongs to the customer.
+const OFFICEACTOR_AI_KEY_PREFIX = "oa-ki-"
+const openaiSecret = sql<
+  string | null
+>`${integrationOpenaiModel.auth}->>'secretText'`
 
 const officeActorAccountWhere = (sub: string) =>
   and(
@@ -343,6 +354,82 @@ class OfficeActorRepository {
       // sub and count as active.
       activated: providerId !== OFFICEACTOR_DEACTIVATED_PROVIDER_ID,
     }))
+  }
+
+  // The workspace's OpenAI connection as the AI route needs it: whose key it
+  // holds, and OfficeActor's own key to compare. A customer's key never leaves
+  // this query.
+  async findOpenaiKey(
+    workspaceId: string,
+  ): Promise<{ officeActorKey: string | null } | undefined> {
+    const [row] = await db
+      .select({ secret: openaiSecret })
+      .from(integrationOpenaiModel)
+      .where(eq(integrationOpenaiModel.workspaceId, workspaceId))
+      .limit(1)
+    if (!row) {
+      return
+    }
+    return {
+      officeActorKey: row.secret?.startsWith(OFFICEACTOR_AI_KEY_PREFIX)
+        ? row.secret
+        : null,
+    }
+  }
+
+  async hasGeminiKey(workspaceId: string): Promise<boolean> {
+    const [row] = await db
+      .select({ id: integrationGeminiModel.id })
+      .from(integrationGeminiModel)
+      .where(eq(integrationGeminiModel.workspaceId, workspaceId))
+      .limit(1)
+    return Boolean(row)
+  }
+
+  // Replaces OfficeActor's key only. The condition is part of the UPDATE, so a
+  // key a member connects at the same moment is never overwritten. Returns
+  // whether a row was changed.
+  async replaceOfficeActorAiKey(
+    workspaceId: string,
+    apiKey: string,
+  ): Promise<boolean> {
+    const rows = await db
+      .update(integrationOpenaiModel)
+      .set({
+        auth: sql`jsonb_set(${integrationOpenaiModel.auth}, '{secretText}', to_jsonb(${apiKey}::text))`,
+      })
+      .where(
+        and(
+          eq(integrationOpenaiModel.workspaceId, workspaceId),
+          like(openaiSecret, `${OFFICEACTOR_AI_KEY_PREFIX}%`),
+        ),
+      )
+      .returning({ id: integrationOpenaiModel.id })
+    return rows.length > 0
+  }
+
+  // Whether the workspace's default reply can run, by the same rule as the
+  // worker's `findRunnableDefaultReplyFlow`: chosen, active and published.
+  async hasRunnableDefaultReply(workspaceId: string): Promise<boolean> {
+    const [row] = await db
+      .select({ id: flowModel.id })
+      .from(workspaceModel)
+      .innerJoin(
+        flowModel,
+        and(
+          eq(flowModel.workspaceId, workspaceModel.id),
+          eq(sql`${flowModel.id}::text`, workspaceModel.defaultReply),
+        ),
+      )
+      .where(
+        and(
+          eq(workspaceModel.id, workspaceId),
+          eq(flowModel.active, true),
+          isNotNull(flowModel.currentVersionId),
+        ),
+      )
+      .limit(1)
+    return Boolean(row)
   }
 }
 

@@ -29,8 +29,9 @@ first three rules against the upstream release above.
 
 A server-to-server API through which OfficeActor's backend creates, updates
 and deactivates users, creates, renames and deletes the workspace of each
-business, adds and removes members, and reads the workspace's default API
-token for its connector gateway: `/api/officeactor/...`, guarded by
+business, adds and removes members, reads the workspace's default API token for
+its connector gateway, and stores the key for [OfficeActor's
+AI](#officeactors-ai): `/api/officeactor/...`, guarded by
 `Authorization: Bearer <OFFICEACTOR_BRIDGE_SECRET>` and answering 404 while that
 variable holds fewer than 32 characters. It is not part of ChatbotX's public
 API, OpenAPI spec, CLI or MCP server. OfficeActor's identity (`sub`) is the
@@ -53,6 +54,30 @@ with its deadline set to now: the workspace is frozen at once and the
 ChatbotX's own default token of the workspace
 (`workspaceApiTokenService.resolveDefaultTokenPlaintext`, the one behind
 `{{api_key}}`), minted on first use; no upstream code changes for it.
+
+## OfficeActor's AI
+
+OfficeActor provides the AI of its businesses' agents. ChatbotX keeps sending
+its OpenAI requests as upstream does; `OPENAI_BASE_URL`, which `@ai-sdk/openai`
+reads itself, leads them to a route in OfficeActor's backend that holds the real
+key and counts (`CHATBOTX.md` → OfficeActor's AI in the OfficeActor repository).
+
+- **Substitute key:** the bridge's `PUT /workspaces/<id>/ai-key` stores
+  OfficeActor's key (`oa-ki-…`) as the workspace's OpenAI connection. It never
+  replaces a key of the customer, also not one connected at the same moment (the
+  condition is part of the insert and the `UPDATE`), leaves a workspace with only
+  a Gemini key on Gemini, and refuses with `aiRouteMissing` while
+  `OPENAI_BASE_URL` does not contain `/chatbot-ai/`. ChatbotX's own connect is
+  not used: it checks the key at api.openai.com and overwrites. No `Connection`
+  row is created. `GET` names whose key it is, never the key, and whether the
+  default reply can run.
+- **AI disclosure:** with `OFFICEACTOR_BRANDING=true` every agent that answers
+  customers is told to say that it is an AI, whatever its own prompt says, with
+  every provider and key: `appendCustomerInputGuard` (automatic replies and the
+  flow step "AI agent") and `buildGenerateOnlyGuardedSystemPrompt` (replies to
+  comments) append it. It is an instruction to the model, no guarantee.
+  OfficeActor's route recognizes a customer answer by its first line. The text is
+  in both files below, because upstream's worker tests mock the ai package.
 
 ## Login via OfficeActor
 
@@ -288,6 +313,8 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/features/spreadsheets/create-spreadsheet-dialog.tsx` | Import and `OfficeActorGoogleSheetPicker` before the URL | Chooses a spreadsheet in Google's picker. |
 | `apps/builder/src/features/spreadsheets/edit-spreadsheet-dialog.tsx` | The same | Chooses it again after another account was connected. |
 | `apps/builder/src/features/spreadsheets/lib/google-sheets.ts` | Import and an earlier exception in the `catch` of `resolveSpreadsheetIdFromUrl` | Says how to give the Chatbot access to a spreadsheet. |
+| `packages/ai/src/server/prompt-utils.ts` | Import and an early return in `appendCustomerInputGuard` | Agents say that they are an AI ([OfficeActor's AI](#officeactors-ai)). |
+| `apps/worker/src/integration/handlers/automated-response/replies.ts` | Import and an early return in `buildGenerateOnlyGuardedSystemPrompt` | The same for replies to comments. |
 | `integrations/facebook-ads/src/apis/ads.ts` | Import and, in `createAd`, a call of `officeActorCreateAdAsForm` when Meta's answer has no id | Creates Click-to-Message ads Meta accepts ([Click-to-Message ads](#click-to-message-ads)). |
 
 ## Added files
@@ -299,10 +326,16 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/app/api/officeactor/workspaces/[id]/route.ts` | Bridge: `GET`, `PUT` and `DELETE` of a business's workspace. |
 | `apps/builder/src/app/api/officeactor/workspaces/[id]/members/[sub]/route.ts` | Bridge: `PUT` and `DELETE` of a membership. |
 | `apps/builder/src/app/api/officeactor/workspaces/[id]/connector-token/route.ts` | Bridge: `GET` of the workspace's default API token for OfficeActor's connector gateway. |
+| `apps/builder/src/app/api/officeactor/workspaces/[id]/ai-key/route.ts` | Bridge: `GET` and `PUT` of OfficeActor's AI key in the workspace. |
+| `packages/business/__tests__/officeactor-ai-key.test.ts` | Tests that a customer's key is never overwritten, and the refusals. |
+| `packages/ai/src/officeactor/ai-notice.ts` | The AI disclosure for automatic replies and the flow step "AI agent". |
+| `packages/ai/__tests__/officeactor-ai-notice.test.ts` | Tests it with and without the branding. |
+| `apps/worker/src/lib/officeactor/ai-notice.ts` | The same text for replies to comments. |
+| `apps/worker/__tests__/officeactor-ai-notice.test.ts` | Tests that both texts are the same and that replies to comments carry it. |
 | `apps/builder/src/lib/officeactor/bridge-route.ts` | Bridge: secret check, JSON answers, error statuses. |
 | `apps/builder/__tests__/officeactor-bridge-route.test.ts` | Tests the secret check and the answers of the routes. |
 | `packages/business/src/officeactor/index.ts` | Exports of the bridge service and the branding. |
-| `packages/business/src/officeactor/service.ts` | Bridge service: users, workspaces, memberships, deactivation, workspace deletion, the connector token, locks. |
+| `packages/business/src/officeactor/service.ts` | Bridge service: users, workspaces, memberships, deactivation, workspace deletion, the connector token, OfficeActor's AI key, locks. |
 | `packages/business/src/officeactor/schema.ts` | Validation of `sub`, workspace id and request bodies. |
 | `packages/business/src/officeactor/session-version.ts` | Per-user session version in Redis for the cookie cache. |
 | `packages/business/src/officeactor/login-checks.ts` | The auth plugin's checks: whether a user is deactivated, and the session version. |

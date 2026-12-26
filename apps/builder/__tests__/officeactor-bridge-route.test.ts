@@ -18,6 +18,9 @@ const mocks = vi.hoisted(() => ({
   addMember: vi.fn(),
   deleteWorkspace: vi.fn(),
   getConnectorToken: vi.fn(),
+  getAiKey: vi.fn(),
+  saveAiKey: vi.fn(),
+  invalidateCache: vi.fn(),
   loggerError: vi.fn(),
 }))
 
@@ -29,7 +32,13 @@ vi.mock("@chatbotx.io/business", () => ({
     addMember: mocks.addMember,
     deleteWorkspace: mocks.deleteWorkspace,
     getConnectorToken: mocks.getConnectorToken,
+    getAiKey: mocks.getAiKey,
+    saveAiKey: mocks.saveAiKey,
   },
+}))
+
+vi.mock("@chatbotx.io/ai/server", () => ({
+  aiIntegrationService: { invalidateCache: mocks.invalidateCache },
 }))
 
 vi.mock("@/lib/log", () => ({
@@ -45,6 +54,9 @@ const workspaces = await import(
 )
 const connectorToken = await import(
   "../src/app/api/officeactor/workspaces/[id]/connector-token/route"
+)
+const aiKey = await import(
+  "../src/app/api/officeactor/workspaces/[id]/ai-key/route"
 )
 
 const request = (method: string, authorization?: string, body?: unknown) =>
@@ -186,5 +198,28 @@ describe("OfficeActor bridge routes", () => {
     expect(response.headers.get("cache-control")).toBe("no-store")
     expect(await response.json()).toEqual({ token: "cbx_ws_token" })
     expect(mocks.getConnectorToken).toHaveBeenCalledWith(WORKSPACE_ID)
+  })
+
+  test("store the AI key and clear the worker's cache afterwards", async () => {
+    const context = { params: Promise.resolve({ id: WORKSPACE_ID }) }
+    const body = { apiKey: `oa-ki-${"a".repeat(43)}` }
+    expect(
+      (await aiKey.PUT(request("PUT", undefined, body), context)).status,
+    ).toBe(401)
+    expect(mocks.saveAiKey).not.toHaveBeenCalled()
+
+    mocks.saveAiKey.mockResolvedValue({ state: "active" })
+    const response = await aiKey.PUT(
+      request("PUT", `Bearer ${SECRET}`, body),
+      context,
+    )
+    expect(await response.json()).toEqual({ state: "active" })
+    expect(mocks.saveAiKey).toHaveBeenCalledWith(WORKSPACE_ID, body)
+    expect(mocks.invalidateCache).toHaveBeenCalledWith(WORKSPACE_ID, "openai")
+
+    mocks.getAiKey.mockResolvedValue({ state: "own", hasDefaultReply: true })
+    const read = await aiKey.GET(request("GET", `Bearer ${SECRET}`), context)
+    expect(read.headers.get("cache-control")).toBe("no-store")
+    expect(await read.json()).toEqual({ state: "own", hasDefaultReply: true })
   })
 })

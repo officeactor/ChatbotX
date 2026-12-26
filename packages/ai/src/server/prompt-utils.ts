@@ -1,5 +1,10 @@
 import type { ToolSet } from "ai"
 import { aiPolicies, helpTexts, systemFunctionNames } from "../constants"
+// OfficeActor: agents say that they are an AI (OFFICEACTOR-CHANGES.md).
+import {
+  appendOfficeActorAiNotice,
+  isOfficeActorAiNoticeOn,
+} from "../officeactor/ai-notice"
 
 const KNOWLEDGE_BASE_TOOL = "search_knowledge_base"
 
@@ -35,6 +40,12 @@ export function appendToolOutputGuard(systemPrompt: string): string {
  * customer-facing agent prompt.
  */
 export function appendCustomerInputGuard(systemPrompt: string): string {
+  // OfficeActor: the same guard, followed by the AI disclosure.
+  if (isOfficeActorAiNoticeOn()) {
+    return appendOfficeActorAiNotice(
+      `${systemPrompt}\n\n${helpTexts.customerInputGuard}`.trim(),
+    )
+  }
   return `${systemPrompt}\n\n${helpTexts.customerInputGuard}`.trim()
 }
 
