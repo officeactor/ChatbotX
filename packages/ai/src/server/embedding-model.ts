@@ -4,6 +4,8 @@ import { db } from "@chatbotx.io/database/client"
 import { secretTextAuthSchema } from "@chatbotx.io/sdk"
 import type { EmbeddingModel } from "ai"
 import { geminiEmbeddingModels, openaiEmbeddingModels } from "../models"
+// OfficeActor: a customer's own OpenAI key goes to OpenAI (OFFICEACTOR-CHANGES.md).
+import { officeActorOwnKeySettings } from "../officeactor/own-key"
 
 export type EmbeddingProvider = "openai" | "gemini"
 
@@ -38,6 +40,19 @@ export async function resolveEmbeddingModel(
       throw new EmbeddingProviderNotConfiguredError(
         "Invalid OpenAI integration auth configuration",
       )
+    }
+
+    // OfficeActor: the same model, for a customer's own key at OpenAI itself.
+    const ownKey = officeActorOwnKeySettings(authParsed.data.secretText)
+    if (ownKey.baseURL) {
+      return {
+        model: createOpenAI({
+          apiKey: authParsed.data.secretText,
+          ...ownKey,
+        }).embedding(openaiEmbeddingModels.enum["text-embedding-ada-002"]),
+        modelId: openaiEmbeddingModels.enum["text-embedding-ada-002"],
+        provider: "openai",
+      }
     }
 
     return {

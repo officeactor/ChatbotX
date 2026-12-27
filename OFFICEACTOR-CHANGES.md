@@ -73,6 +73,11 @@ key and counts (`CHATBOTX.md` → OfficeActor's AI in the OfficeActor repository
   default reply can run, and in `bot` whether the bot answers at all right now
   (its switch and hours in the dashboard, which no API operation of a workspace
   token shows).
+- **Customers' own keys:** `OPENAI_BASE_URL` counts for the whole installation,
+  so while it leads to `/chatbot-ai/`, every OpenAI key that does not start with
+  `oa-ki-` is used at `https://api.openai.com/v1` (`officeActorOwnKeySettings`,
+  for texts, speech, images and embeddings). OfficeActor's backend refuses such
+  keys.
 - **AI disclosure:** with `OFFICEACTOR_BRANDING=true` every agent that answers
   customers is told to say that it is an AI, whatever its own prompt says, with
   every provider and key: `appendCustomerInputGuard` (automatic replies and the
@@ -321,6 +326,8 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/features/spreadsheets/edit-spreadsheet-dialog.tsx` | The same | Chooses it again after another account was connected. |
 | `apps/builder/src/features/spreadsheets/lib/google-sheets.ts` | Import and an earlier exception in the `catch` of `resolveSpreadsheetIdFromUrl` | Says how to give the Chatbot access to a spreadsheet. |
 | `packages/ai/src/server/prompt-utils.ts` | Import and an early return in `appendCustomerInputGuard` | Agents say that they are an AI ([OfficeActor's AI](#officeactors-ai)). |
+| `packages/ai/src/server/factory.ts` | Import, an early return in `createAIProviderInstance` and a spread in `createAIImageModelInstance`, both only for OpenAI | A customer's own OpenAI key goes to OpenAI, not to OfficeActor ([OfficeActor's AI](#officeactors-ai)). |
+| `packages/ai/src/server/embedding-model.ts` | Import and an early return in `resolveEmbeddingModel` | The same for the knowledge base. |
 | `apps/worker/src/integration/handlers/automated-response/replies.ts` | Import and an early return in `buildGenerateOnlyGuardedSystemPrompt` | The same for replies to comments and stories, with the text-only line. |
 | `apps/worker/src/integration/handlers/shared/ai-agent-runner.ts` | Import and a conditional second `instructions` in `streamText` | The text-only line for the flow step "AI agent". |
 | `integrations/facebook-ads/src/apis/ads.ts` | Import and, in `createAd`, a call of `officeActorCreateAdAsForm` when Meta's answer has no id | Creates Click-to-Message ads Meta accepts ([Click-to-Message ads](#click-to-message-ads)). |
@@ -338,6 +345,8 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/business/__tests__/officeactor-ai-key.test.ts` | Tests that a customer's key is never overwritten, and the refusals. |
 | `packages/ai/src/officeactor/ai-notice.ts` | The AI disclosure for automatic replies and the flow step "AI agent". |
 | `packages/ai/__tests__/officeactor-ai-notice.test.ts` | Tests it with and without the branding. |
+| `packages/ai/src/officeactor/own-key.ts` | Where a customer's own OpenAI key is used. |
+| `packages/ai/__tests__/officeactor-own-key.test.ts` | Tests the addresses of texts, images and embeddings with both kinds of key. |
 | `apps/worker/src/lib/officeactor/ai-notice.ts` | The same text for replies to comments and stories, and the text-only line. |
 | `apps/worker/__tests__/officeactor-ai-notice.test.ts` | Tests that both texts are the same and that replies to comments carry it. |
 | `apps/worker/__tests__/officeactor-ai-agent-step.test.ts` | Tests the text-only line of the flow step "AI agent". |

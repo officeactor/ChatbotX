@@ -11,6 +11,8 @@ import type {
 import { secretTextAuthSchema } from "@chatbotx.io/sdk"
 import type { ImageModel } from "ai"
 import { providerSdkFactories } from "../core/factory"
+// OfficeActor: a customer's own OpenAI key goes to OpenAI (OFFICEACTOR-CHANGES.md).
+import { officeActorOwnKeySettings } from "../officeactor/own-key"
 import { type AIProvider, aiProviders } from "../schemas"
 
 /**
@@ -121,6 +123,14 @@ export function createAIProviderInstance(props: {
 
   const createProvider = resolveProviderFactory(provider)
 
+  // OfficeActor: the same provider, for a customer's own key at OpenAI itself.
+  if (provider === aiProviders.enum.openai) {
+    return createProvider({
+      apiKey: authParsed.data.secretText,
+      ...officeActorOwnKeySettings(authParsed.data.secretText),
+    })
+  }
+
   return createProvider({ apiKey: authParsed.data.secretText })
 }
 
@@ -214,6 +224,10 @@ export function createAIImageModelInstance(props: {
   const providerInstance = createProvider({
     apiKey: authParsed.data.secretText,
     ...(isDallE ? { fetch: createDallEImageFetch() } : {}),
+    // OfficeActor: a customer's own key at OpenAI itself.
+    ...(provider === aiProviders.enum.openai
+      ? officeActorOwnKeySettings(authParsed.data.secretText)
+      : {}),
   })
 
   if ("image" in providerInstance) {
