@@ -77,7 +77,12 @@ key and counts (`CHATBOTX.md` → OfficeActor's AI in the OfficeActor repository
   so while it leads to `/chatbot-ai/`, every OpenAI key that does not start with
   `oa-ki-` is used at `https://api.openai.com/v1` (`officeActorOwnKeySettings`,
   for texts, speech, images and embeddings). OfficeActor's backend refuses such
-  keys.
+  keys. The exception is ChatbotX's AI Platform (since `v2.4.0`), which builds
+  its models without this function (`platformProviderOf` in
+  `packages/ai/src/server/platform/language-model.ts`): an OpenAI key stored
+  under `/admin/ai-platform` goes to OfficeActor's route and is refused. Only a
+  platform admin can store one, and it is off in every workspace until somebody
+  switches it on; OfficeActor leaves it off.
 - **AI disclosure:** with `OFFICEACTOR_BRANDING=true` every agent that answers
   customers is told to say that it is an AI, whatever its own prompt says, with
   every provider and key: `appendCustomerInputGuard` (automatic replies and the
@@ -90,6 +95,14 @@ key and counts (`CHATBOTX.md` → OfficeActor's AI in the OfficeActor repository
   (`buildGenerateOnlyGuardedSystemPrompt`) and the flow step "AI agent"
   (`ai-agent-runner.ts`) therefore end with one more line, by which OfficeActor's
   route knows that its fixed sentence is the only possible answer.
+- **Default reply after a tool:** since `v2.4.0` an agent with rich response on
+  that used a tool (the knowledge base, for example) and then gets no usable
+  answer ends with an error, and the customer reads nothing; until `v2.1.0` the
+  default reply followed. `sendOfficeActorDefaultReply` sends it there again,
+  with every provider and key and also without OfficeActor's variables. Without a
+  default reply upstream's error stays. An agent the Global Router chose still
+  sends nothing in this case, with and without rich response: upstream stops
+  there on purpose and hands over no default reply.
 
 ## Login via OfficeActor
 
@@ -274,13 +287,17 @@ the list instead:
   `channelHidden`, in the settings pages and in
   `POST /v1/tiktok-personal/qr-logins`. That includes a re-scan (`accountId`),
   because another account can be scanned there.
+- `testTiktokPersonalProxy` refuses with the same 403 in a workspace without such
+  an account, so nobody has the server try a proxy for a channel that is not
+  offered.
 - The channel condition of the contact filter does not name it.
 
 An account that is already connected keeps its row in the settings, its
-disconnect button and "Reconnect" with the stored login. The other
-`/v1/tiktok-personal` endpoints still answer, and the API documentation still
-lists them. A template in the store whose publisher names the channel would show
-its tab. To offer the channel, empty the list in `hidden-channels.ts`.
+disconnect button and "Reconnect" with the stored login, and its proxy can be
+tested and changed. The other `/v1/tiktok-personal` endpoints still answer, and
+the API documentation still lists all of them. A template in the store whose
+publisher names the channel would show its tab. To offer the channel, empty the
+list in `hidden-channels.ts`.
 
 ## Google Sheets
 
@@ -372,7 +389,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `integrations/instagram-facebook/src/apis/auth.ts` | Import and a call of `officeActorInstagramScopes` after the scopes | Connects without the permission Meta refused ([Instagram](#instagram)). |
 | `integrations/tiktok-personal/src/lib/client.ts` | Import and a call of `officeActorMessageHosts` | German accounts use message servers that accept them ([Personal TikTok accounts](#personal-tiktok-accounts)). |
 | `apps/builder/src/lib/workspace/preview-channels.ts` | Import and an early return in `filterPreviewChannels` | Hides personal TikTok accounts wherever a channel is offered ([Personal TikTok accounts](#personal-tiktok-accounts)). |
-| `apps/builder/src/features/integration-tiktok-personal/lib/manage-tiktok-personal.ts` | Imports and a refusal in `startTiktokPersonalQrLogin` | No QR login starts while the channel is hidden. |
+| `apps/builder/src/features/integration-tiktok-personal/lib/manage-tiktok-personal.ts` | Imports and a refusal in `startTiktokPersonalQrLogin` and in `testTiktokPersonalProxy` | No QR login starts and no proxy is tried while the channel is hidden. |
 | `apps/builder/src/features/contact-filter/components/contact-filter-config.ts` | Import and an earlier return for `"channels"` in `resolveContactFilterOptions` | The contact filter does not name a hidden channel. |
 | `integrations/google-ads/src/integration.ts` | Import and a call of `officeActorTestAccounts` in `listCandidates` | Offers Google test accounts when connecting ([Google Ads test accounts](#google-ads-test-accounts)). |
 | `integrations/google-sheets/src/constants.ts` | Import and a call of `officeActorSheetsScopes` after the scopes | `drive.file` instead of `spreadsheets` ([Google Sheets](#google-sheets)). |
@@ -382,7 +399,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/ai/src/server/prompt-utils.ts` | Import and an early return in `appendCustomerInputGuard` | Agents say that they are an AI ([OfficeActor's AI](#officeactors-ai)). |
 | `packages/ai/src/server/factory.ts` | Import, an early return in `createAIProviderInstance` and a spread in `createAIImageModelInstance`, both only for OpenAI | A customer's own OpenAI key goes to OpenAI, not to OfficeActor ([OfficeActor's AI](#officeactors-ai)). |
 | `packages/ai/src/server/embedding-model.ts` | Import and an early return in `resolveEmbeddingModel` | The same for the knowledge base. |
-| `apps/worker/src/integration/handlers/automated-response/replies.ts` | Import and an early return in `buildGenerateOnlyGuardedSystemPrompt` | The same for replies to comments and stories, with the text-only line. |
+| `apps/worker/src/integration/handlers/automated-response/replies.ts` | Imports, an early return in `buildGenerateOnlyGuardedSystemPrompt`, and a call of `sendOfficeActorDefaultReply` before the error of a rich reply without a result | The same for replies to comments and stories, with the text-only line; the default reply after a tool ([OfficeActor's AI](#officeactors-ai)). |
 | `apps/worker/src/integration/handlers/shared/ai-agent-runner.ts` | Import and a conditional second `instructions` in `streamText` | The text-only line for the flow step "AI agent". |
 | `integrations/facebook-ads/src/apis/ads.ts` | Import and, in `createAd`, a call of `officeActorCreateAdAsForm` when Meta's answer has no id | Creates Click-to-Message ads Meta accepts ([Click-to-Message ads](#click-to-message-ads)). |
 
@@ -403,6 +420,8 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/ai/__tests__/officeactor-own-key.test.ts` | Tests the addresses of texts, images and embeddings with both kinds of key. |
 | `apps/worker/src/lib/officeactor/ai-notice.ts` | The same text for replies to comments and stories, and the text-only line. |
 | `apps/worker/__tests__/officeactor-ai-notice.test.ts` | Tests that both texts are the same and that replies to comments carry it. |
+| `apps/worker/src/lib/officeactor/default-reply.ts` | The default reply of a rich-response agent that got no answer after a tool. |
+| `apps/worker/__tests__/officeactor-rich-default-reply.test.ts` | Tests it with the real AI SDK and a model that refuses the follow-up request. |
 | `apps/worker/__tests__/officeactor-ai-agent-step.test.ts` | Tests the text-only line of the flow step "AI agent". |
 | `apps/builder/src/lib/officeactor/bridge-route.ts` | Bridge: secret check, JSON answers, error statuses. |
 | `apps/builder/__tests__/officeactor-bridge-route.test.ts` | Tests the secret check and the answers of the routes. |

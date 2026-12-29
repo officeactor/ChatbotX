@@ -65,6 +65,7 @@ import {
   appendOfficeActorTextOnlyLine,
   isOfficeActorAiNoticeOn,
 } from "../../../lib/officeactor/ai-notice"
+import { sendOfficeActorDefaultReply } from "../../../lib/officeactor/default-reply"
 import { handoffExecutorService } from "../../../trigger/services/handoff-executor.service"
 import { sendMessageAndWait, sendMessageWithRender } from "../../utils/message"
 import { buildAIAgentActionsPrompt } from "../ai-agent-actions/prompt"
@@ -1013,6 +1014,21 @@ async function runAIReply(
       logActionToolSelection()
       if (terminalStreamError) {
         throw terminalStreamError
+      }
+      // OfficeActor: nothing was sent, so the default reply follows, as for an
+      // agent without rich response (OFFICEACTOR-CHANGES.md → OfficeActor's AI).
+      if (
+        !richResult &&
+        toolStarted &&
+        (await sendOfficeActorDefaultReply({ props, provider, startTime }))
+      ) {
+        return {
+          responded: true,
+          provider,
+          modelId: selectedModelId,
+          usedFallbackText: true,
+          toolStats: buildToolStats(),
+        }
       }
       if (!richResult && toolStarted) {
         throw new Error("AI tool executed without a usable rich response")

@@ -18,7 +18,9 @@ const mocks = vi.hoisted(() => ({
   distinctConnectedChannels: vi.fn(),
   enqueueQrLogin: vi.fn(),
   getCurrentUser: vi.fn(),
+  listAccounts: vi.fn(),
   resolveVisibleChannels: vi.fn(),
+  runProxyTest: vi.fn(),
 }))
 
 // Each request has its own `cache()`; the tests run outside one.
@@ -58,6 +60,7 @@ vi.mock("@chatbotx.io/business", () => ({
   inboxService: { distinctConnectedChannels: mocks.distinctConnectedChannels },
   integrationTiktokPersonalService: {
     findById: vi.fn(async () => ({ id: "9", auth: { proxy: {} } })),
+    listWithStatus: mocks.listAccounts,
   },
   platformCredentialService: { resolveForOwner: vi.fn(async () => null) },
   templateInstallIntentService: { clear: vi.fn(async () => undefined) },
@@ -79,6 +82,10 @@ vi.mock("@chatbotx.io/worker-config", () => ({
   enqueueTiktokPersonalQrLogin: mocks.enqueueQrLogin,
 }))
 vi.mock("@chatbotx.io/integration-tiktok-personal", () => ({}))
+vi.mock(
+  "@/features/integration-tiktok-personal/lib/tiktok-proxy-tester",
+  () => ({ runTiktokProxyTest: mocks.runProxyTest }),
+)
 vi.mock("@/integration", () => ({ integrations: {} }))
 vi.mock("@/lib/rate-limit/api-rate-limit", () => ({
   assertApiNotRateLimited: vi.fn(),
@@ -148,7 +155,7 @@ const { default: ManagePlatformChannelsPage } = await import(
 const { PlatformChannelsSettings } = await import(
   "@/features/platform-channels/platform-channels-settings"
 )
-const { startTiktokPersonalQrLogin } = await import(
+const { startTiktokPersonalQrLogin, testTiktokPersonalProxy } = await import(
   "@/features/integration-tiktok-personal/lib/manage-tiktok-personal"
 )
 const { getFieldConfigs } = await import(
@@ -205,6 +212,8 @@ beforeEach(() => {
   mocks.resolveVisibleChannels.mockResolvedValue([...CREATABLE_CHANNELS])
   mocks.distinctConnectedChannels.mockResolvedValue([])
   mocks.createQrSession.mockResolvedValue({ id: "login-1", status: "pending" })
+  mocks.listAccounts.mockResolvedValue([])
+  mocks.runProxyTest.mockResolvedValue({ ok: true, latencyMs: 5 })
 })
 
 afterEach(() => {
@@ -279,6 +288,24 @@ describe("with OfficeActor", () => {
     expect(mocks.createQrSession).not.toHaveBeenCalled()
     expect(mocks.enqueueQrLogin).not.toHaveBeenCalled()
   })
+
+  test("no proxy is tried, except for a workspace that has an account", async () => {
+    const testProxy = () =>
+      testTiktokPersonalProxy({
+        workspaceId: "1",
+        proxyUrls: ["http://proxy.example:8080"],
+      })
+    await expect(testProxy()).rejects.toMatchObject({
+      code: "channelHidden",
+      httpStatusCode: 403,
+    })
+    expect(mocks.listAccounts).toHaveBeenCalledWith({ workspaceId: "1" })
+    expect(mocks.runProxyTest).not.toHaveBeenCalled()
+
+    mocks.listAccounts.mockResolvedValue([{ id: "9" }])
+    await expect(testProxy()).resolves.toMatchObject({ ok: true })
+    expect(mocks.runProxyTest).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe.each(["", "  "])("without OfficeActor (%j)", (webUrl) => {
@@ -308,5 +335,15 @@ describe.each(["", "  "])("without OfficeActor (%j)", (webUrl) => {
     expect(login.id).toBe("login-1")
     expect(mocks.assertChannelCreatable).toHaveBeenCalledWith("1", CHANNEL)
     expect(mocks.enqueueQrLogin).toHaveBeenCalledTimes(1)
+  })
+
+  test("a proxy is tested", async () => {
+    const result = await testTiktokPersonalProxy({
+      workspaceId: "1",
+      proxyUrls: ["http://proxy.example:8080"],
+    })
+
+    expect(result.ok).toBe(true)
+    expect(mocks.listAccounts).not.toHaveBeenCalled()
   })
 })

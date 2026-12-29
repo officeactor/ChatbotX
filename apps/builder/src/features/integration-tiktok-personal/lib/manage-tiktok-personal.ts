@@ -197,6 +197,16 @@ export async function testTiktokPersonalProxy(props: {
   proxyUrls: string[]
   resHeaders?: Headers
 }): Promise<TiktokPersonalProxyTestResource> {
+  // OfficeActor: no proxy is tried for a hidden channel, except where an account
+  // is there that may need one (OFFICEACTOR-CHANGES.md → Personal TikTok accounts).
+  if (isHiddenByOfficeActor("tiktokPersonal")) {
+    const accounts = await integrationTiktokPersonalService.listWithStatus({
+      workspaceId: props.workspaceId,
+    })
+    if (accounts.length === 0) {
+      throw channelHiddenException("tiktokPersonal")
+    }
+  }
   await assertProxyTestsNotRateLimited(
     props.workspaceId,
     props.proxyUrls.length,
