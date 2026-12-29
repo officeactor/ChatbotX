@@ -67,6 +67,9 @@ export const errorLogProviders = z.enum([
   "openrouter",
   "muse",
   "openai-compatible",
+  // ChatbotX's (or a reseller's) own key, paid with AI credits: not the
+  // workspace's integration, so its failures are not the vendor slug's.
+  "ai-platform",
 ])
 
 export type ErrorLogProvider = z.infer<typeof errorLogProviders>
@@ -102,6 +105,7 @@ export const errorLogProviderLabels = {
   instagram: "Instagram",
   threads: "Threads",
   tiktok: "TikTok",
+  tiktokPersonal: "TikTok Personal",
   api: "API",
   voice: "Voice",
   sms: "SMS",
@@ -133,6 +137,7 @@ export const errorLogProviderLabels = {
   openrouter: "OpenRouter",
   muse: "Muse",
   "openai-compatible": "OpenAI Compatible",
+  "ai-platform": "AI Platform",
 } as const satisfies Record<ErrorLogProvider, string>
 
 /**

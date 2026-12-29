@@ -13,11 +13,25 @@ import {
   retrieveRequestStatus,
 } from "./apis/data-manager"
 import {
+  getEntityStatuses,
+  getOptimizationScoreUrls,
+  getRecommendations,
+  mutateEntityStatus,
+} from "./apis/entity-management"
+import {
+  getCampaignReport,
   getCustomer,
   getUploadClickConversionReport,
   listUploadClickConversionActions,
 } from "./apis/google-ads"
 import { legacyUploadClickConversion } from "./apis/legacy-upload"
+import {
+  getCustomerSummary,
+  getInventoryEntities,
+  getLevelEntities,
+  getLevelMetrics,
+  getLevelPurchases,
+} from "./apis/reporting"
 import { collectCandidateAccounts, toCandidate } from "./candidates"
 import { getClient } from "./client"
 import { addGoogleAdsIdentity } from "./connection-auth"
@@ -25,6 +39,7 @@ import {
   classifyGoogleAdsFailure,
   GOOGLE_ADS_FAILURE_MESSAGES,
 } from "./lib/failure-cause"
+import type { GoogleAdsCredentials } from "./lib/http-client"
 import { sanitizeGoogleAdsError } from "./lib/sanitize"
 import {
   authorizeScopesFor,
@@ -81,6 +96,16 @@ const customerOf = (auth: GoogleAdsAuthValue): string => {
   }
   return customerId
 }
+
+/** The Ads API credentials of a connection: its access token, the platform developer token, the manager it reaches the customer through. */
+const credentialsOf = (
+  auth: GoogleAdsAuthValue,
+  developerToken: string | undefined,
+): GoogleAdsCredentials => ({
+  accessToken: auth.tokens.accessToken,
+  developerToken,
+  loginCustomerId: auth.metadata.loginCustomerId,
+})
 
 const config: IntegrationDefinition<
   GoogleAdsConfig,
@@ -201,6 +226,73 @@ const config: IntegrationDefinition<
         },
         props.conversionCustomerId,
         { from: props.from, to: props.to },
+      ),
+    getCampaignReport: async ({ ctx, props }) =>
+      await getCampaignReport(
+        {
+          accessToken: ctx.auth.tokens.accessToken,
+          developerToken: props.developerToken,
+          loginCustomerId: ctx.auth.metadata.loginCustomerId,
+        },
+        props.customerId,
+        { from: props.from, to: props.to },
+      ),
+    getLevelEntities: async ({ ctx, props }) =>
+      await getLevelEntities(
+        credentialsOf(ctx.auth, props.developerToken),
+        props.customerId,
+        props.level,
+      ),
+    getInventoryEntities: async ({ ctx, props }) =>
+      await getInventoryEntities(
+        credentialsOf(ctx.auth, props.developerToken),
+        props.customerId,
+        props.level,
+      ),
+    getCustomerSummary: async ({ ctx, props }) =>
+      await getCustomerSummary(
+        credentialsOf(ctx.auth, props.developerToken),
+        props.customerId,
+      ),
+    getLevelMetrics: async ({ ctx, props }) =>
+      await getLevelMetrics(
+        credentialsOf(ctx.auth, props.developerToken),
+        props.customerId,
+        {
+          level: props.level,
+          range: { from: props.from, to: props.to },
+          withReach: props.withReach,
+        },
+      ),
+    getLevelPurchases: async ({ ctx, props }) =>
+      await getLevelPurchases(
+        credentialsOf(ctx.auth, props.developerToken),
+        props.customerId,
+        { level: props.level, range: { from: props.from, to: props.to } },
+      ),
+    getEntityStatuses: async ({ ctx, props }) =>
+      await getEntityStatuses(
+        credentialsOf(ctx.auth, props.developerToken),
+        props.customerId,
+        { level: props.level, ids: props.ids },
+      ),
+    updateEntityStatus: async ({ ctx, props }) =>
+      await mutateEntityStatus(
+        credentialsOf(ctx.auth, props.developerToken),
+        props.customerId,
+        { level: props.level, ids: props.ids, status: props.status },
+      ),
+    getRecommendations: async ({ ctx, props }) =>
+      await getRecommendations(
+        credentialsOf(ctx.auth, props.developerToken),
+        props.customerId,
+        props.scope,
+      ),
+    getOptimizationScoreUrls: async ({ ctx, props }) =>
+      await getOptimizationScoreUrls(
+        credentialsOf(ctx.auth, props.developerToken),
+        props.customerId,
+        props.campaignIds,
       ),
     listConversionActions: async ({ ctx, props }) =>
       await listUploadClickConversionActions(

@@ -22,6 +22,15 @@
     "syncMessages": "Synkroniser beskeder fra kanalen",
     "syncMessagesDone": "{count} manglende beskeder synkroniseret",
     "syncMessagesUpToDate": "Beskederne er opdaterede",
+    "syncMessagesAndContact": "Synkroniser beskeder og kontaktoplysninger fra kanalen",
+    "syncContact": "Synkroniser kontaktoplysninger fra kanalen",
+    "syncMessagesFailed": "Beskederne kunne ikke synkroniseres",
+    "syncContactDone": "Kontaktoplysningerne er synkroniseret",
+    "syncContactUpToDate": "Kontaktoplysningerne er ajour",
+    "syncContactCoolingDown": "Kontaktoplysningerne blev tjekket for et øjeblik siden. Prøv igen om nogle minutter.",
+    "syncContactUnavailable": "Kanalen returnerede ingen kontaktoplysninger. Prøv igen senere.",
+    "syncContactFailed": "Kontaktoplysningerne kunne ikke synkroniseres",
+    "syncContactFactsFailed": "Kanalen returnerede ikke følgestatus. Prøv igen senere.",
     "archive": "Arkivér",
     "archiveConversation": "Arkivér samtale",
     "assign": "Tildel",
@@ -160,7 +169,10 @@
     "stop": "Stop",
     "resume": "Resume",
     "viewRuns": "Se kørsler",
-    "editSchedule": "Rediger tidsplan"
+    "editSchedule": "Rediger tidsplan",
+    "copyNamed": "Kopiér {name}",
+    "showNamed": "Vis {name}",
+    "hideNamed": "Skjul {name}"
   },
   "errors": {
     "superAdminRequired": "Du skal være super admin for arbejdsområdet for at gøre dette.",
@@ -168,6 +180,7 @@
   },
   "inboxTranslation": {
     "settings": {
+      "platformBilling": "Åbning af gamle beskeder, test, forhåndsvisning og afsendelse af oversættelser kan bruge AI-kreditter. Teksten sendes til den valgte udbyder.",
       "title": "Oversættelse af samtaler",
       "description": "Oversæt kundernes beskeder til dit team, og dine svar til dine kunder, direkte i indbakken.",
       "saved": "Oversættelsesindstillinger gemt",
@@ -322,7 +335,8 @@
         "noExtractableContent": "Der kunne ikke udtrækkes noget indhold. Kontrollér regnearkets overskriftsrække, eller filen kan være en scanning eller være tom.",
         "noEmbeddingProvider": "Der er ikke konfigureret nogen embedding-udbyder.",
         "enqueueFailed": "Filen blev gemt, men behandlingen kunne ikke sættes i kø. Genindeksér den for at prøve igen.",
-        "unknown": "Behandlingen mislykkedes uventet."
+        "unknown": "Behandlingen mislykkedes uventet.",
+        "creditsExhausted": "Workspace-ejeren er løbet tør for AI-credits. Køb flere AI-credits, og genbehandl derefter filen."
       }
     },
     "reindex": {
@@ -357,11 +371,12 @@
       "conflict": "Denne fil bliver behandlet, så de nye parametre blev ikke anvendt. Prøv igen, når behandlingen er færdig."
     },
     "chunks": {
-      "indexOutdated": "Nogle chunks har endnu ingen position. Genindeksér filen for at nummerere dem."
+      "indexOutdated": "Nogle chunks har endnu ingen position. Genindeksér filen for at nummerere dem.",
+      "embeddingModelChanged": "Denne fil blev indlejret med en anden embedding-model, så søgning og AI-agenter springer den over. Genbehandl den for at indlejre den med {model}. {aiPlatform, select, true {Genbehandling bruger AI-credits.} other {}}"
     },
     "description": "Giv dine agenter adgang til PDF-filer, dokumenter og meget mere",
     "title": "Viden",
-    "noEmbeddingProvider": "Der er ikke konfigureret en embedding-udbyder. Embeddings til AI-filer kræver en OpenAI- eller Gemini-integration. DeepSeek og Claude understøtter ikke embedding-modeller.",
+    "noEmbeddingProvider": "Ingen embedding-udbyder tilgængelig. Forbind en OpenAI- eller Gemini-integration, eller slå AI Platform til med OpenAI eller Gemini som udbyder. DeepSeek, Claude og Muse kan ikke indlejre AI-filer.",
     "testQuery": {
       "title": "Test query",
       "description": "Vælg filer, stil et spørgsmål, og se, hvilken chunk der besvarer det. Kun hentningstrinnet simuleres; der genereres intet AI-svar.",
@@ -410,7 +425,8 @@
         "allBelowThreshold": "Der blev fundet chunks, men alle ligger under tærsklen. Prøv en lavere prøvetærskel.",
         "noMatches": "Der blev ikke fundet nogen matchende chunks.",
         "agentHasNoFiles": "Denne agent har ingen vidensfiler."
-      }
+      },
+      "embeddingOutdatedFiles": "{count, plural, one {# fil} other {# filer}} indlejret med en anden embedding-model blev sprunget over. Genbehandl dem for at tage dem med i søgningen."
     },
     "create": {
       "trigger": "Tilføj viden",
@@ -436,7 +452,8 @@
         "invalidRedirect": "URL'en omdirigerer til en ugyldig adresse.",
         "uploadPathNotAllowed": "Den uploadede fil er ikke tilladt. Upload den igen."
       }
-    }
+    },
+    "creditsExhausted": "Workspace-ejeren er løbet tør for AI-credits, så AI-filer kan ikke indlejres via AI Platform. Køb flere AI-credits, eller forbind din egen OpenAI- eller Gemini-nøgle."
   },
   "aiFunctions": {
     "description": "Konfigurer LLM-funktioner for at gøre din AI-agent mere intelligent",
@@ -511,6 +528,7 @@
     "messagesSent": "Sendte beskeder",
     "selectRange": "Vælg interval",
     "dateFilterPreset": "Forudindstillet datofilter",
+    "refresh": "Opdater",
     "noResults": "Ingen resultater.",
     "noData": "Ingen data",
     "errorLogRetentionNotice": "Kun fejllogs fra de seneste {days} dage gemmes.",
@@ -607,7 +625,11 @@
       "mac": "Du har nået grænsen for månedligt aktive kontakter. Opgrader dit abonnement for at nå ud til flere."
     },
     "pastDue": {
-      "message": "Din seneste betaling mislykkedes. Opdater din betalingsmetode for at holde dit arbejdsområde aktivt."
+      "message": "Din seneste betaling mislykkedes. Opdater din betalingsmetode for at holde dit arbejdsområde aktivt.",
+      "bannerTitle": "Betalingen mislykkedes",
+      "bannerDescription": "Oprettelse af nye ressourcer er deaktiveret, indtil du opdaterer din betalingsmetode. Du kan stadig afbryde kanaler og planlægge sletning af arbejdsområdet.",
+      "bannerCta": "Opdater betaling",
+      "createDisabled": "Oprettelse af nye {feature} er deaktiveret, indtil du opdaterer din betalingsmetode."
     },
     "trial": {
       "planName": "Prøveperiode",
@@ -1240,7 +1262,7 @@
       "fromGoogleAd": "Fra Google Ads",
       "fromTiktokAd": "Fra TikTok-annonce",
       "clickedAd": "Klikkede på annonce",
-      "clickedAdProvider": "Klikkede på annonceplatform",
+      "clickedAdProvider": "Klikket annoncenetværk",
       "visitedWebPage": "Besøgt webside",
       "visitedWebParam": "Besøgt med kampagneparameter",
       "privateReplyReceived": "Modtog privat svar fra opslag",
@@ -1251,7 +1273,10 @@
       "adProviders": {
         "meta": "Meta",
         "google": "Google",
-        "tiktok": "TikTok"
+        "tiktok": "TikTok",
+        "zalo": "Zalo",
+        "line": "LINE",
+        "telegram": "Telegram"
       },
       "ctwaConversion": "Annoncekonvertering",
       "lastUserInputTypes": {
@@ -1340,6 +1365,9 @@
       },
       "adPrefix": "annonce",
       "allAds": "alle annoncer"
+    },
+    "clickedAdSelector": {
+      "inboxCount": "{count, plural, one {# indbakke} other {# indbakker}}"
     },
     "noTopic": "Intet emne",
     "trackingSince": "Registreret siden {date}. Tidligere aktivitet er ikke medregnet.",
@@ -1430,6 +1458,9 @@
     "zaloPersonal": {
       "label": "Zalo Personlig"
     },
+    "tiktokPersonal": {
+      "label": "TikTok Personal"
+    },
     "telegram": {
       "label": "Telegram",
       "botToken": "Bot Token",
@@ -1497,6 +1528,7 @@
       "anyConditions": "Vilkårlig af den below betingelser.",
       "label": "Kontakt filter",
       "onlyContactsMatch": "Kun kontakter, that match til",
+      "invalidFilter": "Ugyldigt filter fra et link: ingen kontakter matcher det. Fjern det for at se kontakter.",
       "moreOptions": "Mere Options"
     },
     "contactNote": {
@@ -1797,10 +1829,10 @@
       "label": "Kontakt Id"
     },
     "channelIdentity": {
-      "psid": "PSID (sidebaseret ID)",
-      "igsid": "IGSID (Instagram-baseret ID)",
+      "psid": "PSID",
+      "igsid": "IGSID",
       "whatsappId": "WhatsApp ID",
-      "bsuid": "BSUID (virksomhedsbaseret bruger-ID)",
+      "bsuid": "BSUID",
       "zaloUserId": "Zalo Bruger-ID",
       "telegramChatId": "Telegram Chat-ID",
       "tiktokUserId": "TikTok Bruger-ID",
@@ -1808,11 +1840,19 @@
       "webchatGuestId": "Webchat Gæste-ID",
       "externalId": "Eksternt ID",
       "channelId": "Kanal-ID",
-      "lineUserId": "LINE-bruger-ID"
+      "lineUserId": "LINE-bruger-ID",
+      "hint": {
+        "psid": "sidebaseret ID",
+        "igsid": "Instagram-baseret ID",
+        "bsuid": "virksomhedsbaseret bruger-ID"
+      }
     },
     "channelProfile": {
       "followsBusiness": "Følger virksomheden",
       "followerCount": "Følgere",
+      "followsOfficialAccount": "Følger OA",
+      "isFriend": "Ven",
+      "addedAsFriend": "Tilføjet som ven",
       "yes": "Ja",
       "no": "Nej",
       "messagingWindow": {
@@ -2561,7 +2601,8 @@
       "label": "API-adgangstoken"
     },
     "fullName": {
-      "label": "Full Navn"
+      "label": "Full Navn",
+      "hint": "Navnet vist i din indbakke."
     },
     "botFields": {
       "label": "Bot Felter"
@@ -2800,7 +2841,9 @@
       "featureMessagingDescription": "Modtag og send direkte beskeder. TikTok tilbyder ikke beskeder til konti registreret i EØS, Schweiz eller Storbritannien — slå det fra for dem.",
       "featureComments": "Kommentarer",
       "featureCommentsDescription": "Modtag kommentarer til kommentarautomatisering: offentligt svar, synes godt om og skjul.",
-      "featuresReconnectHint": "Ændringer gælder for konti, der tilsluttes fremover. Tilslut eksisterende konti igen for at opdatere deres tilladelser."
+      "featuresReconnectHint": "Ændringer gælder for konti, der tilsluttes fremover. Tilslut eksisterende konti igen for at opdatere deres tilladelser.",
+      "welcomeFlowDescription": "Sendes, når en person skriver til denne TikTok-konto første gang, i stedet for Nøgleord og Standardsvar.",
+      "businessAccountRequired": "TikTok kræver en Business-konto. Personlige konti og Creator-konti kan ikke tilsluttes."
     },
     "drip": {
       "label": "Drip"
@@ -3031,6 +3074,13 @@
       "dataManager": "Data Manager API (anbefalet)",
       "legacy": "Gammelt upload-API"
     },
+    "googleAdsAccessLevel": {
+      "label": "Google Ads-adgangsniveau",
+      "hint": "Angiv det adgangsniveau, Google har godkendt for dette Google Cloud-projekt.",
+      "explorer": "Explorer",
+      "basic": "Basic",
+      "standard": "Standard"
+    },
     "referralName": {
       "label": "Henviserens navn"
     },
@@ -3137,6 +3187,19 @@
     "beta": "Beta",
     "smsOptIn": {
       "label": "SMS-samtykke"
+    },
+    "tiktokAds": {
+      "label": "TikTok Ads",
+      "appId": "App-ID",
+      "secret": "App-hemmelighed",
+      "secretKeepHint": "Lad feltet stå tomt for at beholde den gemte app-hemmelighed.",
+      "secretIsSet": "En app-hemmelighed er angivet.",
+      "secretIsNotSet": "Ingen app-hemmelighed er angivet.",
+      "secretRequired": "Indtast app-hemmeligheden: der er ikke gemt nogen endnu.",
+      "authorizationUrl": "Annoncørens autorisations-URL",
+      "authorizationUrlHint": "Kopiér den fra din TikTok-appside (Basic Information). Den skal være en TikTok-adresse, der starter med https://.",
+      "redirectUrl": "Omdirigerings-URL",
+      "redirectUrlHint": "Tilføj denne URL til appens omdirigerings-URL'er på TikTok."
     }
   },
   "flows": {
@@ -4027,17 +4090,19 @@
       "automationRules": "Automatiseringsregler",
       "groupResources": "Ressourcer",
       "soon": "Snart",
-      "backToMainMenu": "Hovedmenu"
+      "backToMainMenu": "Hovedmenu",
+      "time": "Tid",
+      "trackingLinks": "Sporingslinks"
     },
     "soon": {
-      "campaigns": "Se dine kampagner, annoncesæt og annoncer i ét træ, slå dem til eller fra, og redigér budgetter og tidsplaner.",
+      "campaigns": "Se kampagner, annoncesæt og annoncer samlet ét sted; slå dem til eller fra, og redigér budgetter og tidsplaner.",
       "creatives": "Et bibliotek med billeder, videoer og annoncematerialer med forhåndsvisning for hver placering.",
-      "audiences": "Administrer de målgrupper, du har oprettet, og opret lookalike-, website- og engagementmålgrupper.",
+      "audiences": "Administrer målgrupper og opret lookalike-, website- og engagementmålgrupper.",
       "automationRules": "Sæt annoncer på pause eller ændr budgetter, når et nøgletal overskrider en grænse, og få besked, når en annonce afvises eller løber tør for budget."
     },
     "connectAccounts": {
       "adAccountName": "Annoncekontonavn",
-      "adAccountsReconnectBanner": "Din Meta-annoncekontos token er udløbet eller har mistet tilladelser. Forbind Facebook Ads igen for at bevare annonceapportering.",
+      "adAccountsReconnectBanner": "Adgangen til din Meta-annoncekonto er udløbet eller tilbagekaldt. Forbind Facebook Ads igen for at se annonceapporter.",
       "adAccountsEmpty": "Der blev ikke fundet nogen Meta-annoncekonti til denne Facebook Ads-forbindelse.",
       "reconnect": "Forbind igen",
       "reconnectSuccess": "WhatsApp-kontoen er forbundet igen.",
@@ -4067,14 +4132,14 @@
       "retarget": "Retarget",
       "thoseWhoStartedConversation": "De, der har startet en samtale",
       "retargetDialog": {
-        "title": "Retarget annoncekontakter",
+        "title": "Retarget kunder fra annoncer",
         "createAudience": "Opret målgruppe",
         "useExistingAudience": "Brug eksisterende målgruppe",
         "audienceName": "Målgruppenavn",
         "audiencePrefix": "Annoncer",
         "confirm": "Start synkronisering",
-        "success": "Synkronisering af retarget-målgruppe er sat i kø.",
-        "error": "Kunne ikke sætte synkronisering af retarget-målgruppe i kø.",
+        "success": "Retarget-målgruppen synkroniseres.",
+        "error": "Kunne ikke starte synkronisering af retarget-målgruppen.",
         "pickChannel": "Vælg en kanal",
         "pickInbox": "Vælg en indbakke"
       },
@@ -4091,13 +4156,13 @@
         "contactName": "Kontaktnavn",
         "phone": "Telefon",
         "adId": "Annonce-ID",
-        "occurredAt": "Fandt sted",
+        "occurredAt": "Tidspunkt",
         "channel": "Kanal"
       },
       "inboxFilter": {
         "label": "Indbakke",
         "chooseChannel": "Vælg først en kanal",
-        "dropped": "{count, plural, one {# indbakke i linket er ikke tilgængelig og blev ignoreret.} other {# indbakker i linket er ikke tilgængelige og blev ignoreret.}}",
+        "dropped": "{count, plural, one {# indbakke i linket kan ikke bruges og blev sprunget over.} other {# indbakker i linket kan ikke bruges og blev sprunget over.}}",
         "clear": "Ryd indbakkefilter",
         "more": "Indbakker: {count}"
       }
@@ -4117,10 +4182,10 @@
       "noTags": "Ingen tags fundet.",
       "keywordRules": "Nøgleordsregler",
       "selectKeywordRules": "Vælg nøgleordsregler",
-      "noKeywordRules": "Ingen indgående nøgleordsregler fundet.",
+      "noKeywordRules": "Ingen nøgleordsregler for indgående beskeder endnu.",
       "replyOptions": "Svarindstillinger",
       "firstReplyOnly": "Kun den første besked",
-      "dedupeNote": "Højst 1 hændelse pr. dag pr. samtale pr. regel."
+      "dedupeNote": "Hver samtale sender højst 1 hændelse pr. dag for hver regel."
     },
     "overview": {
       "lastUpdated": "Sidst opdateret {time}",
@@ -4128,8 +4193,8 @@
       "conversationsOnly": "Samtaler fra alle annoncer, talt fra dine indbakker.",
       "otherAds": "Samtaler fra andre annoncer",
       "groups": {
-        "facebook": "Facebook-data",
-        "conversations": "Samtaledata"
+        "facebook": "Fra Facebook",
+        "conversations": "Fra samtaler"
       },
       "chart": {
         "title": "Præstation over tid",
@@ -4144,7 +4209,7 @@
         "reconnect": "Forbind igen"
       },
       "warnings": {
-        "throttled": "Facebook begrænser kald for denne annoncekonto. Viser data fra {time}; de opdateres om ca. {minutes} minutter.",
+        "throttled": "Facebook begrænser adgangen til denne annoncekonto. Viser data fra {time}; de opdateres om ca. {minutes} minutter.",
         "providerUnavailable": "Facebook kunne ikke nås. Viser data fra {time}; de opdateres, når Facebook er tilgængelig igen.",
         "rateLimited": "Der er bedt om for mange rapporter for dette workspace. Viser data fra {time}; de opdateres om cirka {minutes} minutter.",
         "someSourcesNeedReconnect": "{source} skal forbindes igen. Annoncekonti, som kun denne forbindelse kan læse, er ikke med."
@@ -4152,7 +4217,7 @@
       "states": {
         "notConnected": {
           "title": "Forbind Meta for at se annoncestatistik",
-          "body": "Statistikken læses fra din annoncekonto og vises sammen med de samtaler, dine annoncer giver i ChatbotX."
+          "body": "Se annonceforbrug og resultater ved siden af de samtaler, dine annoncer giver i ChatbotX."
         },
         "notConnectedMember": {
           "title": "Meta er ikke forbundet",
@@ -4164,7 +4229,7 @@
         },
         "adAccountNotFound": {
           "title": "Annoncekonto ikke fundet",
-          "body": "Den valgte annoncekonto kan ikke længere nås via de nuværende forbindelser. Vælg en anden konto."
+          "body": "Den valgte annoncekonto kan ikke længere tilgås. Vælg en anden konto."
         },
         "tooLarge": {
           "title": "Rapporten er for stor",
@@ -4175,13 +4240,13 @@
         },
         "unavailable": {
           "title": "Statistik midlertidigt utilgængelig",
-          "body": "Facebook begrænser kald for denne annoncekonto. Prøv igen om ca. {minutes} minutter.",
+          "body": "Facebook begrænser adgangen til denne annoncekonto. Prøv igen om ca. {minutes} minutter.",
           "providerUnavailable": "Facebook-data kunne ikke indlæses. Prøv igen.",
-          "rateLimited": "Der blev oprettet for mange rapporter i dette arbejdsområde inden for det seneste minut. Prøv igen om lidt."
+          "rateLimited": "Der er oprettet for mange rapporter i dette arbejdsområde. Prøv igen om nogle minutter."
         },
         "rangeTooOld": {
           "title": "Perioden starter for tidligt",
-          "body": "Perioden starter før den gemte historik. Vælg en senere startdato."
+          "body": "Der er ingen gemte data så langt tilbage. Vælg en senere startdato."
         },
         "failed": {
           "title": "Statistikken kunne ikke indlæses",
@@ -4189,7 +4254,6 @@
         },
         "noAds": {
           "title": "Denne annoncekonto har endnu ingen annoncer",
-          "body": "Når kontoen har annoncer, vises deres statistik her.",
           "action": "Opret en Click-to-Message-annonce"
         },
         "noMatch": {
@@ -4202,18 +4266,18 @@
         },
         "inboxesUnavailable": {
           "title": "Disse indbakker er ikke tilgængelige",
-          "body": "Indbakkerne i dette link findes ikke længere eller hører til en anden kanal. Ryd indbakkefilteret for at se annoncer igen."
+          "body": "Indbakkerne i dette link er slettet eller hører til en anden kanal. Ryd indbakkefilteret for at se annoncer igen."
         }
       },
       "reach": {
-        "accounts": "Ikke tilgængelig, når flere annoncekonti lægges sammen",
+        "accounts": "Ikke tilgængelig, når flere annoncekonti kombineres",
         "inbox": "Ikke tilgængelig ved filtrering efter indbakke"
       },
       "accounts": {
         "excluded": "Disse annoncekonti er ikke med i totalerne:",
-        "incomplete": "Listen over annoncekonti kan være ufuldstændig, så en konto kan mangle i disse totaler.",
+        "incomplete": "Listen over annoncekonti kan være ufuldstændig, så totalerne mangler muligvis en konto.",
         "reasons": {
-          "throttled": "Facebook begrænser antallet af kald",
+          "throttled": "Facebook begrænser adgangen",
           "providerUnavailable": "Facebook kunne ikke nås",
           "reconnectRequired": "skal forbindes igen",
           "adAccountNotFound": "kan ikke længere nås"
@@ -4252,8 +4316,8 @@
         "placeholder": "Søg efter kampagner, annoncesæt, annoncer eller ID'er"
       },
       "table": {
-        "title": "Statistik pr. annonce-ID",
-        "tooltip": "Alle annoncer på kontoen (undtagen slettede), også annoncer uden levering endnu. Målingerne dækker den valgte periode.",
+        "title": "Statistik pr. annonce",
+        "tooltip": "Alle annoncer, der ikke er slettet, også dem, der endnu ikke er kørt. Tallene dækker de valgte datoer.",
         "tooltipAria": "Dataenes omfang",
         "caption": "{count} annoncer · {account}",
         "adId": "Annonce-ID",
@@ -4265,7 +4329,7 @@
         "account": "Annoncekonto"
       },
       "pager": {
-        "range": "{from}–{to} af {total} annoncer",
+        "range": "{from}–{to} af {total} {noun}",
         "perPage": "{count} rækker / side",
         "perPageAria": "Rækker pr. side",
         "previous": "Forrige",
@@ -4283,12 +4347,57 @@
         "hint": "Disse annoncer ligger i andre annoncekonti eller er arkiveret eller slettet."
       }
     },
+    "google": {
+      "network": {
+        "label": "Netværk",
+        "meta": "Meta",
+        "google": "Google"
+      },
+      "campaigns": {
+        "title": "Google Ads-kampagner",
+        "total": "I alt",
+        "empty": "Denne Google Ads-konto har ingen kampagner i dette interval.",
+        "search": "Søg i kampagner"
+      },
+      "states": {
+        "notConnected": {
+          "title": "Google Ads er ikke tilsluttet",
+          "body": "Tilslut Google Ads for at se kampagnestatistik."
+        },
+        "reconnectRequired": {
+          "title": "Tilslut Google Ads igen",
+          "body": "Google Ads-forbindelsen er udløbet eller har mistet sine tilladelser. Tilslut igen for at fortsætte."
+        },
+        "adAccountNotFound": {
+          "title": "Google Ads-kontoen blev ikke fundet",
+          "body": "Den forbundne Google-konto kan ikke længere læse denne Google Ads-konto."
+        },
+        "unavailable": {
+          "title": "Google Ads-statistik er midlertidigt utilgængelig",
+          "body": "Google begrænser adgangen til kampagnestatistik. Prøv igen om ca. {minutes} minutter."
+        }
+      },
+      "stale": "Google Ads-statistikken kunne ikke opdateres. Viser data fra {time}."
+    },
+    "accountSelection": {
+      "title": "Annoncekonti i Ads",
+      "description": "Rapporter og handlinger dækker kun de valgte konti.",
+      "pickOne": "Vælg mindst én konto.",
+      "saveError": "Kunne ikke gemme. Prøv igen.",
+      "count": "Valgt {count}/{total}",
+      "search": "Søg efter konti",
+      "noMatch": "Ingen konto fundet.",
+      "laterNotIncluded": "Konti, der tilføjes senere, er ikke med.",
+      "saved": "Gemt.",
+      "selectAll": "Vælg alle",
+      "clearAll": "Fravælg alle"
+    },
     "connections": {
       "disconnect": {
-        "description": "{connection} bruges ikke længere til at læse statistik og administrere annoncer i ChatbotX.\nChatbotX fjerner denne forbindelse. Metas tilladelser ads_management og ads_read tilbagekaldes for den Facebook-konto kun, når ingen anden forbindelse stadig bruger dem; andre tilladelser tilbagekaldes aldrig.\nStatistik, der allerede er synkroniseret, bevares. Annoncer, der kører på Meta, stoppes ikke."
+        "description": "{connection} bruges ikke længere til at læse statistik eller administrere annoncer i ChatbotX.\nMetas tilladelser ads_management og ads_read tilbagekaldes for denne Facebook-konto kun, når ingen anden forbindelse bruger dem; andre tilladelser tilbagekaldes aldrig.\nSynkroniseret statistik bevares. Annoncer, der kører på Meta, stoppes ikke."
       },
       "joinedLabel": "{first} – {second}",
-      "askSuperAdmin": "Bed en arbejdsområdeadministrator med adgang til Annoncer om at forbinde, genforbinde eller afbryde annoncekonti.",
+      "askSuperAdmin": "Kun en arbejdsområdeadministrator med adgang til Annoncer kan forbinde, genforbinde eller afbryde annoncekonti.",
       "status": {
         "connected": "Forbundet",
         "reconnectRequired": "Genforbindelse påkrævet",
@@ -4297,12 +4406,519 @@
       "kinds": {
         "adsWide": {
           "title": "Meta Ads",
-          "description": "Læser statistik fra dine annoncekonti og administrerer annoncer i hele arbejdsområdet."
+          "description": "Læser statistik og administrerer annoncer fra dine Meta-annoncekonti."
         },
         "googleAds": {
           "title": "Google Ads",
           "description": "Sender konverteringer fra samtaler til Google Ads."
+        },
+        "tiktokAds": {
+          "title": "TikTok Ads",
+          "description": "Læser statistik fra dine TikTok Ads-konti."
         }
+      },
+      "tiktokAds": {
+        "more": "+{count} mere",
+        "disconnectDescription": "ChatbotX holder op med at bruge denne TikTok Ads-forbindelse og tilbagekalder dens adgang. Dine TikTok-annoncekonti og annoncer ændres ikke. TikTok-kanalen (beskeder, kommentarer, opslag) påvirkes ikke."
+      },
+      "sync": {
+        "lastSynced": "Sidst synkroniseret {time}",
+        "neverSynced": "Ikke synkroniseret endnu",
+        "syncNow": "Synkroniser nu",
+        "failed": "Synkroniseringen kunne ikke sættes i kø. Prøv igen senere.",
+        "cooldown": "Netop synkroniseret. Prøv igen om {minutes} min.",
+        "loadFailed": "Synkroniseringsstatus kunne ikke indlæses. Prøv igen senere.",
+        "inProgress": "Der kører allerede en synkronisering af denne konto.",
+        "error": {
+          "reconnectRequired": "Tilslut denne forbindelse igen for at synkronisere.",
+          "throttled": "Netværket begrænser anmodninger. Vi prøver igen snart.",
+          "incomplete": "Denne konto er for stor: kun en del af den kunne synkroniseres.",
+          "other": "Synkroniseringen mislykkedes. Vi prøver igen senere."
+        },
+        "queued": "Synkroniseringen er sat i kø. Den starter inden for få minutter.",
+        "availableIn": "Synkroniser nu er tilgængelig igen {time}.",
+        "pass": {
+          "running": "Synkroniserer nu…",
+          "queued": "I kø: starter om lidt.",
+          "postponed": "Udskudt til {time}."
+        },
+        "wait": {
+          "budget": "Venter på ledig plads i netværkets anmodningsbudget. Det synkroniseres af sig selv, så snart der er plads.",
+          "providerThrottled": "Netværket bad os sætte farten ned. Vi prøver igen af os selv.",
+          "storeUnavailable": "Synkroniseringen er sat på pause et øjeblik hos os. Den genoptages af sig selv."
+        },
+        "delayed": "Det er forsinket. Det indhenter selv forsinkelsen; hvis det varer mere end en time, så kontakt support.",
+        "accessLost": "Vi har mistet adgangen til denne annoncekonto. Tilslut igen for at holde den synkroniseret.",
+        "refusal": {
+          "disabled": "Synkronisering er ikke tilgængelig for dette netværk lige nu.",
+          "notSyncable": "Denne annoncekonto kan ikke synkroniseres nu: den er ikke valgt, adgangen er mistet, eller den venter på budget.",
+          "planExpired": "Dit abonnement er udløbet. Forny det for at synkronisere igen."
+        },
+        "network": {
+          "switchedOff": "Annoncesynkronisering er sat på pause på denne platform. Rapporter læser stadig netværket direkte.",
+          "noCredential": "Baggrundssynkronisering er ikke sat op for dette netværk på denne platform. Rapporter læser stadig netværket direkte.",
+          "discovering": "Leder efter dine annoncekonti…",
+          "notDiscovered": "Dine annoncekonti vises her efter den første kontrol.",
+          "noAccounts": "Ingen annoncekonti fundet på denne forbindelse.",
+          "nextTry": "Næste forsøg {time}.",
+          "discoveryFailed": {
+            "reconnectRequired": "Vi kunne ikke vise dine annoncekonti: tilslut denne forbindelse igen.",
+            "permission": "Vi kunne ikke vise dine annoncekonti: denne forbindelse mangler en tilladelse. Tilslut igen, og tillad alle de ønskede tilladelser.",
+            "throttled": "Vi kunne ikke vise dine annoncekonti endnu: netværket begrænser anmodninger.",
+            "other": "Vi kunne ikke vise dine annoncekonti på grund af en midlertidig fejl."
+          }
+        },
+        "rediscover": {
+          "action": "Søg efter annoncekonti",
+          "queued": "Søger efter annoncekonti. Nye vises inden for få minutter.",
+          "cooldown": "Netop kontrolleret. Prøv igen om {minutes} minutter.",
+          "failed": "Kontrollen kunne ikke startes. Prøv igen senere.",
+          "noConnection": "Tilslut først en annoncekonto."
+        },
+        "showAll": "Vis alle {count} annoncekonti",
+        "showAllAccounts": "Vis alle annoncekonti",
+        "showLess": "Vis færre",
+        "networkCard": {
+          "description": "Annoncekonti, som dine Click-to-Message-forbindelser når, synkroniseres her."
+        }
+      },
+      "unavailable": "Status for {connection} kunne ikke indlæses lige nu."
+    },
+    "errors": {
+      "notYetAvailable": "Understøttes ikke endnu: venter på TikToks godkendelse. Intet er ændret på din konto.",
+      "reconnectRequired": "Opret forbindelsen igen for at give én tilladelse mere.",
+      "networkHidden": "Dette annoncenetværk er ikke tilgængeligt på denne platform."
+    },
+    "time": {
+      "filters": {
+        "network": "Annoncenetværk",
+        "allNetworks": "Alle netværk",
+        "more": "Filtre ({count})",
+        "fromHour": "Fra time",
+        "toHour": "Til time"
+      },
+      "bucket": {
+        "label": "Gruppér efter",
+        "day": "Dag",
+        "hour": "Time",
+        "hourDisabled": "Timevisning kræver en periode på højst 31 dage"
+      },
+      "chart": {
+        "description": "Telefonnumre, samtaler og nye ordrer fra annoncer over tid",
+        "phones": "Telefonnumre fra annoncer",
+        "conversations": "Samtaler fra annoncer",
+        "orders": "Nye ordrer"
+      },
+      "table": {
+        "caption": "Samtaler, telefonnumre og ordrer fra annoncer efter tid",
+        "time": "Tid",
+        "adConversations": "Samtaler fra annoncer",
+        "networkConversations": "Samtaler fra {network}",
+        "organic": "Organiske samtaler",
+        "allConversations": "Alle samtaler",
+        "phones": "Telefonnumre fra annoncer",
+        "newOrders": "Nye ordrer",
+        "closedOrders": "Afsluttede ordrer",
+        "unknownOrders": "Ukendte ordrer",
+        "closeRate": "Afslutningsrate",
+        "revenue": "Omsætning",
+        "total": "I alt",
+        "helpLabel": "Om {column}",
+        "help": {
+          "adConversations": "En kundes nye samtale (ingen direkte beskeder de 7 dage før), tilskrevet kundens seneste annonceklik inden for 7 dage.",
+          "network": "Det samme, kun for annoncer fra dette netværk.",
+          "organic": "En kundes nye samtale (ingen direkte beskeder de 7 dage før) uden annonceklik inden for 7 dage.",
+          "phones": "Telefonnumre, som kunder sender inden for 7 dage efter et annonceklik. Se noten under tabellen for, hvordan de tælles.",
+          "newOrders": "Ordrer oprettet inden for 7 dage efter kundens annonceklik, tilskrevet det seneste klik.",
+          "closed": "Nye ordrer bekræftet inden for 7 dage efter det klik, ikke annulleret eller refunderet.",
+          "unknown": "Ordrer bekræftet, sendt eller gennemført uden kendt bekræftelsestidspunkt (fx Shopify- eller WooCommerce-ordrer). Tælles ikke med i afslutningsraten.",
+          "closeRate": "Afsluttede ordrer divideret med (nye ordrer minus ukendte ordrer).",
+          "revenue": "Sum af lukkede ordrer, en linje pr. valuta, aldrig lagt sammen."
+        },
+        "phonesNote": {
+          "perAdClick": "En kunde, der sender numre flere gange efter det samme annonceklik, tælles én gang i totalen.",
+          "perContact": "Hver kunde tælles én gang i totalen, uanset hvor mange numre kunden efterlader.",
+          "perMessage": "Hver besked med et telefonnummer tælles én gang."
+        }
+      },
+      "networkOther": "Andet netværk",
+      "provisional": "Foreløbig",
+      "provisionalHint": "Disse tal kan stadig ændre sig: Et klik kan blive registreret op til 72 timer senere, og en ordre kan senere blive annulleret eller refunderet.",
+      "notCounted": "Ikke talt: Optællingen starter {since}",
+      "notCountedYet": "Endnu ikke talt",
+      "unavailableWithNetwork": "Ikke tilgængelig ved filtrering efter annoncenetværk",
+      "notStarted": "Optællingen startede først, da funktionen blev slået til; tidligere dage har ingen tal.",
+      "empty": {
+        "title": "Ingen annonceaktivitet i denne periode",
+        "body": "Intet blev talt med disse filtre. Prøv en bredere periode.",
+        "bodyNoFilters": "Intet blev talt i denne periode. Prøv et bredere datointerval."
+      },
+      "error": {
+        "title": "Rapporten kunne ikke indlæses",
+        "body": "Noget gik galt. Prøv igen.",
+        "retry": "Prøv igen"
+      }
+    },
+    "attributed": {
+      "levels": {
+        "label": "Rapportniveau",
+        "ad": "Annoncer",
+        "campaign": "Kampagner",
+        "adSet": "Annoncesæt",
+        "adGroup": "Annoncegrupper"
+      },
+      "search": "Søg efter navn eller ID",
+      "onlyConversations": "Kun rækker med samtaler",
+      "caption": "Vores tal og annoncenetværkets tal pr. annonce eller kampagne",
+      "groups": {
+        "own": "Data fra ChatbotX",
+        "network": "Data fra annoncenetværket"
+      },
+      "columns": {
+        "name": "Navn",
+        "conversations": "Samtaler",
+        "phones": "Telefonnumre",
+        "newOrders": "Nye ordrer",
+        "closedOrders": "Afsluttede ordrer",
+        "unknownOrders": "Ukendte ordrer",
+        "closeRate": "Afslutningsrate",
+        "revenue": "Omsætning",
+        "spend": "Forbrug",
+        "impressions": "Visninger",
+        "clicks": "Klik",
+        "ctr": "CTR",
+        "cpc": "CPC",
+        "cpm": "CPM",
+        "actions": "Handlinger",
+        "budget": "Budget",
+        "budgetRemaining": "Resterende",
+        "reach": "Rækkevidde",
+        "frequency": "Frekvens",
+        "newMessagingConversations": "Nye beskedkontakter",
+        "messagingConversationsStarted": "Påbegyndte beskedsamtaler",
+        "leads": "Leads (Meta)",
+        "purchases": "Køb",
+        "purchaseValue": "Købsværdi",
+        "purchaseRoas": "ROAS",
+        "comments": "Kommentarer på opslag",
+        "costPerClosedOrder": "Pris pr. afsluttet ordre",
+        "revenuePerSpend": "Omsætning / forbrug",
+        "conversions": "Konverteringer (Google)",
+        "conversionsValue": "Konverteringsværdi (Google)",
+        "allConversions": "Alle konverteringer (Google)",
+        "tiktokDirectMessageConversations": "TikTok DM-samtaler",
+        "tiktokMessagingAppConversations": "Samtaler i beskedapps (TikTok)"
+      },
+      "help": {
+        "conversations": "En kundes nye samtale (ingen direkte beskeder de 7 dage før), tilskrevet kundens seneste annonceklik inden for 7 dage.",
+        "phones": "Telefonnumre, som kunder sender inden for 7 dage efter et annonceklik, talt som noten under tabellen forklarer. Totalen tæller dem igen og lægger aldrig rækker sammen.",
+        "newOrders": "Ordrer oprettet inden for 7 dage efter kundens annonceklik, tilskrevet det seneste klik.",
+        "closedOrders": "Nye ordrer bekræftet inden for 7 dage efter det klik, ikke annulleret eller refunderet.",
+        "unknownOrders": "Ordrer bekræftet, sendt eller gennemført uden kendt bekræftelsestidspunkt (fx Shopify- eller WooCommerce-ordrer). Tælles ikke med i afslutningsraten.",
+        "closeRate": "Afsluttede ordrer divideret med (nye ordrer minus ukendte ordrer).",
+        "revenue": "Sum af afsluttede ordrer, én linje pr. valuta, aldrig lagt sammen.",
+        "spend": "Hvad der er brugt i perioden, i annoncekontoens valuta og tidszone.",
+        "clicks": "Meta: linkklik. Google: alle klik på annoncen. Lægges kun sammen, når ét netværk er valgt.",
+        "ctr": "Klik delt med visninger (Meta: linkklik). Lægges kun sammen, når ét netværk er valgt.",
+        "cpc": "Forbrug delt med klik (Meta: linkklik). Lægges kun sammen, når ét netværk er valgt.",
+        "cpm": "Forbrug pr. 1.000 visninger.",
+        "budget": "Det højeste beløb, der kan bruges, pr. dag eller i hele perioden. Annoncesæt og annoncer viser budgettet på det niveau, de bruger af.",
+        "budgetRemaining": "Samlet budget minus forbrug.",
+        "reach": "Personer, der har set annoncen mindst én gang. Lægges aldrig sammen på tværs af rækker.",
+        "frequency": "Visninger pr. person nået. Aldrig lagt sammen på tværs af rækker.",
+        "newMessagingConversations": "Personer, der skrev for første gang, som Meta tæller dem. Google og TikTok har ikke dette tal.",
+        "messagingConversationsStarted": "Samtaler startet fra annoncen, som netværket tæller dem.",
+        "leads": "Leads, som Meta tæller for annoncen. Det er ikke det samme som de telefonnumre, ChatbotX tæller.",
+        "purchaseRoas": "Købsværdi delt med forbrug, efter netværkets tal.",
+        "revenuePerSpend": "Omsætning i ChatbotX delt med forbrug, i samme valuta.",
+        "conversions": "Konverteringer, som Google tæller dem: kun handlinger, der indgår i Konverteringer. Google kan tilskrive en del af en konvertering. Kun total, når ét netværk er valgt.",
+        "conversionsValue": "Værdien af disse konverteringer ifølge Google, i annoncekontoens valuta. Kun total, når ét netværk er valgt.",
+        "allConversions": "Alle konverteringshandlinger, Google registrerer for annoncen, også dem, der ikke indgår i Konverteringer. Kun total, når ét netværk er valgt.",
+        "tiktokDirectMessageConversations": "Samtaler i TikTok-direktbeskeder, som TikTok tilskriver annoncen. Lægges aldrig sammen med tallet for beskedapps eller ChatbotX-samtaler.",
+        "tiktokMessagingAppConversations": "Samtaler startet i en beskedapp (Messenger, WhatsApp, Zalo, LINE...), som TikTok tilskriver annoncen. Lægges aldrig sammen med TikTok DM-tallet."
+      },
+      "row": {
+        "unknownAd": "Annonce ukendt",
+        "unknownCampaign": "Kampagne ukendt",
+        "adWithId": "{network}-annonce {id}",
+        "googleAdWithId": "Google-annonce {adId} · annoncegruppe {adGroupId}",
+        "campaignWithId": "{network}-kampagne {id}",
+        "noNetwork": "Annoncenetværk ukendt",
+        "adSetWithId": "{network}-annoncesæt {id}",
+        "unknownAdSet": "Ukendt annoncesæt",
+        "performanceMax": "Performance Max: Google har ingen annoncegrupper eller annoncer til den.",
+        "unnamedAd": "{type} {id}",
+        "adGroupWithId": "Google-annoncegruppe {id}"
+      },
+      "missing": {
+        "noNetwork": "Klikket oplyste ikke, hvilket annoncenetværk det kom fra.",
+        "notConnected": "{network} er ikke forbundet, så der er ingen tal.",
+        "unavailable": "Tallene fra {network} kunne ikke læses lige nu.",
+        "notReturned": "{network} returnerede ingen tal for denne række i det valgte interval.",
+        "acrossNetworks": "Ikke lagt sammen på tværs af netværk. Vælg ét netværk for at se totalen.",
+        "noNetworkData": "Ingen tal fra annoncenetværket for denne række.",
+        "unsupported": "{network} har ikke dette tal.",
+        "unsupportedHere": "{network} har kun dette tal for: {levels}.",
+        "notReadYet": "ChatbotX kan endnu ikke læse tal fra {network}.",
+        "narrowed": "{network} giver kun tal for hele kampagnen, så de vises ikke med et kanal- eller indbakkefilter.",
+        "summedAds": "Med et kanal- eller indbakkefilter er rækken summen af dens annoncer, så antal nåede personer er ikke tilgængeligt.",
+        "noBudget": "Der er ikke sat et budget på dette niveau.",
+        "otherCurrency": "Omsætning og forbrug er i forskellige valutaer, så de kan ikke deles.",
+        "severalCurrencies": "Forbruget er i flere valutaer, så det deles ikke med ordrer.",
+        "noTotal": "Budgetter lægges ikke sammen.",
+        "noTotalReach": "Ikke lagt sammen: én person kan se flere annoncer.",
+        "reachRangeTooLong": "{network} giver kun rækkevidde for perioder på op til 92 dage.",
+        "reachReadInParts": "{network} læser perioder over 365 dage i to dele, så nåede personer kan ikke lægges sammen."
+      },
+      "coverage": {
+        "title": "Nogle tal fra annoncenetværket mangler. Vores egne tal er komplette.",
+        "titleSelection": "Nogle tal fra annoncenetværket mangler, så vores egne tal for disse annoncekonti kan også være ufuldstændige.",
+        "item": "{network}: {reason}",
+        "notConnected": "ikke forbundet",
+        "stale": "tal fra {time}",
+        "retryAfter": "Prøv igen om {minutes} min.",
+        "partial": "{count, plural, =0 {listen over annoncekonti er ufuldstændig} one {# annoncekonto kunne ikke læses} other {# annoncekonti kunne ikke læses}} ({reason})",
+        "reasons": {
+          "reconnectRequired": "opret forbindelse igen for at se tallene fra annoncenetværket",
+          "adAccountNotFound": "annoncekontoen blev ikke fundet",
+          "accountThrottled": "netværket begrænser adgangen lige nu",
+          "appThrottled": "netværket begrænser adgangen lige nu",
+          "rateLimited": "netværket begrænser adgangen lige nu",
+          "providerUnavailable": "netværket svarer ikke",
+          "tooManyAds": "for mange annoncer at læse",
+          "tooMuchData": "for mange data at læse",
+          "rangeTooOld": "netværket har ikke data så langt tilbage",
+          "notSupported": "vi kan endnu ikke læse dets tal"
+        }
+      },
+      "wholeDays": "Talt i hele dage: {from} – {to}.",
+      "infoTip": {
+        "title": "Sådan tæller denne side",
+        "body": "Meta, Google og TikTok følger én regel: en samtale, et telefonnummer eller en ordre går til kundens seneste annonceklik inden for 7 dage. Dage før optællingen startede viser \"-\".",
+        "dismiss": "Forstået",
+        "linkClicks": "Metas klikkolonner bruger nu linkklik (færre klik, lavere CTR, højere CPC)."
+      },
+      "sortCurrency": "Sortér efter valuta",
+      "noMatch": "Intet matcher filtrene",
+      "notCountedTitle": "Ikke talt for denne periode",
+      "tooLarge": {
+        "title": "Denne rapport er for stor",
+        "tooManyRows": "Den har mere end 10.000 rækker. Indsnævr datointervallet, netværket, kanalen eller indbakkerne.",
+        "rangeTooLong": "Intervallet er længere end 366 dage. Vælg et kortere interval."
+      },
+      "rowActions": {
+        "seeContacts": "Se kontakter, der klikkede på denne annonce",
+        "seeContactsUnavailable": "Kan ikke vise kontakter, der klikkede: denne annonce har for mange kreativer"
+      },
+      "budget": {
+        "daily": "Dagligt",
+        "lifetime": "Hele perioden",
+        "of": {
+          "campaign": "Kampagnebudget",
+          "adSet": "Annoncesættets budget"
+        },
+        "shared": "Delt budget · {count, plural, one {# kampagne} other {# kampagner}}"
+      },
+      "status": {
+        "delivery": "Levering: {status}",
+        "review": "{count, plural, one {# gennemgangsnote} other {# gennemgangsnoter}}"
+      },
+      "drill": {
+        "label": "Filtreret efter",
+        "clear": "Ryd"
+      },
+      "summedAdsNote": "Med et kanal- eller indbakkefilter er netværkets tal for en kampagne eller et annoncesæt summen af de matchende annoncer, så rækkevidde og frekvens vises ikke.",
+      "performanceMaxNote": "Googles Performance Max-kampagner ({count}) har ingen annoncegrupper eller annoncer, så denne fane summerer til mindre end Kampagner.",
+      "tiktokNote": "TikTok: GMV Max-kampagner er ikke med (TikTok rapporterer dem separat), og køb er kun køb på websitet.",
+      "adTypes": {
+        "RESPONSIVE_SEARCH_AD": "Responsiv søgeannonce",
+        "EXPANDED_TEXT_AD": "Udvidet tekstannonce",
+        "TEXT_AD": "Tekstannonce",
+        "EXPANDED_DYNAMIC_SEARCH_AD": "Dynamisk søgeannonce",
+        "CALL_AD": "Opkaldsannonce",
+        "RESPONSIVE_DISPLAY_AD": "Responsiv displayannonce",
+        "SHOPPING_PRODUCT_AD": "Shopping-annonce",
+        "APP_AD": "App-annonce"
+      },
+      "nouns": {
+        "ad": "{count, plural, one {annonce} other {annoncer}}",
+        "campaign": "{count, plural, one {kampagne} other {kampagner}}",
+        "adSet": "{count, plural, one {annoncesæt} other {annoncesæt}}",
+        "adGroup": "{count, plural, one {annoncegruppe} other {annoncegrupper}}"
+      }
+    },
+    "columnsDrawer": {
+      "open": "Tilpas kolonner",
+      "title": "Tilpas kolonner",
+      "description": "Vælg de kolonner, der vises i annoncetabellen. Ændringer gemmes automatisk.",
+      "presets": "Skabeloner",
+      "preset": {
+        "performance": "Resultater",
+        "leads": "Leads",
+        "sales": "Salg",
+        "messages": "Beskeder",
+        "delivery": "Levering"
+      },
+      "shown": "Vist ({count})",
+      "reorderHint": "Træk for at ændre rækkefølgen. Med tastaturet: fokuser håndtaget, tryk på mellemrum, og brug derefter piletasterne.",
+      "move": "Flyt {column}",
+      "search": "Søg kolonner"
+    },
+    "viewPreferences": {
+      "reset": "Nulstil",
+      "done": "Færdig",
+      "saveError": "Din visning kunne ikke gemmes. Prøv igen."
+    },
+    "overviewCards": {
+      "label": "Oversigtskort",
+      "edit": "Rediger kort",
+      "networkLeftOut": "Tal fra {networks} er ikke med.",
+      "networkNone": "Der er endnu ingen tal fra et annoncenetværk."
+    },
+    "output": {
+      "download": "Download CSV",
+      "downloading": "Downloader…",
+      "print": "Udskriv",
+      "downloadFailed": "Filen kunne ikke downloades. Prøv igen.",
+      "tooLarge": {
+        "tooManyRows": "Rapporten har mere end 10.000 rækker. Indsnævr perioden, netværket, kanalen eller indbakkerne for at downloade den.",
+        "rangeTooLong": "Perioden er længere end 366 dage. Vælg en kortere for at downloade den.",
+        "fileTooLarge": "Filen ville blive større end 8 MB. Vælg færre kolonner eller en kortere periode."
+      },
+      "printSummary": {
+        "dates": "Datoer",
+        "search": "Søg",
+        "allInboxes": "Alle indbakker"
+      }
+    },
+    "entity": {
+      "statusColumn": "Til/Fra",
+      "select": "Vælg {name}",
+      "turnOnRow": "Slå {name} til",
+      "turnOffRow": "Slå {name} fra",
+      "wait": "Vent {seconds} s før du ændrer igen",
+      "status": {
+        "failed": "Ændringen kunne ikke sendes. Prøv igen."
+      },
+      "result": {
+        "updated": "Ændret",
+        "unchanged": "Allerede i denne tilstand",
+        "rejected": "Ikke ændret",
+        "unverified": "Ikke bekræftet: tjek status før du prøver igen"
+      },
+      "code": {
+        "invalidId": "ugyldigt ID",
+        "notFound": "findes ikke i dine forbundne annoncekonti",
+        "notConnected": "intet annoncenetværk forbundet",
+        "notSupported": "netværket kan ikke gøre dette her endnu",
+        "inventoryUnavailable": "annoncekontoen kan ikke læses lige nu",
+        "tooSoon": "ændret for under 30 sekunder siden",
+        "throttled": "netværket begrænser adgangen: prøv senere",
+        "permissionMissing": "forbindelsen mangler tilladelse",
+        "reconnectRequired": "forbind annoncenetværket igen",
+        "providerRejected": "netværket afviste ændringen",
+        "providerUnavailable": "netværket svarer ikke",
+        "writeUnconfirmed": "netværket bekræftede ikke ændringen",
+        "readBackFailed": "den nye status kunne ikke kontrolleres"
+      },
+      "bulk": {
+        "label": "Valgte rækker",
+        "selected": "{count, plural, one {# række valgt} other {# rækker valgt}}",
+        "max": "Højst {max} rækker ad gangen",
+        "turnOn": "Slå til",
+        "turnOff": "Slå fra",
+        "clear": "Ryd valg"
+      },
+      "confirm": {
+        "title": "Slå {count} {noun} til?",
+        "body": "Når den er slået til, kan den straks begynde at bruge dit annoncebudget.",
+        "action": "Slå til"
+      },
+      "advice": {
+        "label": "{count, plural, one {Kan forbedres} other {Kan forbedres (#)}}",
+        "open": "Råd fra annoncenetværket for {name} ({count})",
+        "title": "Kan forbedres",
+        "openInNetwork": "Åbn i annoncenetværket",
+        "source": "Råd fra annoncenetværket, ikke fra os.",
+        "noText": "Annoncenetværket sendte ingen beskrivelse med dette råd."
+      }
+    },
+    "trackingLinks": {
+      "create": "Opret link",
+      "note": "Til netværk, vi endnu ikke kan forbinde: Zalo Ads, LINE Ads, Telegram Ads.",
+      "empty": "Ingen sporingslinks endnu.",
+      "deleted": "Linket er slettet",
+      "deleteTitle": "Slet dette link?",
+      "deleteBody": "Dets omkostningsposter slettes også. Kunder, der allerede er talt med, forbliver i rapporten uden annoncenavn.",
+      "linkUnavailable": "Denne indbakke kan ikke længere lave linket (afbrudt, eller side, nummer eller botnavn mangler).",
+      "columns": {
+        "ad": "Annonce",
+        "network": "Netværk",
+        "inbox": "Modtagende indbakke",
+        "actions": "Handlinger"
+      },
+      "actions": {
+        "copy": "Kopiér link",
+        "costs": "Omkostninger",
+        "viewReport": "Se i Ads-rapporten",
+        "menuAria": "Handlinger for {name}"
+      },
+      "form": {
+        "title": "Opret et sporingslink",
+        "description": "Sæt linket ind i din annonce for at se, hvilken annonce hver kunde skriver fra.",
+        "name": "Annoncenavn",
+        "namePlaceholder": "Banner Zalo januar",
+        "campaign": "Kampagnenavn",
+        "network": "Annoncenetværk",
+        "inbox": "Modtagende indbakke",
+        "inboxPlaceholder": "Vælg en indbakke",
+        "noInbox": "Ingen indbakke kan endnu bære et sporingslink. Forbind først en Messenger-, Instagram-, WhatsApp-, Telegram-, LINE- eller Zalo-indbakke.",
+        "noTelegramInbox": "Telegram Ads kan kun linke til en Telegram-bot. Tilslut først en Telegram-indbakke.",
+        "greeting": "Hilsen",
+        "greetingHint": "Udfyldes automatisk i kundens Zalo-chatfelt, når de åbner linket. Højst {max} tegn.",
+        "greetingPreview": "Forhåndsvisning af link"
+      },
+      "ready": {
+        "title": "Linket er klar",
+        "paste": "Sæt dette link ind i annoncen:",
+        "counted": "Kunder, der trykker på linket og derefter sender en besked, tælles for denne annonce.",
+        "visibleRef": "Kundens beskedfelt viser \"/ref-…\". Kunden skal sende det uændret.",
+        "telegramBot": "Telegram Ads skal linke til en Telegram-bot.",
+        "done": "Færdig"
+      },
+      "cost": {
+        "title": "Indtast omkostning",
+        "from": "Fra dato",
+        "to": "Til dato",
+        "amount": "Beløb",
+        "currency": "Valuta",
+        "hint": "Beløbet fordeles ligeligt over de valgte dage, og resten lægges på sidste dag.",
+        "saved": "Omkostning gemt"
+      },
+      "costs": {
+        "title": "Omkostninger",
+        "empty": "Ingen omkostning indtastet endnu.",
+        "range": "{from} til {to}",
+        "deleted": "Omkostningspost slettet",
+        "deleteTitle": "Slet denne omkostningspost?",
+        "deleteBody": "Omkostningen for disse dage fjernes fra rapporten."
+      },
+      "errors": {
+        "channelUnsupported": "Denne kanal kan ikke bære et sporingslink.",
+        "nameTaken": "Et andet link har allerede dette navn.",
+        "limit": "Grænsen for sporingslinks er nået.",
+        "invalidDates": "Datoerne er ugyldige: slutdatoen må ikke ligge før startdatoen.",
+        "invalidAmount": "Beløbet er ugyldigt.",
+        "overlap": "En omkostningspost dækker allerede nogle af disse dage.",
+        "currencyMismatch": "Dette links omkostning er i en anden valuta. Brug samme valuta.",
+        "generic": "Noget gik galt. Prøv igen.",
+        "telegramNeedsBot": "Telegram Ads kan kun linke til en Telegram-bot. Vælg en Telegram-indbakke.",
+        "invalidDate": "Angiv en gyldig dato.",
+        "greetingNeedsZalo": "Kun et link til en Zalo-indbakke har en hilsen."
+      },
+      "edit": {
+        "title": "Rediger sporingslink",
+        "saved": "Link gemt"
       }
     }
   },
@@ -4738,7 +5354,7 @@
     },
     "missingScopes": {
       "generic": "Forbindelsen blev annulleret: nogle tilladelser blev ikke givet. Tilslut igen, og accepter alle anmodede tilladelser.",
-      "tiktok": "TikTok-forbindelsen blev annulleret: nogle tilladelser blev ikke givet. Tilslut igen, og accepter alle anmodede tilladelser."
+      "tiktok": "Kunne ikke oprette forbindelse til TikTok. Kun TikTok Business-konti kan tilsluttes. Hvis dette er en personlig konto eller Creator-konto, skal du skifte den til en Business-konto i TikTok-appen (Profil → ≡ → Indstillinger og privatliv → Konto → Skift til Business-konto) og derefter oprette forbindelse igen."
     },
     "channelLimitReached": {
       "generic": "Dit abonnement har ikke plads til endnu en kanal."
@@ -4750,7 +5366,8 @@
         "pageNotFound": "Den authorized Facebook konto does ikke har access til denne Page. Log i med den correct konto og grant alle requested tilladelser.",
         "accountNotFound": "Den authorized konto does ikke match den forbundet konto. Log i med den correct konto.",
         "cancelled": "Forbind igen var annulleret. Prøv igen og grant den requested tilladelser.",
-        "failed": "Forbind igen mislykkedes. Prøv igen."
+        "failed": "Forbind igen mislykkedes. Prøv igen.",
+        "systemUserPage": "Denne side er forbundet med et System User-token, så den kan ikke genforbindes med et login. Brug Update token på Messenger-indstillingssiden."
       }
     },
     "tokenRefreshErrorDialog": {
@@ -5042,6 +5659,7 @@
     "leaveEmptyToKeepSecret": "Leave empty til keep den current secret",
     "needToAddSettings": "Du need til tilføj indstillinger til use denne integration",
     "noDataAvailable": "Ingen data tilgængelig",
+    "noSavedReplyMatches": "Intet gemt svar begynder med “{shortcut}”",
     "noResults": "Ingen resultater.",
     "savedSuccessfully": "Saved successfully",
     "syncedSuccessfully": "Synced successfully",
@@ -5495,6 +6113,130 @@
         "cancelledDescription": "The Facebook login was cancelled. Open the link again to retry.",
         "failedTitle": "Could not add the account"
       }
+    },
+    "systemUser": {
+      "badge": "System User",
+      "connectedWithLabel": "Forbundet med",
+      "connectedWithFacebookLogin": "Facebook-login",
+      "updateToken": "Opdater token",
+      "switchToSystemUser": "Skift til System User",
+      "connect": {
+        "manualOption": "Manuel forbindelse med System User-adgangstoken",
+        "assignPages": "Accounts → Pages → din side → Assign people. Sæt flueben ved System User, og slå Messages and calls og Community activity til (plus Content, hvis du udgiver opslag fra {brand}).",
+        "generateToken": "System users → Generate token. Vælg appen, sæt Expiration til Never, og sæt flueben ved:",
+        "pasteToken": "Kopier tokenet (Meta viser det kun én gang), og indsæt det nedenfor.",
+        "selectPages": "Vælg sider",
+        "guideTitle": "Sæt op i Meta Business Suite (business.facebook.com → Settings)",
+        "guideStep1": "Users → System users → Add. Opret en system user med Admin-rolle (eller vælg en eksisterende), og vælg derefter Assign assets → Apps → din Meta-app."
+      },
+      "permissions": {
+        "copy": "Kopier tilladelser",
+        "advancedTitle": "Avanceret: flere tilladelser (valgfrit)",
+        "advancedDescription": "Sæt flueben ved disse også, så du aldrig får brug for et nyt token senere. Hvis du springer en over, slår du kun den funktion fra.",
+        "recommended": "Anbefalet · samme som Facebook-login",
+        "addOns": "Tilføjelser · kun hvis du bruger dem",
+        "notListed": "Står den ikke på Metas liste? Føj den først til din apps use case."
+      },
+      "features": {
+        "readComments": "Læs kommentarer",
+        "manageComments": "Svar på, synes godt om og skjul kommentarer",
+        "publishPosts": "Udgiv opslag",
+        "pageAds": "Sideannoncer",
+        "utilityMessages": "Utility-beskeder",
+        "businessAssets": "Business-aktiver",
+        "leadAds": "Lead Ads",
+        "conversionsApi": "Conversions API",
+        "marketingMessages": "Marketing Messages",
+        "catalog": "Meta-katalog"
+      },
+      "ownApp": {
+        "webhookHint": "Indstil disse to værdier i developers.facebook.com → din app → Use cases → Messenger → Webhooks. Afsendelse virker med det samme; webhooken er det, der henter beskeder ind.",
+        "callbackUrl": "Callback-URL",
+        "verifyToken": "Verificeringstoken",
+        "subscribeFields": "Abonnér på disse felter",
+        "webhookTitle": "Indstil denne webhook i din Meta-app",
+        "unsignedWebhookNotice": "{brand} verificerer ikke Metas signatur på denne apps webhooks, så hold Callback URL'en privat."
+      },
+      "token": {
+        "label": "System User-adgangstoken",
+        "placeholder": "Indsæt tokenet",
+        "verify": "Bekræft token"
+      },
+      "preview": {
+        "app": "App",
+        "type": "Type",
+        "expires": "Udløber",
+        "expiresNever": "Never",
+        "expiresUnknown": "Ikke oplyst af Meta",
+        "expiresWarning": "Dette token udløber. Dets sider holder op med at virke, når det udløber, og det kan ikke fornyes. Generér et med Expiration sat til Never.",
+        "required": "Påkrævede tilladelser",
+        "allGranted": "Alle givet",
+        "permissionsUnknown": "Meta oplyste ikke tilladelserne",
+        "notGranted": "Valgfrie tilladelser ikke givet",
+        "notGrantedHint": "Ikke påkrævet: Siden forbindes, og beskeder virker normalt. Kun de ekstra funktioner nedenfor forbliver slået fra; for at bruge en af dem skal du generere et nyt token med dens tilladelse og vælge Opdater token."
+      },
+      "pages": {
+        "title": "Sider, denne System User har adgang til",
+        "empty": "Ingen side er tildelt denne System User endnu. Tildel siden (trin 2), og bekræft igen.",
+        "hint": "En side, der mangler her, er endnu ikke tildelt System User (trin 2).",
+        "ready": "Klar til at forbinde",
+        "thisWorkspace": "Allerede forbundet her",
+        "otherWorkspace": "Forbundet i et andet workspace",
+        "missingTask": "Tildel siden med Messages and calls",
+        "missingPageToken": "Meta gav intet sidetoken"
+      },
+      "update": {
+        "title": "Opdater System User-token",
+        "description": "{page}. Indsæt et nyt token fra Business Suite → System users → Generate token. Siden forbliver forbundet; kun tokenet ændres.",
+        "switchTitle": "Skift til System User",
+        "switchDescription": "{page} er forbundet med Facebook-login. Indsæt et System User-token til samme Meta-app for at flytte den over uden at afbryde forbindelsen, så en begrænset profil ikke længere ødelægger den.",
+        "moreFeaturesHint": "Brug for flere funktioner? Sæt flueben ved ekstra tilladelser, når du genererer det.",
+        "sameApp": "Samme app",
+        "appMatches": "{appId} · matcher",
+        "pageAssigned": "Denne side er stadig tildelt",
+        "yes": "Ja",
+        "no": "Nej",
+        "newlyGranted": "Nyligt givet",
+        "noLongerGranted": "Ikke længere givet",
+        "stillMissing": "Mangler stadig",
+        "permissions": "Tilladelser",
+        "permissionsUnknown": "Meta oplyste ikke dette tokens tilladelser, så de kan ikke sammenlignes.",
+        "alsoOthers": "Brug også dette token til {count, plural, one {# anden side} other {# andre sider}}, der er forbundet med samme System User",
+        "save": "Gem token",
+        "saved": "Token opdateret",
+        "close": "Luk"
+      },
+      "outcomes": {
+        "quotaExceeded": "Ikke opdateret. Din plans kanalgrænse stoppede denne side; de andre sider blev stadig opdateret.",
+        "failed": "Ikke opdateret. Der opstod en uventet fejl på denne side; de andre sider blev stadig opdateret.",
+        "updated": "Opdateret",
+        "subscriptionFailed": "Token gemt, men Metas webhook-abonnement mislykkedes, så beskeder kommer muligvis ikke frem. Gem det samme token igen for at prøve igen.",
+        "notListed": "Denne side står ikke på tokenets sideliste. Tildel den til System User.",
+        "missingTask": "Tildel siden til System User med Messages and calls.",
+        "missingPageToken": "Meta gav intet sidetoken til denne side.",
+        "conflict": "Ikke opdateret. Siden blev ændret under lagring; prøv igen."
+      },
+      "conflicts": {
+        "gone": "Ikke opdateret. Siden blev afbrudt.",
+        "appChanged": "Ikke opdateret. Meta-appen blev ændret; afbryd siden, og forbind den igen.",
+        "systemUserChanged": "Ikke opdateret. Denne side bruger en anden System User.",
+        "credentialChanged": "Ikke opdateret. Meta-appens legitimationsoplysninger blev ændret under lagring; prøv igen.",
+        "modified": "Ikke opdateret. Siden blev ændret under lagring; prøv igen."
+      },
+      "errors": {
+        "tokenForAnotherApp": "Dette token tilhører en anden Meta-app end den, denne side eller konto bruger. Generér det til den rigtige app.",
+        "tokenInvalid": "Meta afviste dette token. Det er ugyldigt, udløbet eller tilbagekaldt: generér et nyt, og indsæt det igen.",
+        "tokenNotSystemUser": "Dette er ikke et System User-token. Generér tokenet til en System User under Business Suite → System users.",
+        "tokenMissingScopes": "Tokenet mangler påkrævede tilladelser: {scopes}. Generér et nyt token med dem afkrydset.",
+        "appCredentialsInvalid": "Den Meta-app, {brand} bruger til dette workspace, er forkert konfigureret. Kontakt support.",
+        "providerUnavailable": "Meta svarer ikke lige nu. Intet blev ændret; prøv igen om lidt.",
+        "systemUserMismatch": "Denne side blev forbundet med en anden System User. Afbryd den, og forbind den igen med dette token.",
+        "ownAppChanged": "Meta-appen blev ændret, mens denne side blev forbundet. Prøv igen.",
+        "ownAppInUse": "Din Meta-app bruges af {count, plural, one {# side} other {# sider}}. Afbryd forbindelsen til dem, før du forbinder et token fra en anden Meta-app.",
+        "manualTokenUpdateRequired": "Denne side bruger et indsat System User-token. Opdater tokenet i stedet for at logge ind igen.",
+        "connectSessionLimitReached": "For mange forbindelser venter i dette workspace. Afslut eller annullér en først.",
+        "tokenForAnotherAppNamed": "Dette token tilhører Meta-appen {appName} (ID {appId}), som ikke er den, denne konto eller side bruger. Bed workspace-ejeren om at bekræfte dette token én gang for at tilføje appen."
+      }
     }
   },
   "omnichannel": {
@@ -5838,6 +6580,11 @@
       "moreSettings": "Flere indstillinger",
       "goToInbox": "Tag mig derhen",
       "multipleTitle": "Dine WhatsApp-indbakker er klar!"
+    },
+    "manualWebhook": {
+      "title": "Angiv denne webhook i din Meta-app",
+      "subscribeFields": "Abonnér på disse felter",
+      "unsignedNotice": "Dette nummer har ingen Meta App Secret konfigureret, så {brand} verificerer ikke signaturen på indgående webhooks. Hold Callback URL'en privat."
     },
     "phoneVerification": {
       "title": "Verify WhatsApp telefon nummer",
@@ -6559,6 +7306,151 @@
     },
     "signedOutScanQr": "Zalo har logget denne konto ud. Scan QR-koden for at logge ind igen."
   },
+  "tiktokPersonal": {
+    "connected": "TikTok-konto forbundet",
+    "renewed": "TikTok-login fornyet",
+    "reconnected": "TikTok-konto forbundet igen",
+    "reconnect": "Forbind igen",
+    "statusLabel": "Status",
+    "status": {
+      "connected": "Forbundet",
+      "needsReauth": "Skal forbindes igen",
+      "paused": "Sat på pause",
+      "disconnected": "Afbrudt"
+    },
+    "lastError": {
+      "sessionExpired": "TikTok accepterer ikke længere dette login (logget ud eller udløbet). Tryk på Genopret forbindelse, og scan QR-koden med TikTok-appen.",
+      "proxyUnreachable": "None of this channel's proxies works, so messages stopped. The channel keeps retrying and resumes by itself when a proxy answers; or fix the proxies."
+    },
+    "errors": {
+      "generic": "Noget gik galt. Prøv igen."
+    },
+    "qr": {
+      "title": "Forbind en personlig TikTok-konto",
+      "description": "Scan QR-koden med TikTok-appen på din telefon.",
+      "imageAlt": "QR-kode til TikTok-login",
+      "expiresIn": "Koden udløber om {seconds} s",
+      "step1": "Åbn TikTok-appen på din telefon",
+      "step2": "Tap the search bar, then the scan icon",
+      "step3": "Scan denne kode, og bekræft login",
+      "noteReplyOnly": "Messages arrive only from people who already chat with this account.",
+      "noteContent": "Text and photos are supported; videos and voice messages are not sent.",
+      "noteRisk": "Dette er en uofficiel forbindelse. Mange beskeder eller beskeder til fremmede kan få TikTok til at begrænse kontoen.",
+      "newCode": "Opret en ny QR-kode",
+      "expired": "QR-koden er udløbet. Opret en ny.",
+      "cancelled": "Login blev annulleret.",
+      "preparing": "Forbereder QR-koden…",
+      "scanned": "Scannet. Bekræft login på din telefon.",
+      "confirmWithin": "Waiting for you to confirm on the phone ({seconds}s left). If the app shows no Confirm button, close this and scan a new code.",
+      "errors": {
+        "channelDuplicated": "Denne TikTok-konto er allerede forbundet til et andet workspace.",
+        "channelLimitReached": "Dit abonnement har ikke plads til endnu en kanal.",
+        "qrNotReady": "QR-koden kunne ikke klargøres. Prøv igen om et par minutter.",
+        "browserMissing": "The server has no Chrome browser to show TikTok's QR code. Ask the administrator to install it.",
+        "ticketGuardMissing": "TikTok did not finish the login. Please scan a new QR code.",
+        "unknown": "TikTok-kontoen kunne ikke forbindes. Prøv igen.",
+        "proxyFailed": "None of the proxies answered, so TikTok's QR page could not load. Check the proxies and try again.",
+        "captchaRequired": "TikTok asked for a captcha after the scan, which cannot be solved here. Wait a while, or try through other proxies.",
+        "verifyUnsupported": "TikTok asked for a check that cannot be done here. Wait a while, or try through other proxies."
+      },
+      "proxyStepDescription": "Step 1 of 2: add the proxies this account goes out through.",
+      "proxyWhy": "TikTok holds logins from foreign servers for review, and they never complete. With proxies in your country (e.g. Vietnam), TikTok sees the login, and every message later, come from there.",
+      "continue": "Continue",
+      "changeProxies": "Change proxies",
+      "verify": {
+        "title": "TikTok wants to make sure it's you",
+        "description": "TikTok sees this login from a new device or address, so it asks for one more check before letting it in. Pick a method; what you type is passed to TikTok once and not stored.",
+        "timeLeft": "Time left: {time}",
+        "chooseMethod": "Choose how to verify:",
+        "unsupportedMethod": "Cannot be done here",
+        "codeSentTo": "TikTok sent a code to {target}. Enter it below.",
+        "codeNotSent": "TikTok has not sent a code yet. Tap Resend code.",
+        "codeLabel": "Verification code",
+        "totpLabel": "Code from your authenticator app",
+        "pinLabel": "PIN",
+        "passwordLabel": "TikTok password",
+        "passwordNote": "Used once to answer TikTok, then forgotten: it is not saved.",
+        "submit": "Verify",
+        "resend": "Resend code",
+        "back": "Other method",
+        "accepted": "Verified. Finishing the login…",
+        "tiktokSays": "TikTok says: {message}",
+        "errors": {
+          "tooManyAttempts": "TikTok refuses more tries for now. Wait a while (up to a few hours), then create a new QR code.",
+          "rejected": "TikTok did not accept it. Check and try again.",
+          "notSent": "TikTok could not send the code. Try Resend code, or another method.",
+          "timeout": "TikTok did not answer in time. Try again.",
+          "unsupported": "This method cannot be done here. Choose another one.",
+          "pageChanged": "TikTok's page did not respond as expected. Choose another method or create a new QR code."
+        }
+      },
+      "skipProxies": "Skip proxies (local testing only)",
+      "phoneProxyConfirm": "I connected this proxy on my phone and opened TikTok through it",
+      "phoneProxyHint": "Set the same proxy in the phone's Wi-Fi or proxy settings, then open the TikTok app and make sure you are logged in. TikTok then already knows this address, so the QR login is not held for an identity check.",
+      "phoneProxyFirst": "Confirm first that the phone uses this proxy and is logged in to TikTok."
+    },
+    "proxy": {
+      "title": "Proxy til denne TikTok-konto",
+      "description": "Everything this channel does on TikTok goes through a proxy: receiving and sending messages, photos and login checks. Use proxies in your country. List spares too: when the proxy in use stops working, the channel moves to the next working one.",
+      "column": "Proxy",
+      "edit": "Proxy",
+      "missing": "No proxy",
+      "spares": "+{count} spare",
+      "none": "No proxy saved: this channel goes out through the server's address. Add proxies below.",
+      "savedList": "Gemte proxyer:",
+      "inUse": "I brug",
+      "listLabel": "Proxyadresser (én pr. linje)",
+      "listPlaceholder": "http://user:password@IP:port\nhttp://user:password@IP:port",
+      "listHint": "Prioriteret rækkefølge: den første, der virker, bruges; de andre er reserver. Op til 10.",
+      "tooMany": "Op til {max} proxyer.",
+      "test": "Test",
+      "lineOk": "Linje {line}: TikTok kan nås ({ms} ms).",
+      "lineFailed": "Linje {line}: {reason}",
+      "reasons": {
+        "invalidUrl": "Ikke en gyldig proxyadresse. Brug http://bruger:adgangskode@IP:port.",
+        "blocked": "Denne adresse er privat eller intern og kan ikke bruges.",
+        "unreachable": "Intet svarer på denne adresse. Tjek IP og port.",
+        "authFailed": "Forkert brugernavn eller adgangskode.",
+        "rejected": "Proxyen afviste at forbinde til TikTok.",
+        "tiktokUnreachable": "Proxyen kunne ikke nå TikTok.",
+        "timeout": "Proxyen svarede ikke i tide."
+      },
+      "testFirst": "Test proxyerne før du gemmer: mindst én skal virke.",
+      "save": "Gem",
+      "saved": "Proxies saved",
+      "needsRescan": "TikTok loggede kontoen ud, efter adressen ændrede sig. Scan QR-koden igen.",
+      "singleLabel": "Proxy address",
+      "singlePlaceholder": "http://user:password@IP:port",
+      "singleHint": "One proxy in your country. Everything this account does on TikTok goes through it.",
+      "singleOk": "TikTok can be reached through this proxy ({ms} ms)."
+    },
+    "historySync": {
+      "open": "Gamle beskeder",
+      "title": "Synkroniser gamle beskeder",
+      "description": "Importér kontoens 1:1-chats på TikTok til indbakken med kontakterne og de oprindelige tidspunkter.",
+      "noteWindow": "Går op til 90 dage tilbage, højst de 500 nyeste chats. Gruppechats springes over.",
+      "noteNoAutomation": "Gamle beskeder starter aldrig flows, nøgleordsregler, AI-svar eller notifikationer, og beskeder, der allerede er i indbakken, dubleres ikke.",
+      "noteListener": "Den starter inden for et minut, mens kontoen er forbundet, og holder pause mellem TikTok-kald, så kontoen ikke bliver markeret, så mange chats kan tage et stykke tid. Du kan lukke dette vindue.",
+      "aiReads": "Lad AI'en læse de gamle beskeder",
+      "start": "Start synkronisering",
+      "startAgain": "Synkroniser igen",
+      "stop": "Stop synkronisering",
+      "close": "Luk",
+      "started": "Synkronisering af gamle beskeder er startet",
+      "stopped": "Synkronisering af gamle beskeder er stoppet",
+      "progress": "{done} af {total} chats",
+      "counts": "{contacts} kontakter og {messages} beskeder importeret",
+      "sessionExpired": "TikTok accepterer ikke længere kontoens login. Scan QR-koden igen, og synkroniser derefter igen.",
+      "status": {
+        "waiting": "Venter på, at kontoen forbinder",
+        "listing": "Læser chatlisten",
+        "running": "Importerer beskeder",
+        "succeeded": "Færdig",
+        "partial": "Færdig, nogle chats fejlede",
+        "failed": "Mislykkedes"
+      }
+    }
+  },
   "telegram": {
     "description": "Denne integration lets du opret Telegram bots.",
     "title": "Telegram"
@@ -6585,7 +7477,109 @@
     "title": "Bruger Persistent Menus"
   },
   "webhooks": {
-    "title": "Webhooks"
+    "title": "Webhooks",
+    "list": {
+      "inboxes": "Indbakker",
+      "allInboxes": "Alle indbakker (automatisk)",
+      "inboxCount": "{count, plural, one {# indbakke} other {# indbakker}}"
+    },
+    "messages": {
+      "title": "Beskeder",
+      "group": "Samtaler",
+      "events": {
+        "label": "Hændelser",
+        "placeholder": "Vælg hændelser",
+        "required": "Vælg mindst én hændelse.",
+        "received": "Besked modtaget",
+        "sent": "Besked sendt",
+        "read": "Besked læst",
+        "failed": "Besked mislykkedes"
+      },
+      "inboxes": {
+        "label": "Indbakker",
+        "all": "Alle indbakker",
+        "allHint": "Omfatter indbakker, du forbinder senere.",
+        "selected": "Kun valgte indbakker",
+        "selectedHint": "Indbakker, du forbinder senere, er ikke med.",
+        "placeholder": "Vælg indbakker",
+        "required": "Vælg mindst én indbakke.",
+        "removed": "Fjernet indbakke"
+      },
+      "summary": {
+        "all": "Sender {events} fra alle indbakker, også dem du forbinder senere.",
+        "selected": "{count, plural, one {Sender {events} fra 1 valgt indbakke.} other {Sender {events} fra # valgte indbakker.}}"
+      },
+      "receipts": {
+        "read": {
+          "some": "Læst-hændelser sendes kun for kanaler, der rapporterer læsninger: {channels}.",
+          "none": "Ingen af disse indbakkers kanaler rapporterer læsninger, så der sendes ingen læst-hændelser."
+        },
+        "failed": {
+          "some": "Fejl, som en kanal rapporterer efter afsendelse, kommer fra: {channels}. Afsendelser, der afvises med det samme, rapporteres for alle indbakker.",
+          "none": "Afsendelser, der afvises med det samme, rapporteres. Ingen af disse kanaler rapporterer fejl senere."
+        }
+      }
+    },
+    "security": {
+      "title": "Signeringshemmelighed",
+      "description": "Hver levering signeres med denne hemmelighed, så din server kan kontrollere, at den virkelig kommer fra os.",
+      "reveal": "Vis hemmelighed",
+      "hide": "Skjul hemmelighed",
+      "rotate": "Roter hemmelighed",
+      "rotateTitle": "Roter signeringshemmeligheden?",
+      "rotateBody": "Der oprettes en ny hemmelighed nu. Den nuværende hemmelighed virker i 24 timer endnu, så du har tid til at opdatere din server. Derefter signeres leveringer kun med den nye hemmelighed.",
+      "rotateConfirm": "Roter hemmelighed",
+      "rotated": "Ny signeringshemmelighed oprettet. Den forrige virker i 24 timer.",
+      "rotateFailed": "Signeringshemmeligheden kunne ikke roteres.",
+      "rotateGraceActive": "Den forrige signeringshemmelighed er stadig gyldig, så den kan ikke roteres igen endnu. Du kan rotere den igen efter {date}.",
+      "revealFailed": "Signeringshemmeligheden kunne ikke indlæses.",
+      "helpLabel": "Om signeringshemmeligheden",
+      "help": "<h>Hvad bruges signeringshemmeligheden til?</h><p>Den lader din server bekræfte, at en anmodning virkelig kommer fra os og ikke er forfalsket eller ændret.</p><h>Sådan verificerer du en anmodning</h><ol><li>Læs headerne <code>webhook-id</code>, <code>webhook-timestamp</code> og <code>webhook-signature</code>.</li><li>Beregn HMAC-SHA256 af <code>webhook-id.webhook-timestamp.body</code> med denne hemmelighed (fjern <code>whsec_</code>, og base64-dekod den), og base64-kod resultatet.</li><li>Headeren <code>webhook-signature</code> ser sådan ud: <code>v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=</code>. <code>v1</code> er signaturversionen, og delen efter kommaet er signaturen. Hvis den er lig med dit resultat fra trin 2, er anmodningen ægte; ellers skal du ignorere den. Mens en hemmelighed roteres, indeholder headeren to signaturer adskilt af et mellemrum: Ét match er nok.</li></ol>",
+      "adminOnly": "Kun workspace-administratorer kan se eller rotere signeringshemmeligheden."
+    },
+    "status": {
+      "disabledTitle": "Leveringer er slået fra",
+      "disabledBody": "Dit endpoint svarede HTTP 410 (Gone), så leveringerne blev slået fra. Hændelser registreres stadig. Ret eller udskift URL'en, og genoptag derefter.",
+      "pausedTitle": "Leveringer er sat på pause",
+      "pausedBody": "Dit endpoint blev ved med at fejle, så leveringerne er sat på pause indtil {time}. Hændelser registreres stadig og sendes, når leveringerne genoptages.",
+      "resumed": "Leveringer genoptaget.",
+      "resumeFailed": "Leveringerne kunne ikke genoptages."
+    },
+    "history": {
+      "filterStatus": "Filtrer efter status",
+      "filterEvent": "Filtrer efter hændelse",
+      "allStatuses": "Alle statusser",
+      "allEvents": "Alle hændelser",
+      "retention": "Viser de seneste 3 dage.",
+      "adminOnlyHint": "Kun workspace-administratorer kan se, hvad der blev sendt, og sende det igen.",
+      "empty": "Ingen leveringer endnu.",
+      "emptyHint": "Leveringer vises her, når en beskedhændelse matcher denne webhook.",
+      "error": "Leveringerne kunne ikke indlæses.",
+      "attempts": "{count, plural, one {# forsøg} other {# forsøg}}",
+      "lastError": "Seneste fejl",
+      "responseStatus": "Dit endpoint svarede med HTTP {status}.",
+      "payload": "Hvad der blev sendt",
+      "payloadError": "Det, der blev sendt, kunne ikke indlæses.",
+      "resent": "Levering sat i kø til at blive sendt igen.",
+      "resendFailed": "Leveringen kunne ikke sendes igen. Webhooken kan være slået fra, eller der venter allerede en kopi.",
+      "status": {
+        "pending": "Venter",
+        "processing": "Sender",
+        "succeeded": "Leveret",
+        "failed": "Mislykkedes",
+        "skipped": "Sprunget over"
+      },
+      "title": "Leveringshistorik",
+      "description": "Hvad der blev sendt til denne webhook de seneste 3 dage.",
+      "back": "Tilbage til webhook",
+      "resendErrors": {
+        "webhookDeliveryInProgress": "Denne levering sendes stadig. Vent til den er færdig, og send den derefter igen.",
+        "webhookUnavailable": "Denne webhook er slået fra, deaktiveret eller slettet. Slå den til eller genoptag den, og send derefter igen.",
+        "webhookDeliveryAlreadyQueued": "En kopi af denne levering venter allerede på at blive sendt.",
+        "notFound": "Denne levering er ikke længere tilgængelig. Leveringer gemmes i 3 dage."
+      }
+    },
+    "editorDescription": "Vælg, hvilke hændelser der sendes, og hvorhen. Hver levering er signeret."
   },
   "reflinks": {
     "title": "Indgangslinks",
@@ -7287,7 +8281,8 @@
     "deepseek": "DeepSeek",
     "muse": "Muse",
     "openrouter": "OpenRouter",
-    "openaiCompatible": "OpenAI Compatible"
+    "openaiCompatible": "OpenAI Compatible",
+    "aiPlatform": "AI Platform"
   },
   "smtp": {
     "setting": {
@@ -8537,7 +9532,11 @@
       "ownerEmail": "Owner email",
       "memberEmails": "Member emails",
       "membersHint": "Hvert medlem får de tilladelser, der er valgt nedenfor. Nye e-mails får tilsendt en midlertidig adgangskode.",
-      "createdSummary": "Workspace oprettet til {ownerEmail} — {memberCount} medlem(mer) tilføjet, {newAccountCount} ny(e) konto(er) har fået tilsendt en midlertidig adgangskode."
+      "createdSummary": "Workspace oprettet til {ownerEmail} — {memberCount} medlem(mer) tilføjet, {newAccountCount} ny(e) konto(er) har fået tilsendt en midlertidig adgangskode.",
+      "deleteDescription": "Alle kontakter, indstillinger og data i dette arbejdsområde slettes permanent cirka 24 timer efter, at du bekræfter. Du kan fortryde, indtil sletningen begynder. Pladsen til arbejdsområdet i ejerens abonnement frigives først, når sletningen er færdig, efter cirka 24 timer.",
+      "ownerDeletionPending": "Ejeren af dette arbejdsområde har bedt om at få slettet sin konto, så sletningen af arbejdsområdet kan ikke fortrydes separat.",
+      "deletionRequestFailed": "Anmodningen kunne ikke gennemføres. Prøv igen.",
+      "deleteConfirmHint": "Skriv <code>{name}</code> for at bekræfte."
     },
     "admins": {
       "title": "Platform administrators",
@@ -8766,7 +9765,8 @@
     "description": "Markér en funktion for at skjule den for arbejdsområder i denne tenant.",
     "hint": "Lad alle funktioner være umarkerede for at vise dem alle.",
     "hiddenByPlatform": "Skjult af platformsadministratoren — du kan ikke genaktivere denne funktion.",
-    "metaAds": "Meta Ads"
+    "metaAds": "Meta Ads",
+    "tiktokAds": "TikTok Ads"
   },
   "platformDefaultTemplate": {
     "title": "Standardskabelon",
@@ -8835,11 +9835,14 @@
     "portalWorkspaces": "Arbejdsområder",
     "portalPlans": "Plans",
     "portalBilling": "Faktureringsopsætning",
+    "portalCustomers": "Kunder",
+    "portalUnappliedPayments": "Uanvendte betalinger",
     "portalTopUpPacks": "Opladningspakker",
     "portalUsage": "Usage",
     "portalCustomDomain": "Brugerdefineret Domain",
     "portalPaymentProcessor": "Payment Processor",
     "portalSmtp": "SMTP Indstillinger",
+    "portalResellerApi": "Forhandler-API",
     "portalPricingPage": "Pricing",
     "billingGroup": "Billing",
     "settingsGroup": "Settings",
@@ -8872,7 +9875,8 @@
       "connectLinks": "Administrere forbindelseslinks",
       "rename": "Omdøbe arbejdsområder",
       "delete": "Slette arbejdsområder",
-      "workspaceData": "Få adgang til arbejdsområdets data (indbakke, kontakter, flows…)"
+      "workspaceData": "Få adgang til arbejdsområdets data (indbakke, kontakter, flows…)",
+      "aiCreditUsage": "Read personal AI credit balance and usage"
     }
   },
   "connectLinkDialog": {
@@ -8918,7 +9922,12 @@
     "errorDuplicated": "Denne konto er allerede forbundet til workspacet.",
     "errorUnavailable": "Dette link kan ikke længere bruges. Bed den person, der sendte det, om et nyt.",
     "errorProviderRejected": "Udbyderen accepterede ikke denne konto. Prøv en anden konto, eller bed om et nyt link.",
-    "errorInternal": "Noget gik galt hos os. Prøv igen om lidt."
+    "errorInternal": "Noget gik galt hos os. Prøv igen om lidt.",
+    "autoConnectDescription": "Din konto forbindes. Siden opdateres automatisk.",
+    "noSelectableTarget": "Ingen af disse konti kan forbindes med dette link.",
+    "targetConnectedHere": "Allerede forbundet til dette arbejdsområde",
+    "targetConnectedElsewhere": "Allerede knyttet til et andet arbejdsområde",
+    "targetUnavailable": "Denne konto kan ikke forbindes"
   },
   "connectSessionPage": {
     "metadataTitle": "Connecting…",
@@ -9353,7 +10362,7 @@
   },
   "contactAdReferrals": {
     "title": "Annoncehistorik",
-    "empty": "Der er endnu ikke registreret annonceklik for denne kontakt."
+    "empty": "Denne kontakt har endnu ikke klikket på nogen annonce."
   },
   "contactTouchpoints": {
     "title": "Tilmeldt via",
@@ -9383,10 +10392,10 @@
   },
   "adsReferralStats": {
     "title": "Kontakter pr. annonce",
-    "description": "Kontakter, som hver annonce har nået, og de konverteringer, der tilskrives dens klik. Klik tælles, siden sporingen begyndte.",
+    "description": "Kontakter og konverteringer tilskrevet hver annonce siden sporingen begyndte.",
     "ad": "Annonce",
     "contacts": "Kontakter",
-    "firstTouch": "Første berøring",
+    "firstTouch": "Første klik",
     "leads": "Leads",
     "purchases": "Køb",
     "revenue": "Omsætning",
@@ -10954,11 +11963,11 @@
       "cleared": "Testkoden er fjernet. Fremtidige hændelser sendes uden den.",
       "send": "Send testhændelse",
       "sent": "Testhændelse sendt. Den vises under Test events i Events Manager inden for et minut.",
-      "sendHint": "Sender én eksempel-Purchase (100 USD) til et messaging-id, du indtaster. Ingen gemt kontakt bruges.",
+      "sendHint": "Sender én eksempelbegivenhed af typen ViewContent til et beskeds-id, du indtaster. Ingen gemt kontakt bruges.",
       "activeNotice": "Testtilstand er slået til. Meta bruger stadig disse hændelser. Slå den fra efter testen.",
       "openTestEvents": "Åbn Test events",
       "dialogTitle": "Send testhændelse",
-      "dialogDescription": "Sender et eksempel på et køb (100 USD) til Meta. Det vises under Testhændelser, og Meta kan bruge det.",
+      "dialogDescription": "Sender en eksempelbegivenhed af typen ViewContent til Meta. Den vises i Testbegivenheder, og Meta tæller den med i rapporter.",
       "messagingIdLabel": {
         "messenger": "Kontakt-id (page_scoped_user_id)",
         "instagram": "Kontakt-id (ig_sid)",
@@ -10997,7 +12006,7 @@
       "orderIdLabel": "Ordre-ID (Order ID)",
       "identifierLabel": "E-mail eller telefon",
       "currencyLabel": "Valuta",
-      "testMode": "Testtilstand er slået til: begivenheder går til Events Manager → Testbegivenheder, ikke til dine annoncer.",
+      "testMode": "Testtilstand er slået til: begivenheder vises også i Events Manager → Testbegivenheder. Meta tæller dem stadig med i rapporter og annoncer.",
       "noPermission": "Bed en administrator af arbejdsområdet om tilladelsen Konverteringer for at sende signaler.",
       "loadFailed": "Kunne ikke indlæse status for Conversions API.",
       "sendFailed": "Signalet kunne ikke sendes. Prøv igen.",
@@ -11706,7 +12715,7 @@
       "dailyBudget": {
         "label": "Dagligt budget",
         "placeholder": "f.eks. 2000",
-        "description": "Angiv beløbet i din annoncekontos mindste valutaenhed (f.eks. cent for USD)."
+        "description": "I valutaens mindste enhed: dong for VND (50000 = 50.000 ₫), cent for USD (1000 = 10 USD)."
       },
       "countries": {
         "label": "Lande"
@@ -11837,6 +12846,44 @@
       "refresh": "Opdater",
       "whatsappPageRequiredNote": "Click-to-WhatsApp-annoncer kræver stadig en tilknyttet Facebook-side (et Meta-krav) — du vælger den, når du opretter en annonce.",
       "emptyDashboardNote": "Annoncer oprettet her vises automatisk i annonceoversigten og statistikken."
+    },
+    "partnership": {
+      "cta": "Partnerskabsannonce",
+      "title": "Partnerskabsannonce",
+      "description": "Vælg en skabers opslag, der tagger dit brand, for at køre det som annonce. Annoncen oprettes slået fra og kører først, når du slår den til.",
+      "postsLabel": "Skaberopslag",
+      "emptyTitle": "Ingen opslag endnu",
+      "emptyHint": "Opslag vises her, når en skaber tagger din Instagram-konto som betalt partner eller inviterer dig til at samarbejde og tillader annoncer på opslaget.",
+      "viewPost": "Se opslag",
+      "ready": "Klar til annoncer",
+      "notReady": "Ikke tilgængelig til annoncer",
+      "reasons": {
+        "pending": "Skaberen har endnu ikke godkendt annoncer for dette opslag.",
+        "revoked": "Skaberen har trukket tilladelsen til annoncer for dette opslag tilbage.",
+        "other": "Meta tillader endnu ikke annoncer med dette opslag.",
+        "copyrightedMusic": "Opslaget har ophavsretligt beskyttet musik og kan derfor ikke køre som annonce."
+      },
+      "loadMore": "Indlæs flere",
+      "loadFailed": "Skaberopslag kunne ikke indlæses.",
+      "businessMissing": "Denne annoncekonto er ikke i en Meta Business Manager og kan derfor ikke køre partnerskabsannoncer. Vælg en anden annoncekonto.",
+      "postRequired": "Vælg først et opslag.",
+      "validation": {
+        "adAccountRequired": "Vælg en annoncekonto.",
+        "nameRequired": "Indtast et navn til annoncen.",
+        "nameTooLong": "Brug højst 120 tegn.",
+        "budgetRequired": "Indtast et budget over 0.",
+        "countriesRequired": "Vælg mindst ét land.",
+        "budgetDecimals": "For mange decimaler til {currency}."
+      },
+      "createDraft": "Opret annonce",
+      "created": "Partnerskabsannoncen er oprettet. Den er slået fra og kører først, når du slår den til.",
+      "lookup": {
+        "placeholder": "Opslagslink eller annoncekode",
+        "find": "Find",
+        "invalid": "Indtast et Instagram-opslagslink eller en annoncekode.",
+        "notFound": "Intet opslag fundet. Tjek linket eller koden, og sørg for, at skaberen tillader annoncer på det."
+      },
+      "defaultName": "Partnerskab @{creator} {date}"
     },
     "insights": {
       "title": "Ydeevne",
@@ -14649,6 +15696,13 @@
     "previewLabel": "Forhåndsvisning af temafarve",
     "previewPlaceholder": "Tagnavn"
   },
+  "tagPosition": {
+    "column": "Nr.",
+    "label": "Visningsrækkefølge",
+    "placeholder": "Ikke angivet",
+    "hint": "Tags med et nummer vises først i denne rækkefølge. Lad feltet stå tomt for at vise tagget efter dem (farvede tags først).",
+    "invalid": "Angiv et helt tal fra 1 til {max}, eller lad feltet stå tomt."
+  },
   "composerTags": {
     "title": "Tags",
     "searchLabel": "Søg efter tags",
@@ -15822,8 +16876,7 @@
       "failed": "{kind, select, video {Kan ikke læse denne video} other {Kan ikke læse dette billede}}",
       "retry": "Prøv igen",
       "uploadAnother": "{kind, select, video {Upload en anden video} other {Upload et andet billede}}",
-      "publishWait": "{kind, select, video {Vent, til videoen er optimeret} other {Vent, til billedet er optimeret}}",
-      "scheduleHint": "{kind, select, video {Opslaget udgives, når videoen er optimeret} other {Opslaget udgives, når billedet er optimeret}}"
+      "originalHint": "{kind, select, video {Optimeres stadig: er den ikke klar, når opslaget udgives, udgives den originale video} other {Optimeres stadig: er det ikke klar, når opslaget udgives, udgives det originale billede}}"
     },
     "changedElsewhere": {
       "title": "Opslaget er ændret et andet sted",
@@ -15849,7 +16902,10 @@
     "removedOn": "Fjernet {time}",
     "dueOn": "Planlagt {time}",
     "viewOnNetwork": "Se på {network}",
-    "settingsTitle": "Opslagets indstillinger"
+    "settingsTitle": "Opslagets indstillinger",
+    "backToSharedTitle": "Brug det fælles indhold igen?",
+    "backToSharedBody": "Kanalens egen tekst og filer fjernes, og den udgiver det fælles indhold. Slår du tilpasning til igen, starter den fra det fælles indhold.",
+    "backToSharedConfirm": "Brug det fælles indhold"
   },
   "postCommentVariables": {
     "group": "Opslagskommentar",
@@ -16970,6 +18026,14 @@
       "notFound": "Dette opslag er ikke på din opslagsliste endnu.",
       "error": "Opslaget kunne ikke slås op."
     },
+    "inboxShortcut": {
+      "label": "Filtrer samtaler fra denne indbakke",
+      "alreadyApplied": "Der filtreres allerede efter denne indbakke.",
+      "limitReached": "Indbakkefilteret er fuldt ({max} indbakker).",
+      "confirmTitle": "Føj denne indbakke til filteret?",
+      "confirmDescription": "Indbakkefilteret har allerede andre indbakker ({count}). {name} tilføjes, og de valgte indbakker bliver i filteret.",
+      "confirm": "Føj til filter"
+    },
     "empty": "Ingen samtaler",
     "invalid": "Disse filtre kan ikke anvendes.",
     "invalidFilter": "Filteret \"{filter}\" henviser til noget, der ikke længere findes.",
@@ -17262,7 +18326,7 @@
       },
       "step1": {
         "title": "Hvad vil du slå op om?",
-        "description": "Vælg en idé. AI foreslår ud fra din side, tidligere opslag, produkter og kundespørgsmål.",
+        "description": "Vælg en idé. AI foreslår ud fra din side, tidligere opslag og kundespørgsmål.",
         "more": "Se andre idéer",
         "haveOwn": "Har du allerede noget?",
         "ownIdea": "Min idé",
@@ -17295,7 +18359,10 @@
         "doneEditing": "Færdig",
         "replaceTitle": "Brug en anden indledning?",
         "replaceDescription": "Opslaget skrives igen ud fra denne indledning, og dine ændringer går tabt.",
-        "replaceConfirm": "Skriv igen"
+        "replaceConfirm": "Skriv igen",
+        "askLabel": "Bed AI om at ændre opslaget",
+        "askPlaceholder": "For eksempel: gør det længere, tilføj åbningstiderne",
+        "ask": "Spørg AI"
       },
       "step3": {
         "title": "Vælg billedet",
@@ -17476,7 +18543,6 @@
       "voice": "Oplæsning",
       "voiceHint": "Læser hver sætning højt",
       "noVoiceAi": "Ingen tale-AI er forbundet, så videoen har ingen lyd. Forbind OpenAI eller ElevenLabs for at tilføje en stemme.",
-      "unavailable": "Videoer kan ikke laves på denne server endnu. Upload din egen video.",
       "render": "Lav video",
       "drawsMissing": "AI'en tegner et billede til hver scene uden billede.",
       "dialogTitle": "Lav en video af dette opslag",
@@ -17726,7 +18792,6 @@
       "topicLabel": "Hvad skal der skrives om",
       "topicPlaceholder": "For eksempel: tips til at brygge kaffe derhjemme",
       "topicIdeas": {
-        "product": "Præsenter et produkt",
         "questions": "Besvar et spørgsmål, kunder ofte stiller",
         "behindScenes": "Bag kulisserne"
       },
@@ -17743,7 +18808,7 @@
       "datesCount": "{count} af {max} datoer valgt",
       "datesRemove": "Fjern {date}",
       "imageTitle": "Billede til hvert opslag",
-      "imageNote": "Et produktfoto, hvis der er et, ellers tegner AI et.",
+      "imageNote": "AI tegner et billede til hvert opslag.",
       "leadNote": "AI er færdig med at skrive 1 dag før udgivelsestidspunktet og giver dig besked. Hvis du ikke har godkendt det inden da, bliver opslaget ikke udgivet.",
       "cost": "Omkring {count} AI-skrivekald og op til {count} AI-tegnede billeder om måneden, betalt via din AI-konto.",
       "costTotal": "Omkring {count} AI-skrivekald og op til {count} AI-tegnede billeder i alt, betalt via din AI-konto.",
@@ -17851,6 +18916,388 @@
       "hint": "AI skriver opslaget, slides og video på dette sprog."
     }
   },
+  "aiPlatform": {
+    "callBilling": "Hvert vellykket AI-kald kan koste kreditter. En handling kan udløse flere kald.",
+    "feedBilling": "Planlagte feeds med AI til opslag kan koste kreditter pr. indlæg og netværk, også for testkladder.",
+    "imageCount": "Billeder der skal oprettes: {count}",
+    "speechEstimate": "Oplæsning af {count} scener: ca. {price} kreditter. Færdige scener afregnes også ved senere fejl.",
+    "voiceCreditsExhausted": "Videoen er uden lyd, fordi AI-kreditterne er brugt.",
+    "title": "AI Platform",
+    "description": "AI-nøgler, modeller og kostpriser, som ChatbotX-arbejdsområder bruger via AI Platform, samt avancen.",
+    "resellerDescription": "AI-nøgler, modeller og kostpriser, som dine kunders arbejdsområder bruger via AI Platform, samt din avance.",
+    "tabs": {
+      "providers": "Udbydere og priser",
+      "transactions": "Transaktioner"
+    },
+    "transactions": {
+      "history": "Daglig historik",
+      "settled": "Afregnet",
+      "paid": "Betalt",
+      "feature": "Funktion",
+      "id": "Transaktions-id",
+      "viewSummary": "Vis oversigt",
+      "cost": "Anslået pris (USD)",
+      "unknownCost": "Kald med ukendt pris: {count}",
+      "notFound": "Transaktionen blev ikke fundet.",
+      "failure": "Fejlårsag",
+      "keyOwner": "Nøgleejer",
+      "responseModel": "Svarmodel",
+      "providerOutcome": "Udbyderens resultat",
+      "businessOutcome": "Handlingens resultat",
+      "finish": "Årsag til afslutning",
+      "audio": "Lyd (ms)",
+      "cacheRead": "Tokens læst fra cache",
+      "cacheWrite": "Tokens skrevet til cache",
+      "runId": "Kørsels-id",
+      "step": "Trinindeks",
+      "attempt": "Forsøg",
+      "jobId": "Job-id",
+      "conversationId": "Samtale-id",
+      "outcomes": {
+        "interrupted": "Afbrudt",
+        "filtered": "Indhold filtreret",
+        "empty": "Tomt svar",
+        "operationFailed": "Handlingen mislykkedes",
+        "sendFailed": "Levering mislykkedes",
+        "notStored": "Resultat ikke gemt",
+        "invalidVector": "Ugyldige vektordimensioner",
+        "settlementFailed": "Afregning mislykkedes",
+        "missingUsage": "Manglende forbrugsdata",
+        "numericOverflow": "Beløbet overskrider lagringsgrænsen",
+        "evidenceUnavailable": "Faktureringsgrundlag mangler",
+        "job": "Baggrundsjob",
+        "timeout": "Tidsgrænse overskredet",
+        "stored": "Resultat gemt"
+      },
+      "requestId": "Udbyderens anmodnings-id"
+    },
+    "markup": {
+      "title": "Avance",
+      "description": "Lægges oven i hver models kostpris. 1 kredit = 0,001 USD.",
+      "label": "Avance (%)",
+      "invalid": "Angiv en procentdel fra 0 til 1000 med højst 2 decimaler.",
+      "example": "En kunde bruger <strong>{cost}</strong> i kostpris → opkræves <strong>{charged}</strong> = <strong>{credits} kreditter</strong>",
+      "appliesNext": "Gemning gælder fra næste AI-kald. Tidligere forbrug genprisfastsættes ikke.",
+      "current": "Nuværende: {percent}",
+      "margin": "Bruttoavance: <strong>{margin}</strong> pr. {cost}"
+    },
+    "provider": {
+      "active": "Aktiv",
+      "keySaved": "Nøgle gemt",
+      "noKey": "Ingen nøgle",
+      "setKey": "Angiv nøgle",
+      "replaceKey": "Erstat nøgle",
+      "removeKey": "Fjern nøgle",
+      "setActive": "Brug denne udbyder",
+      "activated": "{provider} er nu den aktive udbyder.",
+      "activeHint": "Arbejdsområder på AI Platform bruger denne udbyder.",
+      "keyHidden": "En gemt nøgle opbevares krypteret og vises aldrig.",
+      "keyDialogTitle": "{provider} API-nøgle",
+      "listTitle": "Udbydere",
+      "statusActive": "Aktiv",
+      "statusHasKey": "Nøgle gemt",
+      "statusEmpty": "Ingen nøgle",
+      "updatedOn": "Sidst gemt {date}",
+      "keyAndModels": "Nøgle gemt · {enabled}/{total} modeller aktiveret",
+      "noKeyNoticeTitle": "{provider} har ingen nøgle endnu",
+      "noKeyNotice": "Du kan allerede vælge modeller og angive priser, de bliver gemt. Udbyderen kan ikke køre, før du tilføjer dens API-nøgle.",
+      "removeKeyTitle": "Fjern den aktive nøgle for {provider}?",
+      "removeKeyDescription": "Det deaktiverer {provider}. Berørte arbejdsområder mister adgang til AI Platform, indtil du aktiverer en udbyder. Modeller, priser og standardvalg bevares."
+    },
+    "models": {
+      "model": "Model",
+      "enabled": "Til",
+      "credits": "Salgspris (kreditter)",
+      "inputPer1M": "Input / 1M",
+      "outputPer1M": "Output / 1M",
+      "perCall": "Pr. kald",
+      "save": "Gem modeller",
+      "saveFailed": "Modellerne kunne ikke gemmes.",
+      "invalidPrice": "Angiv gyldige USD-priser (højst 6 decimaler) for {model}.",
+      "creditToken": "{input} input / {output} output pr. 1M tokens",
+      "creditEmbedding": "{input} pr. 1M tokens",
+      "creditPerCall": "{perCall} pr. kald",
+      "typeImage": "Billede",
+      "filterAll": "Alle",
+      "filterLabel": "Modeltype",
+      "onlyEnabled": "Kun aktiverede modeller",
+      "emptyFilter": "Ingen modeller matcher dette filter.",
+      "issuesTitle": "Kræver opmærksomhed",
+      "noChatModel": "Denne udbyder kører, men ingen chatmodel er aktiveret: AI-agenter og AI-trin vil fejle.",
+      "unsavedChanges": "{count, plural, one {# ikke-gemt ændring} other {# ikke-gemte ændringer}}",
+      "noChanges": "Ingen ikke-gemte ændringer",
+      "typeStt": "STT",
+      "typeTts": "TTS",
+      "groups": {
+        "chat": "Chat",
+        "embedding": "Embedding",
+        "image": "Billeder",
+        "speech": "Tale"
+      },
+      "groupWithUnit": "{group} · {unit}",
+      "unitPer1M": "USD / 1M tokens",
+      "billingUnit": "Faktureringsenhed",
+      "unitPerMinute": "USD / min",
+      "unitPerCall": "USD / kald",
+      "searchPlaceholder": "Søg modeller, fx gpt-5",
+      "costIn": "Input",
+      "costOut": "Output",
+      "exampleCall": "Kald → Credits",
+      "exampleCallHint": "{input} ind + {output} ud tokens",
+      "defaultColumn": "Standard for",
+      "off": "Slået fra",
+      "notPriced": "Kan ikke prissættes endnu",
+      "unusable": "Kan ikke bruges",
+      "exampleCredits": "{credits} kreditter",
+      "enterPrice": "angiv pris",
+      "discard": "Kassér ændringer",
+      "saveBarErrors": "{count, plural, one {# fejl} other {# fejl}}: {model} er aktiveret uden kostpris",
+      "setDefault": "Sæt {model} som standardmodel for {capability}",
+      "optionalPrice": "valgfri",
+      "providerCost": "Pris · Udbyder (USD)",
+      "providerCostHint": "Priser før tillæg pr. million tokens, kald eller minut.",
+      "versionOrder": "Den første aktive model pr. funktion er standard. Sortér med pilene.",
+      "sellInput": "Pris · Input",
+      "sellOutput": "Pris · Output",
+      "exampleInputUsd": "Input · {tokens} tokens · {price}",
+      "exampleOutputUsd": "Output · {tokens} tokens · {price}",
+      "exampleTotalUsd": "Σ {price}",
+      "remove": "Fjern",
+      "removeModel": "Fjern {model}?",
+      "restoreModel": "Gendan {model}",
+      "removeHint": "Når du gemmer, fjernes model og pris. Du kan tilføje den igen.",
+      "editName": "Navn · {model}",
+      "editKey": "Nøgle · {model}",
+      "invalidIdentity": "Angiv gyldigt navn og nøgle. Tegn i nøglen · A–Z a–z 0–9 . - _ : /",
+      "embeddingKeyFixed": "Fast embeddingnøgle for at bevare indekset.",
+      "retirementDate": "Udløber · {date}",
+      "saveFirst": "Gem eller kassér ændringer, før du tilføjer modeller.",
+      "emptyTitle": "Ingen modeller",
+      "emptyHint": "Vælg et forslag eller tilføj manuelt.",
+      "moveUp": "↑ {model}",
+      "moveDown": "↓ {model}",
+      "suggest": "Forslag",
+      "suggestTitle": "Forslag",
+      "suggestDescription": "Modeller tilføjes deaktiveret i denne rækkefølge. Foreslåede standarder gælder fra første aktivering.",
+      "suggestNone": "Alle forslag er tilføjet.",
+      "suggestUse": "Funktioner",
+      "suggestAdded": "Tilføjet",
+      "suggestDefaultFor": "Standard · {capabilities}",
+      "suggestAdd": "{count, plural, =0 {Tilføj} one {Tilføj (#)} other {Tilføj (#)}}",
+      "suggestFailed": "Kunne ikke tilføje.",
+      "addModel": "Tilføj · Model",
+      "addTitle": "Tilføj · Model",
+      "addDescription": "Vælg et forslag eller tilføj manuelt. Tilføj kun embeddingmodeller via forslag.",
+      "addId": "Model ID",
+      "addIdHint": "Fast ID til flows, forbrug og priser.",
+      "addName": "Navn",
+      "addKey": "Nøgle · Udbyder",
+      "addKeyHint": "Redigerbart navn sendt til API’et.",
+      "addCapabilities": "Funktioner",
+      "addSubmit": "Tilføj · Model",
+      "addFailed": "Kunne ikke tilføje.",
+      "reload": "Kassér og genindlæs"
+    },
+    "capabilities": {
+      "chat": "Chat",
+      "imageInput": "Billedinput",
+      "fileInput": "Filinput",
+      "imageGenerate": "Billedgenerering",
+      "imageEdit": "Billedredigering",
+      "speechToText": "Tale til tekst",
+      "textToSpeech": "Tekst til tale",
+      "embedding": "Embedding"
+    },
+    "credits": {
+      "title": "AI-kreditter",
+      "limit": "Grænse",
+      "used": "Brugt",
+      "remaining": "Tilbage"
+    },
+    "workspace": {
+      "enableLabel": "Brug AI Platform",
+      "enableDescription": "Kør AI-agenter og AI-trin på platformens AI, betalt med AI-kreditter. Du behøver ikke din egen API-nøgle.",
+      "provider": "Udbyder",
+      "creditsDescription": "1 kredit = $0,001 AI-forbrug. Kreditter tilhører workspace-ejeren og deles af alle ejerens workspaces. AI stopper, når der ikke er flere.",
+      "models": "Tilgængelige modeller",
+      "capabilities": "Kan",
+      "price": "Pris (kreditter)",
+      "defaultHint": "Fremhævet: standardmodellen til den brug, valgt når en AI-agent eller et AI-trin har modellen sat til Standard.",
+      "autoReplyLabel": "AI Auto Svar",
+      "autoReplyDescription": "Alle agenter i arbejdsområdet prioriterer AI Platform. Uden et modelvalg bruges standardmodellen til chat."
+    },
+    "errors": {
+      "generic": "Noget gik galt. Prøv igen.",
+      "notConfigured": "AI Platform er ikke konfigureret.",
+      "credentialUnreadable": "Den gemte nøgle kan ikke læses. Gem den igen.",
+      "callReplayed": "Denne AI-anmodning er allerede behandlet.",
+      "platformBusy": "AI-platformen er optaget. Prøv igen om lidt.",
+      "requestTooLarge": "Denne anmodning overskrider modellens grænser.",
+      "creditsExhausted": "Ingen AI-kreditter tilbage.",
+      "capabilityUnavailable": "Den aktive udbyder tilbyder ikke dette.",
+      "modelNotInCatalog": "En model eller dens pristype er ugyldig for denne udbyder.",
+      "noChatModel": "Aktivér mindst én chatmodel, før du bruger denne udbyder.",
+      "keyNotFound": "Gem først en API-nøgle for denne udbyder.",
+      "tenantNotFound": "Tenant blev ikke fundet.",
+      "modelInUse": "Slå modellen fra, fjern standardvalg og gem før sletning.",
+      "configurationChanged": "Konfigurationen er ændret. Genindlæs og prøv igen."
+    },
+    "usage": {
+      "from": "Fra",
+      "to": "Til",
+      "workspaceId": "Workspace-ID",
+      "empty": "Intet forbrug i denne periode.",
+      "day": "Dag",
+      "account": "Konto",
+      "workspace": "Workspace",
+      "calls": "Kald",
+      "inputTokens": "Input-tokens",
+      "outputTokens": "Output-tokens",
+      "cost": "Omkostning (USD)",
+      "credits": "Credits",
+      "deletedAccount": "Slettet konto",
+      "deletedWorkspace": "Slettet workspace",
+      "loadMore": "Indlæs flere",
+      "provider": "Udbyder",
+      "allProviders": "Alle udbydere",
+      "apply": "Anvend",
+      "clearFilters": "Ryd filtre",
+      "range7": "7 dage",
+      "range30": "30 dage",
+      "range90": "90 dage",
+      "rangeCustom": "Tilpasset",
+      "rangeLabel": "Datointerval",
+      "utcNote": "{from} – {to}, dage i UTC",
+      "margin": "Avance (USD)",
+      "kpi": {
+        "calls": "Kald",
+        "tokens": "Tokens",
+        "tokensHint": "{input} ind / {output} ud",
+        "cost": "Kostpris",
+        "credits": "Opkrævede kreditter",
+        "margin": "Bruttoavance"
+      }
+    },
+    "flow": {
+      "defaultModel": "Standard",
+      "defaultModelNamed": "Standard ({model})",
+      "tokenPrice": "{input} / {output} credits pr. 1 mio. tokens (input / output)",
+      "embeddingPrice": "{input} credits pr. 1 mio. tokens",
+      "perMinutePrice": "{price} Credits / min",
+      "perCallPrice": "{price} credits pr. kald",
+      "modelDescription": "Standard bruger den model, din platform valgte til dette. Priser i AI-credits (1 credit = 0,001 $).",
+      "warnings": {
+        "workspaceDisabled": "AI Platform er slået fra for dette workspace. Dette trin fejler.",
+        "notAvailable": "AI Platform er ikke tilgængelig for dette workspace. Dette trin fejler.",
+        "capabilityUnavailable": "Den nuværende AI-udbyder kan ikke dette. Trinnet fejler uden at trække credits.",
+        "modelNotEnabled": "Den valgte model er ikke længere slået til. Standardmodellen bruges."
+      },
+      "imageSize": {
+        "square": "Kvadratisk (1:1)",
+        "landscape": "Liggende (3:2)",
+        "portrait": "Stående (2:3)",
+        "description": "Gælder for den AI-udbyder, platformen bruger."
+      }
+    },
+    "agent": {
+      "use": "Brug AI Platform",
+      "description": "Svar først med platformens AI, betalt med ejerens AI-credits. Når credits er brugt op eller AI Platform er slået fra, bruger agenten den næste model.",
+      "warnings": {
+        "workspaceDisabled": "AI Platform er slået fra for dette workspace. Agenten springer den over og bruger den næste model.",
+        "notAvailable": "AI Platform er ikke tilgængelig for dette workspace. Agenten springer den over og bruger den næste model.",
+        "capabilityUnavailable": "Den nuværende AI-udbyder kan ikke chatte. Agenten springer den over og bruger den næste model.",
+        "modelNotEnabled": "Den valgte model er ikke længere slået til. Standardmodellen bruges."
+      }
+    },
+    "header": {
+      "scopePlatform": "ChatbotX",
+      "scopeReseller": "Forhandler",
+      "scopeResellerNamed": "Forhandler: {name}",
+      "runningProvider": "Kører: {provider}",
+      "noRunningProvider": "Ingen aktiv udbyder"
+    },
+    "deactivateDialog": {
+      "title": "Deaktiver {provider}?",
+      "description": "Nye AI Platform-anmodninger vil ikke være tilgængelige, før en udbyder aktiveres igen. Den gemte nøgle, modellerne og priserne bevares."
+    },
+    "switchDialog": {
+      "title": "Skift til {provider}?",
+      "description": "Arbejdsområder på AI Platform skifter straks fra {from} til {to}.",
+      "descriptionFirst": "Arbejdsområder på AI Platform begynder straks at bruge {provider}.",
+      "filesWarning": "AI-filer, der er indlejret med den nuværende udbyder, skal behandles igen, hvilket bruger dine kunders AI-kreditter.",
+      "confirm": "Skift til {provider}"
+    },
+    "summary": {
+      "runningProvider": "Aktiv udbyder",
+      "keySavedOn": "Nøgle gemt {date}",
+      "markup": "Avance",
+      "enabledModels": "Aktiverede modeller",
+      "enabledOf": "af {total} hos den aktive udbyder",
+      "needsAttention": "Kræver opmærksomhed",
+      "allGood": "Alt er sat op",
+      "typeCount": "{type} {count}",
+      "modelCount": "{count, plural, one {# model} other {# modeller}}",
+      "missingPriceHint": "Aktiveret uden kostpris",
+      "noRunningHint": "Ingen udbyder kører",
+      "noChatHint": "Den aktive udbyder har ingen chatmodel",
+      "markupExample": "{cost} kostpris → {credits} kreditter"
+    },
+    "rules": {
+      "title": "Prisregler",
+      "noPriceNoUse": "En model uden kostpris kan ikke bruges. Den behandles aldrig som gratis.",
+      "needChat": "Mindst én chatmodel skal være aktiveret.",
+      "cachedTokens": "Cachede tokens afregnes til inputprisen.",
+      "costOnly": "Administratorer angiver kun kostprisen (felter med kant). Salgspris og kreditter beregnes."
+    },
+    "priceSuggestions": {
+      "trigger": "Hent priser",
+      "title": "Pris · Udbyder",
+      "description": "Vælg priser og gem modellerne.",
+      "loadFailed": "Hentning mislykkedes. Uændrede priser. Prøv igen.",
+      "loading": "Hent priser…",
+      "source": "Kilde · {name}",
+      "officialPricing": "Officielle priser",
+      "fetchedAt": "Hentet {date}",
+      "select": "Anvend",
+      "currentPrice": "Aktuel (USD)",
+      "suggestedPrice": "Udbyder (USD)",
+      "selectModel": "Anvend · {model}",
+      "missing": "Pris mangler",
+      "changed": "Anden pris",
+      "same": "Uændret",
+      "unavailable": "—",
+      "tiered": "Grundpris. Tjek konteksttrin inden brug.",
+      "tokenPrice": "{input} / {output} · 1M tokens",
+      "embeddingPrice": "{input} / 1M tokens · Input",
+      "longContext": "Over 272K Input → Input ×2, Output ×1.5",
+      "flash": "Gemini 3.6 Flash SKU · Tjek model og pris. USD / 1M ≤ 2026-12-31: 0.75 / 3.75 → 1.50 / 7.50.",
+      "peak": "USD / 1M (Læsning / Input / Output) 0.003 / 0.15 / 0.60. Hverdage undtagen kinesiske helligdage 01–04, 06–10 UTC ×2.",
+      "cache": "Læsning ×0.1, Skrivning 5 min ×1.25, 1 h ×2.",
+      "minutePrice": "{price} / min (Skøn)",
+      "embeddingUsage": "Antal embedding-tokens mangler ved betalte kald.",
+      "imageUsage": "Billedoutput tælles ikke separat. Bekræft pris pr. kald ved fast størrelse og antal.",
+      "wrongUnit": "Faktureringsenheden understøttes ikke.",
+      "modelReview": "Tjek model og pris.",
+      "callPrice": "{price} / kald",
+      "apply": "Anvend ({count})",
+      "manual": "Pris / kald",
+      "manualHint": "Angiv fast pris pr. kald separat. Udbyderen bruger enhederne ovenfor.",
+      "rates": {
+        "input": "Input · {price} / 1M tokens",
+        "output": "Output · {price} / 1M tokens",
+        "imageInput": "Billede · Input · {price} / 1M tokens",
+        "imageOutput": "Billede · Output · {price} / 1M tokens",
+        "textInput": "Tekst · Input · {price} / 1M tokens",
+        "textOutput": "Tekst · Output · {price} / 1M tokens",
+        "audioInput": "Lyd · Input · {price} / 1M tokens",
+        "audioOutput": "Lyd · Output · {price} / 1M tokens",
+        "perMinute": "Skøn · {price} / min",
+        "per1MCharacters": "{price} / 1M tegn"
+      },
+      "tokenOrder": "Input / Output",
+      "sharedInputHint": "Ved tokenpris følger tekstinput den relevante billed- eller lydpris. Output har egen pris."
+    }
+  },
   "botPauseDuration": {
     "label": "Sæt botten på pause i",
     "presets": {
@@ -17869,5 +19316,138 @@
     "pausedIndefinitely": "Botten er sat på pause på ubestemt tid",
     "pause": "Sæt botten på pause",
     "invalidAmount": "Indtast et helt tal på mindst 1, i alt højst 365 dage."
+  },
+  "channelHealth": {
+    "tab": "Integrationsinfo",
+    "open": "Integrationsinfo",
+    "title": "Integrationsinfo",
+    "description": "Konto-, token- og webhook-status som rapporteret af kanalen.",
+    "refresh": "Opdater info",
+    "refreshing": "Opdaterer…",
+    "refreshed": "Kanalinfo opdateret",
+    "refreshFailed": "Kanalinfo kunne ikke opdateres",
+    "refreshHint": "Læser kontoen igen fra kanalen og opdaterer navnet. Adgangstokenet ændres ikke.",
+    "loadFailed": "Kanalstatus kunne ikke indlæses",
+    "checkedAt": "Opdateret {time}",
+    "source": {
+      "live": "Fra kanalens API",
+      "database": "Gemt i systemet"
+    },
+    "databaseOnly": "Denne kanal har ingen API til at læse sin konto, så gemte data vises.",
+    "error": {
+      "authorization": "Kanalen afviste det gemte token. Forbind kanalen igen.",
+      "api": "Kanalen kunne ikke læses lige nu. Gemte data vises; prøv igen senere."
+    },
+    "status": {
+      "ok": "Sund",
+      "warning": "Kræver opmærksomhed",
+      "error": "Problem",
+      "unknown": "Ukendt"
+    },
+    "sections": {
+      "checks": "Kontroller",
+      "details": "Detaljer"
+    },
+    "account": {
+      "externalId": "ID",
+      "openProfile": "Åbn profil"
+    },
+    "never": "Udløber aldrig",
+    "tokenValid": "Gyldig",
+    "tokenInvalid": "Ugyldig",
+    "webhookUrlNotVerifiable": "Kan ikke kontrolleres for din egen app. Hvis beskeder kommer frem, peger webhooken hertil.",
+    "items": {
+      "connection": "Forbindelsesstatus",
+      "totalContacts": "Kontakter i alt",
+      "token": "Adgangstoken",
+      "tokenExpiresAt": "Token udløber",
+      "dataAccessExpiresAt": "Dataadgang udløber",
+      "scopes": "Tildelte tilladelser",
+      "webhook": "Webhook-abonnement",
+      "webhookUrl": "Webhook-URL",
+      "webhookError": "Seneste webhook-fejl",
+      "pendingUpdates": "Afventende opdateringer",
+      "followers": "Følgere",
+      "mediaCount": "Opslag",
+      "category": "Kategori",
+      "verified": "Verificeret",
+      "accountType": "Kontotype",
+      "phoneNumber": "Telefonnummer",
+      "qualityRating": "Kvalitetsvurdering",
+      "messagingLimit": "Beskedgrænse",
+      "nameStatus": "Status for visningsnavn",
+      "chatMode": "Chattilstand",
+      "provider": "Udbyder",
+      "accountStatus": "Kontostatus",
+      "lastPolledAt": "Seneste postkassetjek",
+      "lastPollError": "Seneste postkassefejl",
+      "connectedAt": "Forbundet den"
+    }
+  },
+  "aiCreditUsage": {
+    "title": "AI Credit",
+    "balance": "Account balance",
+    "monthlyBalance": "Månedlige credits",
+    "lifetimeBalance": "Livstidscredits",
+    "balanceLeft": "{remaining} af {limit} tilbage",
+    "credits": "AI credits",
+    "creditsUsed": "Credits charged in this period",
+    "calls": "Recorded AI calls",
+    "pending": "Pending",
+    "settled": "Settled",
+    "failed": "Not charged",
+    "free": "No charge",
+    "unsettled": "Not finalized",
+    "quotaHint": "Current Monthly + Lifetime credits, shared across your workspaces. Report filters do not change this allowance.",
+    "noQuota": "No credit allowance",
+    "overLimit": "Usage exceeds the allowance. The negative balance is shown as recorded.",
+    "balanceError": "Could not load your balance.",
+    "loadingBalance": "Loading AI credits…",
+    "loading": "Loading usage…",
+    "loadError": "Could not load this report. Check your access and UTC date range, then refresh.",
+    "empty": "No recorded AI calls match these filters.",
+    "pendingOnly": "All calls in this range are pending. Charges have not been finalized.",
+    "freeOnly": "All recorded calls in this range have settled with no charge.",
+    "coverage": "UTC throughout. Completed records are retained for 400 days. Detailed history before the charge ledger rollout may be unavailable; its completeness date is not confirmed. Legacy and BYOK usage are not added.",
+    "semantics": "A call is one recorded provider attempt, not a message. Settled means the fee is finalized, not that the business task succeeded. A later settlement may update an earlier day.",
+    "noSourceSplit": "This record stores the total fee only; the Monthly/Lifetime debit split is not available.",
+    "workspace": "Workspace",
+    "unavailableWorkspace": "Workspace no longer accessible",
+    "otherWorkspaces": "Other workspaces",
+    "allocation": "Allocation by workspace",
+    "feature": "Feature",
+    "status": "Charge status",
+    "chargeType": "Billing mode",
+    "freeGrant": "Free grant",
+    "paidGrant": "Credit-funded grant",
+    "all": "All",
+    "from": "From date (UTC)",
+    "to": "To date (UTC)",
+    "apply": "Apply",
+    "reset": "Reset filters",
+    "lastDays": "Last {days} days",
+    "chart": "Credit usage (UTC)",
+    "byDay": "By day",
+    "byFeature": "By feature",
+    "bars": "Bars",
+    "line": "Line",
+    "history": "Call history",
+    "createdAt": "Created at (UTC)",
+    "completedAt": "Finalized at (UTC)",
+    "details": "Details",
+    "openDetails": "View call {id}",
+    "callId": "Call ID",
+    "notFound": "This call is unavailable in your current scope and filters.",
+    "export": "Export CSV",
+    "exporting": "Exporting…",
+    "exportHint": "CSV includes all matching records, up to 5,000 rows and 31 UTC days. Narrow the filters for larger reports.",
+    "exportError": "Could not export. Check your access and narrow the filters to at most 31 days and 5,000 rows.",
+    "previous": "Previous",
+    "next": "Next",
+    "refresh": "Refresh",
+    "advancedFilters": "Avancerede filtre",
+    "featureHint": "Omfatter understøttede AI-funktioner. Funktioner uden registrerede kald viser ingen data.",
+    "statusHint": "Dette er gebyrstatus, ikke opgavens resultat. Afsluttede gebyrer betyder ikke, at opgaven lykkedes.",
+    "reportNotes": "Om denne rapport"
   }
 }

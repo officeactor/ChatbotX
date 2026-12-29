@@ -150,6 +150,21 @@ vi.mock("@chatbotx.io/analytics", () => ({
   },
 }))
 
+// The ai and WhatsApp packages import these by subpath, which the barrel mock
+// below does not intercept.
+vi.mock("@chatbotx.io/business/ai-agent/service", () => ({
+  aiAgentService: {},
+}))
+vi.mock("@chatbotx.io/business/ai-file/service", () => ({
+  aiFileService: {},
+}))
+vi.mock("@chatbotx.io/business/contact-custom-field", () => ({
+  contactCustomFieldService: {},
+}))
+vi.mock("@chatbotx.io/business/whatsapp-call/voip-signaling-service", () => ({
+  whatsappVoipSignalingService: {},
+}))
+
 vi.mock("@chatbotx.io/business", () => ({
   commentLikeFence: { next: mockLikeFenceNext },
   publishWorkspaceRealtimeEvent: vi.fn().mockResolvedValue(undefined),
@@ -264,6 +279,11 @@ const mockRecordDeliveredWhenNoReceipts = vi.hoisted(() => vi.fn())
 vi.mock("../src/chat/handlers/send-message", () => ({
   emitBotMessageSentEvents: mockEmitBotMessageSentEvents,
   recordDeliveredWhenNoReceipts: mockRecordDeliveredWhenNoReceipts,
+}))
+
+vi.mock("../src/lib/ai/reply-model", () => ({
+  createReplyModel: vi.fn(),
+  getProviderName: vi.fn(),
 }))
 
 vi.mock("../src/lib/is-bot-message-quota-reached", () => ({

@@ -91,6 +91,7 @@ import {
   notificationQueue,
 } from "@chatbotx.io/worker-config"
 import type { AnyPgColumn, PgUpdateSetSource } from "drizzle-orm/pg-core"
+import { enqueueContactOrdersRecountForTouches } from "../ads-attribution/recount-enqueue"
 import { BaseService } from "../base.service"
 import { contactService } from "../contact"
 import {
@@ -110,6 +111,7 @@ import type {
   ContactInboxTrackingInvalidation,
 } from "../contact-inbox/service"
 import { contactInboxService } from "../contact-inbox/service"
+import { contactReferralEventService } from "../contact-referral-event/service"
 import { inboxTeamService } from "../enterprise/inbox-team/service"
 import {
   ChatbotXException,
@@ -2857,7 +2859,18 @@ class ConversationService extends BaseService {
     const { workspaceId, conversationId, contactInboxId, contactId, seenAt } =
       props
 
+    // ContactInbox before Conversation, the order every message activity
+    // write takes (`recordInboundActivity`, `record*MessageActivity`): the
+    // opposite order deadlocks a receipt against the contact's next message.
     const trackingInvalidation = await db.transaction(async (tx) => {
+      const invalidation = await contactInboxService.updateTracking({
+        tx,
+        contactInboxId,
+        contactId,
+        workspaceId,
+        data: { contactLastReadAt: seenAt },
+      })
+
       await tx
         .update(conversationModel)
         // Advance-only: receipts are processed concurrently, so an older
@@ -2872,13 +2885,7 @@ class ConversationService extends BaseService {
           ),
         )
 
-      return await contactInboxService.updateTracking({
-        tx,
-        contactInboxId,
-        contactId,
-        workspaceId,
-        data: { contactLastReadAt: seenAt },
-      })
+      return invalidation
     })
 
     if (trackingInvalidation) {
@@ -3491,6 +3498,12 @@ class ConversationService extends BaseService {
      */
     webTouches?: WebTouchReference[]
     /**
+     * A webchat visitor's new page address: its ad click ids are logged as
+     * "Ad unknown" touches at `at`, in this transaction (see
+     * `contactReferralEventService.recordWebClick`).
+     */
+    webClickUrl?: string
+    /**
      * Set for a contact-authored message that may become the contact's origin
      * (what its earliest direct message came through). Echoes, agent, bot and
      * system messages never pass it.
@@ -3506,6 +3519,7 @@ class ConversationService extends BaseService {
       contactLocation,
       referralEventKey,
       webTouches,
+      webClickUrl,
       origin,
       at,
       contactLastReadAt,
@@ -3519,8 +3533,8 @@ class ConversationService extends BaseService {
       isExternalHumanEcho,
     })
 
-    return await db.transaction(async (tx) => {
-      let adActivity: ContactActivityEntry[] = []
+    let adActivity: ContactActivityEntry[] = []
+    const result = await db.transaction(async (tx) => {
       const invalidation = await contactInboxService.updateTracking({
         tx,
         contactInboxId,
@@ -3584,6 +3598,20 @@ class ConversationService extends BaseService {
         })
       }
 
+      if (webClickUrl) {
+        const webClicks = await contactReferralEventService.recordWebClick(
+          {
+            workspaceId,
+            contactId,
+            contactInboxId,
+            pageUrl: webClickUrl,
+            occurredAt: at,
+          },
+          tx,
+        )
+        adActivity = [...adActivity, ...webClicks]
+      }
+
       if (originCandidate && originMode) {
         await contactOriginService.apply({
           adActivity,
@@ -3601,6 +3629,15 @@ class ConversationService extends BaseService {
         archivedAt: conversationRow?.archivedAt ?? null,
       }
     })
+    // Only a message that stored an ad touch pays this; never throws.
+    if (adActivity.length > 0) {
+      await enqueueContactOrdersRecountForTouches({
+        workspaceId,
+        contactId,
+        touches: adActivity,
+      })
+    }
+    return result
   }
 
   /**
@@ -3615,7 +3652,6 @@ class ConversationService extends BaseService {
     contactInboxId: string
     contactId: string
     at: Date
-    bumpActivity?: boolean
     lastStep?: string | null
     currentStep?: string | null
     /** Bot send closes the DM waiting window unless false (bulk/proactive). */
@@ -3627,7 +3663,6 @@ class ConversationService extends BaseService {
       contactInboxId,
       contactId,
       at,
-      bumpActivity = true,
       lastStep,
       currentStep,
       closeHumanReplyWindow: shouldCloseWindow = true,
@@ -3647,7 +3682,7 @@ class ConversationService extends BaseService {
         tx,
         workspaceId,
         conversationId,
-        ...(bumpActivity ? { lastActivityAt: at } : {}),
+        lastActivityAt: at,
         lastStep,
         currentStep,
         ...(shouldCloseWindow
@@ -3677,7 +3712,6 @@ class ConversationService extends BaseService {
     contactInboxId: string
     contactId: string
     at: Date
-    bumpActivity?: boolean
     /** Bot send closes the DM waiting window unless false (bulk/proactive). */
     closeHumanReplyWindow?: boolean
   }): Promise<ContactInboxTrackingInvalidation | null> {
@@ -3687,7 +3721,6 @@ class ConversationService extends BaseService {
       contactInboxId,
       contactId,
       at,
-      bumpActivity = true,
       closeHumanReplyWindow: shouldCloseWindow = true,
     } = props
 
@@ -3705,7 +3738,7 @@ class ConversationService extends BaseService {
         tx,
         workspaceId,
         conversationId,
-        ...(bumpActivity ? { lastActivityAt: at } : {}),
+        lastActivityAt: at,
         ...(shouldCloseWindow
           ? { humanReplyWindow: { close: at, actor: "bot" as const } }
           : {}),

@@ -19,6 +19,9 @@ import {
 const MAX_PROVIDERS = 4
 const MAX_VARIANTS = 3
 
+/** The longest request a seller may type for one edit. */
+export const MAX_INSTRUCTION_CHARS = 500
+
 export const generatePostTextFields = z.strictObject({
   callToAction: z
     .boolean()
@@ -82,7 +85,16 @@ export const generatePostTextFields = z.strictObject({
     .max(MAX_AI_INPUT_CHARS)
     .optional()
     .describe(
-      "What the post is about (mode `write`). Sent to the AI provider, which is the workspace's own AI integration.",
+      "What the post is about (mode `write`). Sent to the AI provider, which is the selected AI integration or AI Platform credits.",
+    ),
+  instruction: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_INSTRUCTION_CHARS)
+    .optional()
+    .describe(
+      'With mode `rewrite` only: what to change, in the seller\'s own words, such as "make it longer and add the opening hours". The AI follows it for content, tone and length, within the length limit. Cannot be combined with `focus`.',
     ),
   destinationIds: z
     .array(zodBigintIdAsString())
@@ -106,7 +118,7 @@ export const generatePostTextFields = z.strictObject({
     .max(MAX_KEY_LENGTH)
     .optional()
     .describe(
-      "The AI integration to write with: a connected provider name (`openai`, `gemini`, `claude`, `deepseek`, `openrouter`, `muse`) or the id of an OpenAI-compatible integration (a connected provider shows in `integrations.getAiProvider`). Send it together with `model`, or neither: without both the server chooses: the workspace's saved choice for `write` (`getAiChoices`), else the default (the model chosen for Inbox translation while its integration is still connected and enabled, else the first connected AI integration with its own model); 409 `aiNotConnected` (with a `fix`) when none is connected.",
+      "The AI integration to write with: a connected provider name (`openai`, `gemini`, `claude`, `deepseek`, `openrouter`, `muse`) or the id of an OpenAI-compatible integration (a connected provider shows in `integrations.getAiProvider`). Send it together with `model`, or neither: without both the server chooses: the workspace's saved choice for `write` (`getAiChoices`), else the first connected BYOK integration. To use AI credits explicitly, send `aiPlatform` with `@default` or a listed model ID; 409 `aiNotConnected` (with a `fix`) when none is connected.",
     ),
   language: postLanguageCode
     .optional()
@@ -158,6 +170,12 @@ export const checkGeneratePostTextRequest = (
   }
   if (request.focus && request.mode !== "rewrite") {
     missing("focus", "`focus` works with mode `rewrite` only.")
+  }
+  if (request.instruction && request.mode !== "rewrite") {
+    missing("instruction", "`instruction` works with mode `rewrite` only.")
+  }
+  if (request.instruction && request.focus) {
+    missing("instruction", "`instruction` cannot be combined with `focus`.")
   }
   if (request.focus && request.perNetwork) {
     missing("perNetwork", "`focus` cannot be combined with `perNetwork`.")

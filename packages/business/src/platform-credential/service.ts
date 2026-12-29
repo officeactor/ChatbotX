@@ -4,6 +4,7 @@ import {
   type DatabaseClient,
   db,
   eq,
+  inArray,
   isNotNull,
   isNull,
   sql,
@@ -17,12 +18,15 @@ import {
   credentialPublicSchemas,
   credentialSchemas,
 } from "@chatbotx.io/database/partials"
+import { integrationMessengerRepository } from "@chatbotx.io/database/repositories"
 import { platformCredentialModel } from "@chatbotx.io/database/schema"
 import type { PlatformCredentialModel } from "@chatbotx.io/database/types"
 import { encryptUtils } from "@chatbotx.io/encryption"
 import { withCache } from "@chatbotx.io/redis"
 import type { z } from "zod"
+import { reassignSyncCredentials } from "../ads-sync/credential-reassignment"
 import { BaseService } from "../base.service"
+import { metaOwnAppInUseException } from "../errors"
 import { logger } from "../logger"
 
 type CredentialRow<T extends CredentialType> = Omit<
@@ -47,6 +51,27 @@ export type MetaAppCredentialType = Extract<
   CredentialType,
   "messenger" | "instagram" | "instagramFacebook" | "threads"
 >
+
+/** An owner's own row applies unless it delegates to the platform credential. */
+const isOwnCredentialInEffect = (
+  row: Pick<PlatformCredentialModel, "usePlatformCredential"> | undefined,
+): row is Pick<PlatformCredentialModel, "usePlatformCredential"> =>
+  row !== undefined && !row.usePlatformCredential
+
+/** Presence answers are cached; a missing credential only briefly, so a new one is picked up even if an invalidation is lost. */
+const PRESENT_CREDENTIAL_TTL_SECONDS = 60 * 60
+const MISSING_CREDENTIAL_TTL_SECONDS = 60
+const presenceTtl = (isPresent: boolean): number =>
+  isPresent ? PRESENT_CREDENTIAL_TTL_SECONDS : MISSING_CREDENTIAL_TTL_SECONDS
+
+const OWNER_APP_VERIFY_TOKEN_BYTES = 24
+
+/** A URL-safe random verify token for the webhook of an owner's own Meta app (Web Crypto: also valid at the Edge). */
+const generateVerifyToken = (): string =>
+  Array.from(
+    crypto.getRandomValues(new Uint8Array(OWNER_APP_VERIFY_TOKEN_BYTES)),
+    (byte) => byte.toString(16).padStart(2, "0"),
+  ).join("")
 
 class PlatformCredentialService extends BaseService {
   // ─── User-scoped ─────────────────────────────────────────────────────────────
@@ -106,11 +131,12 @@ class PlatformCredentialService extends BaseService {
 
   /**
    * Resolves an explicitly addressed, user-owned credential for an inbound
-   * broker webhook. It intentionally never follows a platform delegation.
+   * broker webhook, of one of the `types` the route accepts. It intentionally
+   * never follows a platform delegation.
    */
   async findDecryptedForWebhook<T extends CredentialType>(props: {
     id: string
-    type: T
+    types: readonly T[]
   }): Promise<DecryptedCredential<T> | undefined> {
     const [row] = await db
       .select()
@@ -118,7 +144,7 @@ class PlatformCredentialService extends BaseService {
       .where(
         and(
           eq(platformCredentialModel.id, props.id),
-          eq(platformCredentialModel.type, props.type),
+          inArray(platformCredentialModel.type, [...props.types]),
           isNotNull(platformCredentialModel.userId),
           eq(platformCredentialModel.usePlatformCredential, false),
         ),
@@ -180,7 +206,12 @@ class PlatformCredentialService extends BaseService {
       throw new Error("Failed to upsert platform credential")
     }
 
-    await this.invalidateCacheTags(`cred:u:${userId}`)
+    await this.invalidateCacheTags([`cred:u:${userId}`, `cred:type:${type}`])
+    // The ad sync follows: the owner's workspaces' accounts move to the credential they resolve now.
+    await reassignSyncCredentials({
+      credentialType: type,
+      credentialOwnerId: userId,
+    })
     return credential
   }
 
@@ -198,7 +229,12 @@ class PlatformCredentialService extends BaseService {
           eq(platformCredentialModel.type, type),
         ),
       )
-    await this.invalidateCacheTags(`cred:u:${userId}`)
+    await this.invalidateCacheTags([`cred:u:${userId}`, `cred:type:${type}`])
+    // The ad sync follows: the owner's workspaces' accounts move to the credential they resolve now.
+    await reassignSyncCredentials({
+      credentialType: type,
+      credentialOwnerId: userId,
+    })
   }
 
   // ─── Platform-scoped (system / super-admin registers these) ─────────────────
@@ -327,7 +363,11 @@ class PlatformCredentialService extends BaseService {
       throw new Error("Failed to upsert platform credential")
     }
 
-    await this.invalidateCacheTags(`cred:p:${type}`)
+    await this.invalidateCacheTags([`cred:p:${type}`, `cred:type:${type}`])
+    await reassignSyncCredentials({
+      credentialType: type,
+      credentialOwnerId: null,
+    })
     return credential
   }
 
@@ -344,7 +384,174 @@ class PlatformCredentialService extends BaseService {
           eq(platformCredentialModel.type, type),
         ),
       )
-    await this.invalidateCacheTags(`cred:p:${type}`)
+    await this.invalidateCacheTags([`cred:p:${type}`, `cred:type:${type}`])
+    await reassignSyncCredentials({
+      credentialType: type,
+      credentialOwnerId: null,
+    })
+  }
+
+  // ─── Owner's own Meta app (`metaOwnApp`) ────────────────────────────────────
+
+  /**
+   * The owner's own Meta app: exactly this owner and type, never the platform's
+   * or a reseller's (no fallback, no delegation). Rethrows a DB or decrypt
+   * failure rather than reporting "no app".
+   */
+  findOwnerApp(props: { ownerId: string; tx?: DatabaseClient }) {
+    return this.findDecryptedForUser({
+      userId: props.ownerId,
+      type: "metaOwnApp",
+      tx: props.tx,
+      requireOwnCredential: true,
+      strict: true,
+    })
+  }
+
+  /**
+   * The owner's own Meta app as the builder shows it: ids and the verify token
+   * the owner types into Meta, never the secret.
+   */
+  async findOwnerAppSummary(props: { ownerId: string }) {
+    const app = await this.findOwnerApp(props)
+    if (!app) {
+      return
+    }
+    return {
+      credentialId: app.id,
+      appId: app.config.clientId,
+      verifyToken: app.config.verifyToken,
+    }
+  }
+
+  /**
+   * Adds the owner's own Meta app, the way WhatsApp's manual connect does: by
+   * its id alone, with no App Secret (webhook signatures are then not verified
+   * on its route). The verify token is generated on the first save and kept on
+   * every later one. Saving the app already held changes nothing. Under an
+   * exclusive row lock: the app id cannot change while Pages connected with a
+   * System User token use the current one (they would keep signing with an app
+   * the row no longer holds). `defaultVersion` is used on the first save when
+   * the platform has no Messenger credential to take the Graph version from.
+   * An app ChatbotX already holds as the workspace's effective Messenger app
+   * of `credentialType` (`credentialOwnerId`'s: the owner's, a reseller's or
+   * the platform's) is never saved as an own app, so the Page keeps binding to that credential:
+   * `null`, nothing written.
+   */
+  async saveOwnerApp(props: {
+    ownerId: string
+    /** Whose credential of `credentialType` the workspace uses (the tenant owner under a reseller). */
+    credentialOwnerId: string
+    /** The channel credential whose held app the saved one must differ from, and whose Graph version is the first-save default. */
+    credentialType: MetaAppCredentialType
+    appId: string
+    defaultVersion: string
+  }): Promise<{ id: string } | null> {
+    const { ownerId, appId } = props
+    const saved = await db.transaction(async (tx) => {
+      const existing = await this._lockOwnerApp(ownerId, tx)
+      if (existing?.config.clientId === appId) {
+        return { id: existing.id }
+      }
+      const held = await this.resolveForOwner({
+        ownerId: props.credentialOwnerId,
+        type: props.credentialType,
+        strict: true,
+        tx,
+      })
+      if (held?.config.clientId === appId) {
+        return null
+      }
+      if (existing) {
+        await this._assertOwnerAppUnused(ownerId, existing.config.clientId, tx)
+      }
+      const version =
+        existing?.config.version ??
+        (await this.findDecryptedPlatform({ type: props.credentialType, tx }))
+          ?.config.version ??
+        props.defaultVersion
+      return await this.upsertForUser({
+        userId: ownerId,
+        type: "metaOwnApp",
+        config: {
+          clientId: appId,
+          clientSecret: "",
+          verifyToken: existing?.config.verifyToken ?? generateVerifyToken(),
+          version,
+        },
+        tx,
+      })
+    })
+    // Again after the commit: the invalidation inside the transaction could
+    // be refilled with the old row by a read that ran before it committed.
+    if (saved) {
+      await this.invalidateCacheTags(`cred:u:${ownerId}`)
+    }
+    return saved
+  }
+
+  /**
+   * Locks the owner's own-app credential `FOR SHARE` inside `tx` and returns
+   * its decrypted config, or `undefined` when it is gone. Pages bind
+   * concurrently under this lock; replacing the app (exclusive lock)
+   * waits for them, so a Page never binds to an app or secret that changed
+   * under it.
+   */
+  async lockOwnerAppShared(props: {
+    credentialId: string
+    tx: DatabaseClient
+  }): Promise<CredentialByType["metaOwnApp"] | undefined> {
+    const [row] = await props.tx
+      .select()
+      .from(platformCredentialModel)
+      .where(
+        and(
+          eq(platformCredentialModel.id, props.credentialId),
+          eq(platformCredentialModel.type, "metaOwnApp"),
+        ),
+      )
+      .for("share")
+    return row
+      ? (await this._decrypt(row as CredentialRow<"metaOwnApp">)).config
+      : undefined
+  }
+
+  private async _lockOwnerApp(ownerId: string, tx: DatabaseClient) {
+    // A row lock locks nothing while the owner has no app yet, so two first
+    // saves would both see "no app" and race on the insert (and on the verify
+    // token each generated). The transaction-scoped advisory lock serializes
+    // them per owner before the existence check; it comes first, then the row.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`metaOwnApp:${ownerId}`}, 0))`,
+    )
+    const [row] = await tx
+      .select()
+      .from(platformCredentialModel)
+      .where(
+        and(
+          eq(platformCredentialModel.userId, ownerId),
+          eq(platformCredentialModel.type, "metaOwnApp"),
+        ),
+      )
+      .for("update")
+    return row
+      ? await this._decrypt(row as CredentialRow<"metaOwnApp">)
+      : undefined
+  }
+
+  private async _assertOwnerAppUnused(
+    ownerId: string,
+    appId: string,
+    tx: DatabaseClient,
+  ): Promise<void> {
+    const connectedPageCount =
+      await integrationMessengerRepository.countSystemUserPagesForOwnerApp(
+        { ownerId, appId },
+        tx,
+      )
+    if (connectedPageCount > 0) {
+      throw metaOwnAppInUseException(connectedPageCount)
+    }
   }
 
   // ─── Scoped helpers (userId=undefined → platform-scoped) ────────────────────
@@ -412,7 +619,7 @@ class PlatformCredentialService extends BaseService {
         type: props.type,
         tx: props.tx,
       })
-      if (ownRow && !ownRow.usePlatformCredential) {
+      if (isOwnCredentialInEffect(ownRow)) {
         return await this._decrypt(ownRow)
       }
     } catch (err) {
@@ -430,6 +637,50 @@ class PlatformCredentialService extends BaseService {
       tx: props.tx,
       strict: props.strict,
     })
+  }
+
+  /**
+   * The id of the row `resolveForOwner` would use (the owner's own one, else
+   * the platform one), without decrypting it; null when there is none. Cached,
+   * a missing one included; every credential write of the owner or the
+   * platform clears it.
+   */
+  async resolveEffectiveCredentialId(props: {
+    ownerId: string
+    type: CredentialType
+  }): Promise<string | null> {
+    const { ownerId, type } = props
+    const { credentialId } = await withCache(
+      `cred:eff:${ownerId}:${type}`,
+      async () => {
+        const ownRow = await this.findForUser({ userId: ownerId, type })
+        if (ownRow && isOwnCredentialInEffect(ownRow)) {
+          return { credentialId: ownRow.id }
+        }
+        return { credentialId: (await this.findPlatform({ type }))?.id ?? null }
+      },
+      {
+        ttlFor: (value) => presenceTtl(value.credentialId !== null),
+        tags: [`cred:u:${ownerId}`, `cred:p:${type}`],
+      },
+    )
+    return credentialId
+  }
+
+  /** Whether any owner or the platform holds a credential of `type` (a cheap fleet-wide pre-check). Cached like `resolveEffectiveCredentialId`. */
+  async hasAnyCredential(type: CredentialType): Promise<boolean> {
+    return await withCache(
+      `cred:any:${type}`,
+      async () => {
+        const [row] = await db
+          .select({ id: platformCredentialModel.id })
+          .from(platformCredentialModel)
+          .where(eq(platformCredentialModel.type, type))
+          .limit(1)
+        return row !== undefined
+      },
+      { ttlFor: presenceTtl, tags: [`cred:type:${type}`] },
+    )
   }
 
   /**

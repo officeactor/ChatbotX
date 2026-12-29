@@ -20,6 +20,7 @@ import type {
 } from "@chatbotx.io/database/types"
 import { emit } from "@chatbotx.io/event-bus"
 import {
+  BROADCAST_PAYLOAD_TYPE,
   bindWaTemplateQuickReplyButtons,
   extractTemplateParams,
   isBulkOutboundMetadata,
@@ -65,6 +66,10 @@ import {
   sendFlowStepToChannel,
   settleFailedTemplateMessage,
 } from "./send-message"
+import {
+  recordTemplateSentEvent,
+  recordTemplateThrowEvent,
+} from "./template-webhook-events"
 
 // Meta rejects (error 131062) an authentication-category template sent to a
 // Business-Scoped User ID (BSUID) recipient. Declared as data so the guard
@@ -222,6 +227,7 @@ export async function processWhatsappTemplate(
     statusBranches,
     sendFrom,
   } = params
+  const isBroadcastSend = metadata?.type === BROADCAST_PAYLOAD_TYPE
   const isBulkOutbound = isBulkOutboundMetadata(
     metadata,
     isBulkBroadcast || broadcastId !== undefined,
@@ -250,6 +256,8 @@ export async function processWhatsappTemplate(
   // Set once the provider accepted the template: a failure after that point is
   // bookkeeping, and the delivered message must not be removed or marked.
   let isDispatched = false
+  // Set by `sendFlowStepToChannel` once the channel accepted it, even if its bookkeeping then throws.
+  const dispatch = { accepted: false }
 
   try {
     const validated = await validateWhatsappTemplate(
@@ -365,7 +373,6 @@ export async function processWhatsappTemplate(
         contactInboxId: contactInbox.id,
         contactId: contactInbox.contactId,
         at: createdMessage.createdAt,
-        bumpActivity: !isBulkOutbound,
         // Template sends are proactive, never a reply to the last message.
         closeHumanReplyWindow: false,
       })
@@ -413,8 +420,16 @@ export async function processWhatsappTemplate(
         ...humanSender,
         occurredAt: createdMessage.createdAt,
       },
+      dispatch,
     })
     isDispatched = true
+    // Announced here, not inside sendFlowStepToChannel: this handler passes it no
+    // `messageCreatedAt` because its own sourceId save below is not interchangeable
+    // with `updateMessageSourceId` (its result gates the status-branch marker).
+    await recordTemplateSentEvent(
+      { conversation, contactInbox, message: newMessage },
+      result.sentCount,
+    )
 
     // Same rule as a flow reply: a delivered bot DM honours the inbox's
     // markReadOnOutbound option. Templates get no channel echo on WhatsApp, so
@@ -495,6 +510,7 @@ export async function processWhatsappTemplate(
       error,
       channel: contactInbox.channel,
       willRetryOnThrow,
+      isBroadcast: isBroadcastSend,
     })
     await emit(messageEventTypeSchema.enum["message:failed"], {
       ...eventLogData,
@@ -511,6 +527,11 @@ export async function processWhatsappTemplate(
     })
 
     if (newMessage && !isDispatched) {
+      // Before the settle can delete the row.
+      await recordTemplateThrowEvent(
+        { conversation, contactInbox, message: newMessage },
+        { accepted: dispatch.accepted, willRetry, error: errorData },
+      )
       await settleFailedTemplateMessage({
         message: newMessage,
         conversationId: conversation.id,
@@ -538,6 +559,7 @@ export async function sendWhatsappTemplateMessage(
     contactInbox,
     metadata,
   } = data
+  const isBroadcastSend = metadata?.type === BROADCAST_PAYLOAD_TYPE
 
   if (
     checkReviewChatJob({
@@ -594,6 +616,7 @@ export async function sendWhatsappTemplateMessage(
           error,
           channel: contactInbox.channel,
           willRetryOnThrow,
+          isBroadcast: isBroadcastSend,
         }),
       })
       throw error
@@ -630,7 +653,11 @@ export async function sendWhatsappTemplateMessage(
       },
       "Error sending WhatsApp template message for broadcast",
     )
-    if (shouldSuppressRetryableChannelError(error, contactInbox.channel)) {
+    if (
+      shouldSuppressRetryableChannelError(error, contactInbox.channel, {
+        isBroadcast: isBroadcastSend,
+      })
+    ) {
       return
     }
     throw error

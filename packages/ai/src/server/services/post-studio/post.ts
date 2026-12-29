@@ -1,4 +1,5 @@
-import type { StudioProduct, StudioProfile } from "@chatbotx.io/business"
+import type { StudioProduct } from "@chatbotx.io/business/social-post-ai/studio-product"
+import type { StudioProfile } from "@chatbotx.io/business/social-post-ai/studio-shared"
 import {
   DEFAULT_THREAD_PIECES,
   type PostFormat,
@@ -22,10 +23,16 @@ import {
   NO_SALES_DATA_RULE,
   unsupportedClaimsIn,
 } from "./ideas"
-import { replaceFirstSentence, WRITING_RULE } from "./prompt-blocks"
+import {
+  BODY_RULE,
+  HOOK_RULE,
+  replaceFirstSentence,
+  WRITING_RULE,
+} from "./prompt-blocks"
 import {
   askForJson,
   block,
+  LENGTH_RULES,
   languageLine,
   looseId,
   PostStudioOutputError,
@@ -163,13 +170,6 @@ const researchBlock = (props: Pick<PostProps, "research">): string | null =>
       )
     : null
 
-/** The length asked for; the characters it means come from the network lines. */
-const LENGTH_RULES: Record<Exclude<PostFormat, "thread">, string> = {
-  long: "Make every version long and detailed, as the aim of its network line says.",
-  short:
-    "Keep every version short: a few sentences, as the aim of its network line says.",
-}
-
 const buildPrompt = (props: PostProps): string => {
   const first = props.providers[0]
   return [
@@ -193,6 +193,8 @@ const buildPrompt = (props: PostProps): string => {
       providers: props.providers,
     }),
     WRITING_RULE,
+    ...(props.opening ? [] : [HOOK_RULE]),
+    BODY_RULE,
     "Where the post needs a fact you were not given (price, date, promotion, address, phone number), write [NAME OF THE MISSING FACT]. Do not write any link or URL.",
     NO_SALES_DATA_RULE,
     CLAIMS_USED_RULE,
@@ -310,6 +312,7 @@ const buildThreadPrompt = (props: PostProps, pieces: number): string =>
       : null,
     props.research?.length ? RESEARCH_RULE : null,
     WRITING_RULE,
+    ...(props.opening ? [] : [HOOK_RULE]),
     "Where the thread needs a fact you were not given (price, date, promotion, address, phone number), write [NAME OF THE MISSING FACT]. Do not write any link or URL. No numbering like 1/3.",
     NO_SALES_DATA_RULE,
     CLAIMS_USED_RULE,

@@ -24,11 +24,13 @@ const workerState = vi.hoisted(() => ({
   updateContactAvatar: vi.fn(async () => undefined),
   captureContactProfileSnapshot: vi.fn(async () => undefined),
   processContactInfoCapture: vi.fn(async () => undefined),
+  processAdsAttributionJob: vi.fn(async () => undefined),
   processTemporaryFileDeliveryJob: vi.fn(async () => undefined),
   receiveComment: vi.fn(async () => undefined),
   handleMessageStatus: vi.fn(async () => undefined),
   contactMarkAsRead: vi.fn(async () => undefined),
   processIncomingMessage: vi.fn(async () => undefined),
+  processWebhookDeliveryJob: vi.fn(async () => undefined),
   resolveWorkspaceId: vi.fn(
     async (): Promise<string | undefined> => "ws-resolved",
   ),
@@ -67,6 +69,10 @@ vi.mock("bullmq", () => {
   return { Worker: WorkerMock }
 })
 
+vi.mock("@chatbotx.io/business/ai-platform/runtime", () => ({
+  withPlatformOperation: vi.fn(),
+}))
+
 vi.mock("@chatbotx.io/worker-config", () => ({
   LowJobAction: {
     coexistAttachmentDownload: "coexistAttachmentDownload",
@@ -82,8 +88,11 @@ vi.mock("@chatbotx.io/worker-config", () => ({
       profileSnapshot: "profileSnapshot",
       leaderboard: "leaderboard",
       contactInfoCapture: "contactInfoCapture",
+      adsAttribution: "adsAttribution",
+      adsSync: "adsSync",
       postPublish: "postPublish",
       temporaryFileDelivery: "temporaryFileDelivery",
+      webhookDelivery: "webhookDelivery",
     },
   },
   closeAllQueueEvents: vi.fn(async () => undefined),
@@ -121,10 +130,14 @@ vi.mock("@chatbotx.io/ai/feed-post-writer", () => ({
 vi.mock("../src/env", () => ({
   env: {
     LOW_WORKER_CONCURRENCY: 30,
+    WEBHOOK_DELIVERY_CONCURRENCY: 20,
     PROFILE_SNAPSHOT_JOBS_PER_SECOND: 5,
     LEADERBOARD_WORKER_CONCURRENCY: 10,
     CONTACT_INFO_CAPTURE_CONCURRENCY: 2,
     CONTACT_INFO_CAPTURE_JOBS_PER_SECOND: 20,
+    ADS_ATTRIBUTION_CONCURRENCY: 4,
+    ADS_SYNC_CONCURRENCY: 2,
+    ADS_ATTRIBUTION_JOBS_PER_SECOND: 100,
     TEMPORARY_FILE_DELIVERY_CONCURRENCY: 2,
     TEMPORARY_FILE_DELIVERY_MAX_PER_MINUTE: 30,
   },
@@ -168,6 +181,14 @@ vi.mock("../src/integration/handlers/contact-info-capture", () => ({
   processContactInfoCapture: workerState.processContactInfoCapture,
 }))
 
+vi.mock("../src/ads-sync/process-job", () => ({
+  processAdsSyncJob: vi.fn(),
+}))
+
+vi.mock("../src/ads-attribution/process-job", () => ({
+  processAdsAttributionJob: workerState.processAdsAttributionJob,
+}))
+
 vi.mock("../src/integration/handlers/message-status", () => ({
   handleMessageStatus: workerState.handleMessageStatus,
 }))
@@ -193,6 +214,10 @@ vi.mock("../src/lib/lock-contention-deferral", () => ({
   deferOnLockContention: workerState.deferOnLockContention,
 }))
 
+vi.mock("../src/webhook-delivery/process-job", () => ({
+  processWebhookDeliveryJob: workerState.processWebhookDeliveryJob,
+}))
+
 vi.mock("../src/integration/handlers/received-message", () => ({
   receiveComment: workerState.receiveComment,
 }))
@@ -208,10 +233,15 @@ vi.mock("../src/zalo-personal/start", () => ({
   },
 }))
 
+// TikTok personal too: its listener and history sync have their own tests.
+vi.mock("../src/tiktok-personal/start", () => ({
+  startTiktokPersonal: vi.fn(),
+}))
+
 // Importing the worker module boots it exactly once (ESM module cache).
 await import("../src/low/worker")
 await vi.waitFor(() => {
-  expect(workerState.capturedWorkers).toHaveLength(6)
+  expect(workerState.capturedWorkers).toHaveLength(9)
 })
 
 describe("low worker process boot", () => {
@@ -228,6 +258,7 @@ describe("low worker process boot", () => {
     workerState.handleMessageStatus.mockClear()
     workerState.contactMarkAsRead.mockClear()
     workerState.processIncomingMessage.mockClear()
+    workerState.processWebhookDeliveryJob.mockClear()
     workerState.resolveWorkspaceId.mockClear()
     workerState.resolveWorkspaceId.mockResolvedValue("ws-resolved")
     workerState.deferOnLockContention.mockClear()
@@ -240,7 +271,7 @@ describe("low worker process boot", () => {
   })
 
   test("boots the low Worker at the env-tunable concurrency plus the dedicated profileSnapshot and leaderboard Workers", () => {
-    expect(workerState.capturedWorkers).toHaveLength(6)
+    expect(workerState.capturedWorkers).toHaveLength(9)
     expect(workerState.capturedWorkers[0]?.queueName).toBe("low")
     expect(workerState.capturedWorkers[0]?.options.concurrency).toBe(30)
     expect(workerState.capturedWorkers[1]?.queueName).toBe("profileSnapshot")
@@ -251,6 +282,26 @@ describe("low worker process boot", () => {
     expect(workerState.capturedWorkers[5]?.queueName).toBe(
       "temporaryFileDelivery",
     )
+  })
+
+  test("hosts the webhookDelivery consumer inside this process, at its own concurrency", () => {
+    const worker = workerState.capturedWorkers.find(
+      (w) => w.queueName === "webhookDelivery",
+    )
+
+    expect(worker?.queueName).toBe("webhookDelivery")
+    expect(worker?.options.concurrency).toBe(20)
+  })
+
+  test("hands every webhookDelivery job to the delivery dispatcher, outside the owner guard (a blocked owner's row must still settle)", async () => {
+    const job = { data: { type: "deliver", data: { id: "9" } } }
+
+    await workerState.capturedWorkers
+      .find((w) => w.queueName === "webhookDelivery")
+      ?.processor(job)
+
+    expect(workerState.processWebhookDeliveryJob).toHaveBeenCalledWith(job)
+    expect(workerState.withBlockedOwnerGuard).not.toHaveBeenCalled()
   })
 
   test("the temporaryFileDelivery Worker is small and carries the global per-minute limiter", () => {
@@ -302,6 +353,42 @@ describe("low worker process boot", () => {
       }),
     ).resolves.toBeUndefined()
     expect(workerState.processContactInfoCapture).not.toHaveBeenCalled()
+  })
+
+  test("the adsAttribution Worker is rate limited and runs its jobs behind the owner guard", async () => {
+    const worker = workerState.capturedWorkers[6]
+    const data = { type: "message", data: { workspaceId: "ws-9" } }
+
+    expect(worker?.queueName).toBe("adsAttribution")
+    expect(worker?.options.concurrency).toBe(4)
+    expect(worker?.options.limiter).toEqual({ max: 100, duration: 1000 })
+
+    await worker?.processor({ data })
+
+    expect(workerState.processAdsAttributionJob).toHaveBeenCalledWith(data)
+    expect(workerState.withBlockedOwnerGuard).toHaveBeenCalledWith(
+      "ws-9",
+      expect.any(Function),
+    )
+  })
+
+  test("the adsSync Worker runs a few jobs at once behind the owner guard", async () => {
+    const worker = workerState.capturedWorkers.find(
+      (entry) => entry.queueName === "adsSync",
+    )
+    const data = {
+      type: "inventory",
+      data: { workspaceId: "ws-5", advertisingAccountId: "acc-1" },
+    }
+
+    expect(worker?.options.concurrency).toBe(2)
+
+    await worker?.processor({ data })
+
+    expect(workerState.withBlockedOwnerGuard).toHaveBeenCalledWith(
+      "ws-5",
+      expect.any(Function),
+    )
   })
 
   test("the profileSnapshot Worker is serial and carries the PROFILE_SNAPSHOT_JOBS_PER_SECOND limiter", () => {
@@ -358,7 +445,7 @@ describe("low worker process boot", () => {
     await vi.waitFor(() => {
       expect(exit).toHaveBeenCalledWith(0)
     })
-    expect(workerState.workerClose).toHaveBeenCalledTimes(6)
+    expect(workerState.workerClose).toHaveBeenCalledTimes(9)
     exit.mockRestore()
   })
 

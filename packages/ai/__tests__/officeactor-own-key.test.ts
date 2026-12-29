@@ -5,6 +5,16 @@ const findFirst = vi.hoisted(() => vi.fn())
 vi.mock("@chatbotx.io/database/client", () => ({
   db: { query: { integrationOpenaiModel: { findFirst } } },
 }))
+vi.mock("@chatbotx.io/business/ai-platform", () => ({
+  aiPlatformWorkspaceService: {
+    getEmbeddingAvailability: () =>
+      Promise.resolve({ kind: "own", provider: "openai" }),
+  },
+}))
+vi.mock("@chatbotx.io/business/ai-platform/runtime", () => ({
+  aiPlatformCreditService: {},
+  isAiPlatformError: () => false,
+}))
 
 const { createAIImageModelInstance, createAIModelInstance } = await import(
   "../src/server/factory"

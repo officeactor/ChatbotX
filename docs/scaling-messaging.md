@@ -10,7 +10,7 @@ retention-formula worked example.
 | Role | Env var (falls back in order) | Image for a module-capable OSS deploy | Why |
 |---|---|---|---|
 | Queue — hot (`integration`, `chat`, `notification`, `low`, `callTranscription`, `whatsappVoipSignaling`) | `REDIS_QUEUE_URL` → `REDIS_URL` | `redis:8-alpine` or Valkey 8+ | Latency-sensitive BullMQ, event-stream, and plain-KV work. |
-| Queue — bulk (`aiAgent`, `heavy`, `default`, `schedule`, `trigger`, `webhook`, `quota`, `profileSnapshot`, `leaderboard`, `contactInfoCapture`, `postPublish`, `postStudio`) | `REDIS_QUEUE_BULK_URL` → `REDIS_QUEUE_URL` → `REDIS_URL` | `redis:8-alpine` or Valkey 8+ | Background/export work that can burst; isolating it protects hot-path latency. |
+| Queue — bulk (`aiAgent`, `heavy`, `default`, `schedule`, `trigger`, `webhook`, `quota`, `profileSnapshot`, `leaderboard`, `contactInfoCapture`, `adsAttribution`, `postPublish`, `postStudio`, `webhookDelivery`) | `REDIS_QUEUE_BULK_URL` → `REDIS_QUEUE_URL` → `REDIS_URL` | `redis:8-alpine` or Valkey 8+ | Background/export work that can burst; isolating it protects hot-path latency. |
 | Sequence scheduler | `REDIS_SEQUENCE_URL` → `REDIS_URL` | `redis:8-alpine` or Valkey 8+ | zset + Redlock coordination across 256 hash buckets. |
 | Cache / distributed lock / MAC bloom filter | `REDIS_CACHE_URL` → `REDIS_URL` | `redis:8-alpine`, or Dragonfly, or Valkey **with** `valkey-bloom` loaded | `packages/redis/src/bloom-filter.ts` issues `BF.RESERVE`/`BF.ADD`. Plain `valkey/valkey` rejects these commands and silently breaks MAC counting. |
 | Event streams (`events:message`, `events:analytics-dashboard`, `events:error-log`, `flow:events`) | `REDIS_QUEUE_URL` → `REDIS_URL` (shares hot) | `redis:8-alpine` or Valkey 8+ until tier-2 | Redis Streams with consumer groups; ceiling is `MAXLEN` retention, not throughput. |
@@ -57,8 +57,12 @@ AI images, videos and drafts for Posts run on their own `postStudio` queue
 minutes, so it never shares slots with publishing. The worker image includes
 `ffmpeg` (`FFMPEG_PATH`, default `ffmpeg`).
 
-- **Default (one server):** nothing to set. `worker standalone` and `worker core`
-  load the queue's consumer (`POST_STUDIO_IN_CORE=true`).
+- **Default:** nothing to set. The heavy worker hosts the queue's consumer
+  (`POST_STUDIO_IN_CORE=true`), so `worker heavy`, `worker core` and
+  `worker standalone` all consume it and no extra service is needed; `worker all`
+  keeps it in its own process. It has its own slots and lock, so a model call or
+  render never holds a heavy step's slot, but a render shares the container's
+  CPU with heavy and media normalization.
 - **Dedicated server:** on every existing server set `POST_STUDIO_IN_CORE=false`,
   and run the dedicated one with `worker post-studio`. That entry ignores
   `POST_STUDIO_IN_CORE`. Size it with `POST_STUDIO_WORKER_CONCURRENCY` (1 to 4,
@@ -91,10 +95,14 @@ worker image includes `ffmpeg` and `ffprobe` (`FFMPEG_PATH`, `FFPROBE_PATH`,
 defaults `ffmpeg` and `ffprobe`); the probe reads the upload before it is
 converted.
 
-- **Process:** `worker core` and `worker standalone` load it
-  (`MEDIA_NORMALIZE_IN_CORE=true`, the default); `worker media-normalize` runs it
-  alone (entry `src/media-normalize/worker.ts`, it ignores the flag). To move
-  re-encodes to a dedicated server, set `MEDIA_NORMALIZE_IN_CORE=false` on every
+- **Process:** the heavy worker hosts it (`MEDIA_NORMALIZE_IN_CORE=true`, the
+  default), so `worker heavy`, `worker core` and `worker standalone` all consume
+  it and no extra service is needed; `worker all` keeps it in its own process.
+  It has its own slots and lock, so a re-encode never holds a heavy step's slot,
+  but the two share the container's CPU: ffmpeg can use most of 2 CPUs on a 4K
+  video. `worker media-normalize` runs it alone (entry
+  `src/media-normalize/worker.ts`, it ignores the flag). To move re-encodes to a
+  dedicated server, set `MEDIA_NORMALIZE_IN_CORE=false` on every
   existing server and run `worker media-normalize` on the new one. Size it with
   `MEDIA_NORMALIZE_WORKER_CONCURRENCY` (1 to 4, default 1). Its job lock is 35
   minutes so a long re-encode is not redelivered.
@@ -177,6 +185,7 @@ the customer's next message. Two consequences:
   `low`). If the marker is
   missing (Redis down, expired) the status goes to `low` and the branch still runs, only
   later.
+- Outbound message webhook deliveries (`docs/outbound-webhooks.md`) have their own `webhookDelivery` queue (bulk Redis connection), consumed inside the `low` worker process at `WEBHOOK_DELIVERY_CONCURRENCY`, so a tenant's broadcast never delays receipts. `WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_WEBHOOK` caps one webhook across all processes.
 - Echoes and statuses can lag by the depth of `low`. Bulk producers on `low` (attachment
   mirroring, avatar mirroring, missed-comment replay) use `LOW_BULK_PRIORITY` so these
   always pass them. Read marks (`contactLastReadAt`) are advance-only, so concurrent or

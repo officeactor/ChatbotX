@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
   return {
     gates,
     cache,
+    adAccountSelection: vi.fn(),
     findWorkspaceRow: vi.fn(),
     listConnectionRows: vi.fn(),
     listReportingAdAccounts: vi.fn(),
@@ -35,6 +36,10 @@ const mocks = vi.hoisted(() => {
     inFlight: { current: 0, max: 0 },
   }
 })
+
+vi.mock("../src/ads-settings/service", () => ({
+  adsSettingsService: { getAdAccountSelection: mocks.adAccountSelection },
+}))
 
 vi.mock("../src/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn() },
@@ -213,6 +218,7 @@ beforeEach(() => {
   mocks.cache.clear()
   mocks.inFlight.current = 0
   mocks.inFlight.max = 0
+  mocks.adAccountSelection.mockResolvedValue({ meta: null, tiktok: null })
   mocks.findWorkspaceRow.mockResolvedValue(undefined)
   mocks.listConnectionRows.mockResolvedValue([])
   mocks.listReportingAdAccounts.mockImplementation(async (token: string) => ({
@@ -394,6 +400,39 @@ describe("resolveReportingSources health", () => {
     ])
     expect(mocks.markInvalid).toHaveBeenCalledTimes(1)
     expect(result.accountsComplete).toBe(false)
+  })
+
+  test("a fresh read names the healthy sources it could not read now, and whether a gate held them (what the sync retries)", async () => {
+    mocks.listConnectionRows.mockResolvedValue([
+      connectionRow("1", "messenger"),
+      connectionRow("2", "messenger"),
+      connectionRow("3", "messenger"),
+    ])
+    await openAdsThrottleGate({
+      ...sourceCall("3"),
+      error: graphError(80_004),
+    })
+    mocks.listReportingAdAccounts.mockImplementation((token: string) =>
+      token === "tok-im_1"
+        ? Promise.resolve({ data: [account("act_1")], truncated: false })
+        : Promise.reject(
+            new FacebookAdsException("down", 503, "facebookAdsError"),
+          ),
+    )
+
+    const result = await resolveReportingSources(WORKSPACE, { fresh: true })
+
+    expect(result.accountsComplete).toBe(false)
+    expect(result.verifiedSources.map((ref) => ref.id)).toEqual([
+      sourceCall("1").target.sourceId,
+    ])
+    expect(
+      result.unreadSources.map(({ ref, isBlocked }) => [ref.id, isBlocked]),
+    ).toEqual([
+      [sourceCall("2").target.sourceId, false],
+      [sourceCall("3").target.sourceId, true],
+    ])
+    expect(result.accounts.map((a) => a.id)).toEqual(["act_1"])
   })
 
   test("a throttle answer opens the gate; the next resolution makes no Graph call (cold: unavailable, warm: stale list)", async () => {
@@ -814,5 +853,41 @@ describe("channelIntegrationLabel", () => {
       channelIntegrationLabel("whatsapp", { displayPhoneNumber: "+84 90" }),
     ).toBe("+84 90")
     expect(channelIntegrationLabel("whatsapp", null)).toBeNull()
+  })
+})
+
+describe("resolveReportingSources ad account selection", () => {
+  const twoSources = () => {
+    mocks.findWorkspaceRow.mockResolvedValue(workspaceRow())
+    mocks.listConnectionRows.mockResolvedValue([
+      connectionRow("1", "messenger"),
+    ])
+  }
+
+  test("every account is listed when nothing was chosen", async () => {
+    twoSources()
+
+    const result = await resolveReportingSources(WORKSPACE)
+
+    expect(result.selectedAccountIds).toBeNull()
+    expect(result.accounts.map((a) => a.id)).toHaveLength(2)
+  })
+
+  test("only the chosen accounts are listed, and the rest come back on request", async () => {
+    twoSources()
+    const all = (await resolveReportingSources(WORKSPACE)).accounts.map(
+      (a) => a.id,
+    )
+    const [chosen] = all
+    mocks.adAccountSelection.mockResolvedValue({ meta: [chosen], tiktok: null })
+
+    const narrowed = await resolveReportingSources(WORKSPACE)
+    const everything = await resolveReportingSources(WORKSPACE, {
+      includeUnselected: true,
+    })
+
+    expect(narrowed.accounts.map((a) => a.id)).toEqual([chosen])
+    expect(narrowed.selectedAccountIds).toEqual(new Set([chosen]))
+    expect(everything.accounts.map((a) => a.id)).toEqual(all)
   })
 })

@@ -152,6 +152,47 @@ describe("pathAndMethodToCommandName — operations that used to collide get dis
   })
 })
 
+describe("pathAndMethodToCommandName — ads tracking links", () => {
+  test("each tracking-link and cost-entry operation gets its own command", () => {
+    const names = [
+      pathAndMethodToCommandName("/v1/ads/tracking-links", "GET"),
+      pathAndMethodToCommandName("/v1/ads/tracking-links", "POST"),
+      pathAndMethodToCommandName("/v1/ads/tracking-links/{id}", "PATCH"),
+      pathAndMethodToCommandName("/v1/ads/tracking-links/{id}", "DELETE"),
+      pathAndMethodToCommandName(
+        "/v1/ads/tracking-links/{trackingLinkId}/cost-entries",
+        "GET",
+      ),
+      pathAndMethodToCommandName(
+        "/v1/ads/tracking-links/{trackingLinkId}/cost-entries",
+        "POST",
+      ),
+      pathAndMethodToCommandName("/v1/ads/cost-entries/{id}", "DELETE"),
+    ]
+
+    expect(names).toEqual([
+      "ads:list-tracking-links",
+      "ads:create-tracking-link",
+      "ads:update-tracking-link",
+      "ads:delete-tracking-link",
+      "ads:list-cost-entries",
+      "ads:create-cost-entry",
+      "ads:delete-cost-entry",
+    ])
+  })
+})
+
+describe("pathAndMethodToCommandName — creator partnership ads", () => {
+  test("the post list and the ad create get their own ads commands", () => {
+    const names = [
+      pathAndMethodToCommandName("/v1/ads/partnership-content", "GET"),
+      pathAndMethodToCommandName("/v1/ads/partnership-ads", "POST"),
+    ]
+
+    expect(names).toEqual(["ads:partnership-content", "ads:partnership-ads"])
+  })
+})
+
 describe("pathAndMethodToCommandName — Google Ads reads", () => {
   test("stats, events and connection get distinct google-ads commands", () => {
     const names = [
@@ -271,6 +312,17 @@ describe("pathAndMethodToCommandName — response SLA singleton", () => {
   })
 })
 
+describe("pathAndMethodToCommandName — AI Platform singleton", () => {
+  test("reads and updates the one workspace status, not a list", () => {
+    expect(pathAndMethodToCommandName("/v1/ai-platform", "get")).toBe(
+      "ai-platform:get",
+    )
+    expect(pathAndMethodToCommandName("/v1/ai-platform", "patch")).toBe(
+      "ai-platform:update",
+    )
+  })
+})
+
 describe("pathAndMethodToCommandName — workspace settings singleton", () => {
   test("GET and PATCH on the same path get distinct commands", () => {
     expect(pathAndMethodToCommandName("/v1/workspace/settings", "GET")).toBe(
@@ -321,6 +373,10 @@ describe("pathAndMethodToCommandName — conversions", () => {
     ],
     ["/v1/conversions/settings", "GET", "conversions:settings:get"],
     ["/v1/conversions/settings", "PATCH", "conversions:settings:update"],
+    ["/v1/ads/settings", "GET", "ads:settings:get"],
+    ["/v1/ads/settings", "PATCH", "ads:settings:update"],
+    ["/v1/ads/reports/time", "GET", "ads:reports-time"],
+    ["/v1/ads/reports/attributed-ads", "GET", "ads:reports-attributed-ads"],
     ["/v1/google-ads/order-settings", "GET", "google-ads:order-settings:get"],
     [
       "/v1/google-ads/order-settings",
@@ -1095,9 +1151,11 @@ describe("pathAndMethodToCommandName — ads reporting", () => {
       ["/v1/ads/{channel}/ad-accounts", "GET"],
       ["/v1/ads/reports/ad-performance", "GET"],
       ["/v1/ads/reports/daily-performance", "GET"],
+      ["/v1/ads/reports/campaign-performance", "GET"],
       ["/v1/ads/reports/conversations", "GET"],
       ["/v1/ads/connection-statuses", "GET"],
       ["/v1/ads/reporting-connections/workspace", "DELETE"],
+      ["/v1/ads/tiktok-connection", "DELETE"],
     ].map(([path, method]) => pathAndMethodToCommandName(path, method))
 
     expect(names).toEqual([
@@ -1105,9 +1163,31 @@ describe("pathAndMethodToCommandName — ads reporting", () => {
       "ads:ad-accounts:list",
       "ads:reports-ad-performance",
       "ads:reports-daily-performance",
+      "ads:reports-campaign-performance",
       "ads:reports-conversations",
       "ads:connection-statuses",
       "ads:disconnect-reporting-connection",
+      "ads:disconnect-tiktok-ads",
+    ])
+  })
+})
+
+describe("pathAndMethodToCommandName — ads sync", () => {
+  test("starting, polling and cancelling a sync and reading its health are five commands named as the actions they are, GET and DELETE of one job never collide", () => {
+    const names = [
+      ["/v1/ads/ad-accounts/sync", "POST"],
+      ["/v1/ads/sync-jobs/{jobId}", "GET"],
+      ["/v1/ads/sync-jobs/{jobId}", "DELETE"],
+      ["/v1/ads/sync-health", "GET"],
+      ["/v1/ads/sync-health/accounts", "GET"],
+    ].map(([path, method]) => pathAndMethodToCommandName(path, method))
+
+    expect(names).toEqual([
+      "ads:sync-ad-account",
+      "ads:get-sync-job",
+      "ads:cancel-sync-job",
+      "ads:sync-health",
+      "ads:sync-health-accounts",
     ])
   })
 })
@@ -1136,5 +1216,80 @@ describe("pathAndMethodToCommandName — message attachment uploads", () => {
 
     expect(upload).toBe("messages:attachment-upload:create")
     expect(send).not.toBe(upload)
+  })
+})
+
+describe("pathAndMethodToCommandName — webhook deliveries and signing secret", () => {
+  test.each([
+    ["POST", "/v1/webhooks/{id}/resume", "webhooks:resume"],
+    ["GET", "/v1/webhooks/{id}/deliveries", "webhooks:deliveries:list"],
+    [
+      "GET",
+      "/v1/webhooks/{id}/deliveries/{deliveryId}",
+      "webhooks:deliveries:get",
+    ],
+    [
+      "POST",
+      "/v1/webhooks/{id}/deliveries/{deliveryId}/resend",
+      "webhooks:deliveries:resend",
+    ],
+    ["GET", "/v1/webhooks/{id}/signing-secret", "webhooks:signing-secret:get"],
+    [
+      "POST",
+      "/v1/webhooks/{id}/signing-secret/rotate",
+      "webhooks:signing-secret:rotate",
+    ],
+  ])("%s %s is %s", (method, path, name) => {
+    expect(pathAndMethodToCommandName(path, method)).toBe(name)
+  })
+})
+
+describe("pathAndMethodToCommandName — inbox channel health", () => {
+  test("health reads one snapshot, refresh-info is an action, contact counts read the collection", () => {
+    expect(pathAndMethodToCommandName("/v1/inboxes/{id}/health", "GET")).toBe(
+      "inboxes:health:get",
+    )
+    expect(
+      pathAndMethodToCommandName("/v1/inboxes/{id}/refresh-info", "POST"),
+    ).toBe("inboxes:refresh-info")
+    expect(
+      pathAndMethodToCommandName("/v1/inboxes/contact-counts", "GET"),
+    ).toBe("inboxes:contact-counts")
+  })
+})
+
+describe("pathAndMethodToCommandName — Messenger System User token", () => {
+  test("connect and token update derive distinct commands next to the other messenger-channels ones", () => {
+    expect(
+      pathAndMethodToCommandName(
+        "/v1/messenger-channels/system-user/connect",
+        "POST",
+      ),
+    ).toBe("messenger-channels:system-user-connect")
+    expect(
+      pathAndMethodToCommandName(
+        "/v1/messenger-channels/{id}/system-user-token",
+        "PUT",
+      ),
+    ).toBe("messenger-channels:system-user-token:update")
+  })
+})
+
+describe("AI credit report command names", () => {
+  test.each([
+    "account-ai-credit-usage",
+  ])("%s has distinct report commands", (resource) => {
+    const paths = [
+      "overview",
+      "transactions",
+      "transactions/{callId}",
+      "export",
+      "balance",
+      "workspaces",
+    ]
+    const names = paths.map((path) =>
+      pathAndMethodToCommandName(`/v1/${resource}/${path}`, "GET"),
+    )
+    expect(new Set(names).size).toBe(paths.length)
   })
 })

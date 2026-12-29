@@ -25,6 +25,7 @@ const h = vi.hoisted(() => {
     assertNotBlocked: vi.fn(),
     callWriter: vi.fn(),
     generate: vi.fn(),
+    pageWritingContext: vi.fn(),
     resolveConfig: vi.fn(),
     textTargetsForDestinations: vi.fn(),
     resolveModel: vi.fn(),
@@ -36,6 +37,7 @@ vi.mock("@chatbotx.io/business", () => ({
   resolvePostAiModel: h.resolveConfig,
   languagePromptName: (code: string) => `lang:${code}`,
   normalizeLanguageCode: (code: string) => code.toLowerCase(),
+  pageWritingContextOf: h.pageWritingContext,
   socialPostAiService: {
     generate: h.generate,
     textTargetsForDestinations: h.textTargetsForDestinations,
@@ -126,6 +128,70 @@ describe("generatePostText", () => {
     h.resolveModel.mockResolvedValue({ model: "m", modelId: "openai/x" })
     h.callWriter.mockResolvedValue("Big sale today")
     h.generate.mockImplementation(runCallbacks)
+    h.pageWritingContext.mockResolvedValue({
+      ownerInstructions: null,
+      page: null,
+    })
+  })
+
+  test("an edit is written in the voice of the page it goes to, with the owner's standing instructions", async () => {
+    h.pageWritingContext.mockResolvedValue({
+      ownerInstructions: "- Call customers 'friends'",
+      page: { about: "Handmade ceramic mugs", voice: "Warm, short sentences" },
+    })
+
+    await generatePostText({
+      actorId: "u1",
+      request: { ...request, destinationIds: ["page-b", "page-a"] },
+      workspace,
+    })
+
+    // The first of the sorted ids: the guard's request is sorted too.
+    expect(h.pageWritingContext).toHaveBeenCalledWith({
+      publishDestinationId: "page-a",
+      workspaceId: "ws-1",
+    })
+    expect(h.callWriter.mock.calls[0]?.[0].request).toMatchObject({
+      ownerInstructions: "- Call customers 'friends'",
+      page: { about: "Handmade ceramic mugs", voice: "Warm, short sentences" },
+    })
+  })
+
+  test("an edit with no destination reads no page", async () => {
+    await generatePostText({ actorId: "u1", request, workspace })
+
+    expect(h.pageWritingContext).not.toHaveBeenCalled()
+    expect(h.callWriter.mock.calls[0]?.[0].request).toMatchObject({
+      ownerInstructions: null,
+      page: null,
+    })
+  })
+
+  test("hashtags read no page: their prompt does not use it", async () => {
+    await generatePostText({
+      actorId: "u1",
+      request: {
+        idempotencyKey: "k",
+        mode: "hashtags",
+        text: "Sale",
+        destinationIds: ["page-a"],
+      },
+      workspace,
+    })
+
+    expect(h.pageWritingContext).not.toHaveBeenCalled()
+  })
+
+  test("a replayed answer reads no page", async () => {
+    h.generate.mockResolvedValue(result)
+
+    await generatePostText({
+      actorId: "u1",
+      request: { ...request, destinationIds: ["page-a"] },
+      workspace,
+    })
+
+    expect(h.pageWritingContext).not.toHaveBeenCalled()
   })
 
   test("is refused in a trial-expired workspace before any model work", async () => {
@@ -192,6 +258,52 @@ describe("generatePostText", () => {
       mode: "rewrite",
       text: "Sale today",
     })
+  })
+
+  test("destinations keep their limits even when the request names no network", async () => {
+    h.textTargetsForDestinations.mockResolvedValue({
+      limits: [{ limit: 500, provider: "threads" }],
+      providers: ["threads"],
+    })
+
+    await generatePostText({
+      actorId: "u1",
+      request: { ...request, destinationIds: ["1"], providers: [] },
+      workspace,
+    })
+
+    expect(h.callWriter.mock.calls[0]?.[0].request).toMatchObject({
+      limit: 500,
+    })
+  })
+
+  test("a request for named networks without destinations still keeps their text limits", async () => {
+    await generatePostText({
+      actorId: "u1",
+      request: { ...request, providers: ["threads"] },
+      workspace,
+    })
+
+    expect(h.callWriter.mock.calls[0]?.[0].request).toMatchObject({
+      limit: 500,
+      providerLimits: [{ limit: 500, provider: "threads" }],
+    })
+  })
+
+  test("passes the seller's own request to the writer and counts it as input", async () => {
+    await generatePostText({
+      actorId: "u1",
+      request: { ...request, instruction: "make it longer" },
+      workspace,
+    })
+
+    expect(h.callWriter.mock.calls[0]?.[0].request).toMatchObject({
+      instruction: "make it longer",
+      mode: "rewrite",
+    })
+    expect(h.generate.mock.calls[0]?.[0].inputChars).toBe(
+      "Sale today".length + "make it longer".length,
+    )
   })
 
   test("a Facebook-only post is written for Facebook, though Facebook documents no text limit", async () => {
@@ -329,6 +441,7 @@ describe("generatePostText", () => {
         workspaceId: "ws-1",
       })
       expect(h.resolveModel).toHaveBeenCalledWith({
+        feature: "postWriter",
         modelConfig: { model: "g-1", provider: "gemini" },
         workspaceId: "ws-1",
       })

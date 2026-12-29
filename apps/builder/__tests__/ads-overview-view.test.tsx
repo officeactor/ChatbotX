@@ -11,11 +11,15 @@ import {
 import { act, type ReactNode } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import { AdsOverviewView } from "@/features/ads/components/ads-overview-view"
+import {
+  AdsOverviewView,
+  AdsOwnNumbersOverview,
+} from "@/features/ads/components/ads-overview-view"
 import type { AdsInboxOption } from "@/features/ads/hooks/use-ads-report-scope"
 import { formatAdMetric } from "@/features/ads/lib/format-ads-metric"
 import { lastDaysRange } from "@/features/ads/schema/ads-overview-search-params"
 import { orpc } from "@/lib/orpc/query"
+import { attributedReport } from "./helpers/ads-attributed-fixtures"
 import { accounts, readyReport } from "./helpers/ads-report-fixtures"
 
 const mocks = vi.hoisted(() => ({
@@ -25,6 +29,9 @@ const mocks = vi.hoisted(() => ({
   getCapiDeliverySummary: vi.fn(),
   getAdConversationsReport: vi.fn(),
   getReferralStats: vi.fn(),
+  getAttributedAds: vi.fn(),
+  getViewPreferences: vi.fn(),
+  updateViewPreferences: vi.fn(),
   connect: vi.fn(),
   filterProps: vi.fn(),
   resolvePreset: vi.fn(),
@@ -81,6 +88,9 @@ vi.mock("@/lib/orpc/orpc", () => ({
       getCapiDeliverySummary: mocks.getCapiDeliverySummary,
       getAdConversationsReport: mocks.getAdConversationsReport,
       getReferralStats: mocks.getReferralStats,
+      getAttributedAds: mocks.getAttributedAds,
+      getViewPreferences: mocks.getViewPreferences,
+      updateViewPreferences: mocks.updateViewPreferences,
     },
     integrationFacebookAdsAPI: {
       listAdAccounts: vi.fn().mockResolvedValue({ data: [] }),
@@ -100,6 +110,16 @@ const totals = {
   messagingConversationsStarted: 12,
   conversations: 10,
   costPerConversation: 500_000,
+  frequency: null,
+  linkClicks: 40,
+  linkCtr: 4,
+  linkCpc: 125_000,
+  newMessagingConversations: null,
+  leads: null,
+  purchases: null,
+  purchaseValue: null,
+  purchaseRoas: null,
+  comments: null,
 }
 
 const dailyPoint = (date: string, overrides: Record<string, number> = {}) => ({
@@ -170,6 +190,8 @@ describe("AdsOverviewView", () => {
   let onUrlUpdate: ReturnType<typeof vi.fn<OnUrlUpdateFunction>>
 
   beforeEach(() => {
+    // jsdom has no scrollIntoView; the inbox combobox calls it on a later animation frame.
+    Element.prototype.scrollIntoView ??= vi.fn()
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
     for (const mock of Object.values(mocks)) {
       mock.mockReset()
@@ -202,6 +224,11 @@ describe("AdsOverviewView", () => {
       skippedRegion: 0,
     })
     mocks.getReferralStats.mockResolvedValue({ data: [] })
+    mocks.getAttributedAds.mockResolvedValue(attributedReport())
+    mocks.getViewPreferences.mockResolvedValue({
+      columns: null,
+      overviewCards: null,
+    })
     mocks.getAdConversationsReport.mockResolvedValue(conversationsReport())
     onUrlUpdate = vi.fn<OnUrlUpdateFunction>()
     container = document.createElement("div")
@@ -306,12 +333,31 @@ describe("AdsOverviewView", () => {
     expect(container.textContent).not.toContain("ads.overview.states")
   })
 
+  test("the Facebook cards show Meta's link clicks, link CTR and link CPC, not all clicks", async () => {
+    await render(true)
+    await settled("ads.overview.groups.facebook")
+
+    const card = (label: string) =>
+      Array.from(container.querySelectorAll("dt")).find(
+        (dt) => dt.textContent === label,
+      )?.nextElementSibling?.textContent
+    expect(card("ads.performance.metrics.clicks")).toBe("40")
+    expect(card("ads.performance.metrics.ctr")).toBe("4.00%")
+    expect(card("ads.performance.metrics.cpc")).toBe(
+      formatAdMetric("linkCpc", 125_000, { locale: "en", currency: "VND" }),
+    )
+  })
+
   test("a super admin sees Retarget, both card groups, the chart, delivery and referral cards", async () => {
     await render(true)
     await settled("ads.overview.groups.conversations")
 
     expect(container.textContent).toContain("ads.overview.groups.facebook")
-    expect(container.querySelectorAll("dl")).toHaveLength(3)
+    // Facebook, conversations and delivery; our cards are their own section.
+    const metaGroups = Array.from(container.querySelectorAll("dl")).filter(
+      (dl) => !dl.closest("[data-testid=ads-overview-cards]"),
+    )
+    expect(metaGroups).toHaveLength(3)
     await vi.waitFor(() =>
       expect(container.querySelector("[data-testid=chart]")?.textContent).toBe(
         "2",
@@ -860,6 +906,9 @@ describe("AdsOverviewView", () => {
       timezone: "Asia/Ho_Chi_Minh",
       status: "active",
       providerStatus: 1,
+      selected: true,
+      lastSyncedAt: null,
+      syncHealth: "notSynced",
     })
     const twoAccounts = accounts({
       data: [account("act_1", "USD"), account("act_2", "USD")],
@@ -1591,6 +1640,33 @@ describe("AdsOverviewView", () => {
       await render(true, `?${RANGE}`)
       await settled("ads.overview.groups.facebook")
       expect(button("ads.analytics.retarget")).toBeUndefined()
+    })
+  })
+
+  test("without Meta (the tenant hides it) Overview shows our own numbers of every network and never asks Meta", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, retryDelay: 0 } },
+    })
+    act(() => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <NuqsTestingAdapter searchParams="adAccountId=act_1">
+            <AdsOwnNumbersOverview
+              inboxOptions={[]}
+              workspaceCreatedAt={WORKSPACE_CREATED_AT}
+              workspaceId="ws-1"
+              workspaceTimezone={WORKSPACE_TIMEZONE}
+            />
+          </NuqsTestingAdapter>
+        </QueryClientProvider>,
+      )
+    })
+    await vi.waitFor(() => expect(mocks.getAttributedAds).toHaveBeenCalled())
+    expect(mocks.listReportingAdAccounts).not.toHaveBeenCalled()
+    expect(mocks.getAdPerformanceReport).not.toHaveBeenCalled()
+    // A Meta account in the URL never narrows the cards to Meta.
+    expect(mocks.getAttributedAds.mock.calls[0]?.[0]).not.toMatchObject({
+      network: "meta",
     })
   })
 })

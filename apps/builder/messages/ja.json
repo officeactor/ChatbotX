@@ -22,6 +22,15 @@
     "syncMessages": "チャネルからメッセージを同期",
     "syncMessagesDone": "不足していた{count}件のメッセージを同期しました",
     "syncMessagesUpToDate": "メッセージは最新です",
+    "syncMessagesAndContact": "チャネルからメッセージと連絡先情報を同期",
+    "syncContact": "チャネルから連絡先情報を同期",
+    "syncMessagesFailed": "メッセージを同期できませんでした",
+    "syncContactDone": "連絡先情報を同期しました",
+    "syncContactUpToDate": "連絡先情報は最新です",
+    "syncContactCoolingDown": "連絡先情報はたった今確認されました。数分後にもう一度お試しください。",
+    "syncContactUnavailable": "チャネルが連絡先情報を返しませんでした。後でもう一度お試しください。",
+    "syncContactFailed": "連絡先情報を同期できませんでした",
+    "syncContactFactsFailed": "チャネルからフォロー状況を取得できませんでした。後でもう一度お試しください。",
     "archive": "アーカイブ",
     "archiveConversation": "会話をアーカイブ",
     "assign": "割り当て",
@@ -160,7 +169,10 @@
     "stop": "Stop",
     "resume": "Resume",
     "viewRuns": "実行履歴を見る",
-    "editSchedule": "スケジュールを編集"
+    "editSchedule": "スケジュールを編集",
+    "copyNamed": "{name}をコピー",
+    "showNamed": "{name}を表示",
+    "hideNamed": "{name}を隠す"
   },
   "errors": {
     "superAdminRequired": "この操作を行うには、ワークスペースのスーパー管理者である必要があります。",
@@ -168,6 +180,7 @@
   },
   "inboxTranslation": {
     "settings": {
+      "platformBilling": "過去のメッセージの表示、翻訳テスト、プレビュー、送信で AI クレジットを消費する場合があります。本文は選択したプロバイダーに送信されます。",
       "title": "会話の翻訳",
       "description": "お客様のメッセージをチーム向けに、あなたの返信をお客様向けに、受信トレイ内で翻訳します。",
       "saved": "翻訳設定を保存しました",
@@ -322,7 +335,8 @@
         "noExtractableContent": "内容を抽出できませんでした。スプレッドシートのヘッダー行を確認してください。ファイルがスキャン画像か空の可能性もあります。",
         "noEmbeddingProvider": "埋め込みプロバイダーが設定されていません。",
         "enqueueFailed": "ファイルは保存されましたが、処理をキューに登録できませんでした。再インデックスしてもう一度お試しください。",
-        "unknown": "処理が予期せず失敗しました。"
+        "unknown": "処理が予期せず失敗しました。",
+        "creditsExhausted": "ワークスペースのオーナーの AI クレジットがなくなりました。AI クレジットを追加購入してから、ファイルを再処理してください。"
       }
     },
     "reindex": {
@@ -357,11 +371,12 @@
       "conflict": "このファイルは処理中のため、新しいパラメータは適用されませんでした。処理が完了してからもう一度お試しください。"
     },
     "chunks": {
-      "indexOutdated": "位置が未設定のチャンクがあります。ファイルを再インデックスして番号を付けてください。"
+      "indexOutdated": "位置が未設定のチャンクがあります。ファイルを再インデックスして番号を付けてください。",
+      "embeddingModelChanged": "このファイルは別の埋め込みモデルで埋め込まれているため、検索と AI エージェントでは使われません。{model} で埋め込むには再処理してください。 {aiPlatform, select, true {再処理には AI クレジットを使用します。} other {}}"
     },
     "description": "エージェントがPDFやドキュメントなどを利用できるようにします",
     "title": "ナレッジ",
-    "noEmbeddingProvider": "埋め込みプロバイダーが設定されていません。AIファイルの埋め込みにはOpenAIまたはGeminiとの連携が必要です。DeepSeekとClaudeは埋め込みモデルに対応していません。",
+    "noEmbeddingProvider": "埋め込みプロバイダーがありません。OpenAI または Gemini の連携を接続するか、OpenAI または Gemini をプロバイダーとする AI Platform を有効にしてください。DeepSeek、Claude、Muse は AI ファイルを埋め込めません。",
     "testQuery": {
       "title": "Test query",
       "description": "ファイルを選んで質問すると、どのチャンクが回答になるかを確認できます。シミュレートされるのは検索ステップのみで、AIの回答は生成されません。",
@@ -410,7 +425,8 @@
         "allBelowThreshold": "チャンクは見つかりましたが、すべてしきい値を下回っています。試行用のしきい値を下げてみてください。",
         "noMatches": "一致するチャンクが見つかりませんでした。",
         "agentHasNoFiles": "このエージェントにはナレッジファイルがありません。"
-      }
+      },
+      "embeddingOutdatedFiles": "別の埋め込みモデルで埋め込まれた {count, plural, one {# 件のファイル} other {# 件のファイル}}をスキップしました。検索に含めるには再処理してください。"
     },
     "create": {
       "trigger": "ナレッジを追加",
@@ -436,7 +452,8 @@
         "invalidRedirect": "URL が無効なアドレスにリダイレクトしています。",
         "uploadPathNotAllowed": "アップロードされたファイルは許可されていません。もう一度アップロードしてください。"
       }
-    }
+    },
+    "creditsExhausted": "ワークスペースのオーナーの AI クレジットが残っていないため、AI Platform で AI ファイルを埋め込めません。AI クレジットを追加購入するか、独自の OpenAI または Gemini キーを接続してください。"
   },
   "aiFunctions": {
     "description": "LLM関数を設定してAIエージェントをより賢くします",
@@ -511,6 +528,7 @@
     "messagesSent": "送信済みメッセージ",
     "selectRange": "期間を選択",
     "dateFilterPreset": "日付フィルターのプリセット",
+    "refresh": "更新",
     "noResults": "結果がありません。",
     "noData": "データがありません",
     "errorLogRetentionNotice": "エラーログは直近{days}日間のみ保持されます。",
@@ -607,7 +625,11 @@
       "mac": "月間アクティブ連絡先数の上限に達しました。さらに多くの連絡先にリーチするにはプランをアップグレードしてください。"
     },
     "pastDue": {
-      "message": "前回の支払いに失敗しました。ワークスペースを引き続き利用するには、支払い方法を更新してください。"
+      "message": "前回の支払いに失敗しました。ワークスペースを引き続き利用するには、支払い方法を更新してください。",
+      "bannerTitle": "支払いに失敗しました",
+      "bannerDescription": "支払い方法を更新するまで、新しいリソースは作成できません。チャネルの接続解除とワークスペースの削除予約は引き続き行えます。",
+      "bannerCta": "支払い情報を更新",
+      "createDisabled": "支払い方法を更新するまで、新しい{feature}は作成できません。"
     },
     "trial": {
       "planName": "トライアル",
@@ -1240,7 +1262,7 @@
       "fromGoogleAd": "Google 広告経由",
       "fromTiktokAd": "TikTok広告から",
       "clickedAd": "広告をクリック",
-      "clickedAdProvider": "クリックした広告プラットフォーム",
+      "clickedAdProvider": "クリックした広告ネットワーク",
       "visitedWebPage": "訪問したウェブページ",
       "visitedWebParam": "キャンペーンパラメータ付きで訪問",
       "privateReplyReceived": "投稿からのプライベート返信を受信",
@@ -1251,7 +1273,10 @@
       "adProviders": {
         "meta": "Meta",
         "google": "Google",
-        "tiktok": "TikTok"
+        "tiktok": "TikTok",
+        "zalo": "Zalo",
+        "line": "LINE",
+        "telegram": "Telegram"
       },
       "ctwaConversion": "広告コンバージョン",
       "lastUserInputTypes": {
@@ -1340,6 +1365,9 @@
       },
       "adPrefix": "広告",
       "allAds": "すべての広告"
+    },
+    "clickedAdSelector": {
+      "inboxCount": "{count, plural, one {# 件の受信箱} other {# 件の受信箱}}"
     },
     "noTopic": "トピックなし",
     "trackingSince": "{date} から記録されています。それ以前のアクティビティは含まれません。",
@@ -1430,6 +1458,9 @@
     "zaloPersonal": {
       "label": "Zalo 個人"
     },
+    "tiktokPersonal": {
+      "label": "TikTok Personal"
+    },
     "telegram": {
       "label": "Telegram",
       "botToken": "ボットトークン",
@@ -1497,6 +1528,7 @@
       "anyConditions": "以下のいずれかの条件",
       "label": "連絡先フィルター",
       "onlyContactsMatch": "次の条件に一致する連絡先のみ",
+      "invalidFilter": "リンクのフィルターが無効です。一致する連絡先はありません。連絡先を表示するには削除してください。",
       "moreOptions": "その他のオプション"
     },
     "contactNote": {
@@ -1797,10 +1829,10 @@
       "label": "連絡先ID"
     },
     "channelIdentity": {
-      "psid": "PSID (ページスコープID)",
-      "igsid": "IGSID (InstagramスコープID)",
+      "psid": "PSID",
+      "igsid": "IGSID",
       "whatsappId": "WhatsApp ID",
-      "bsuid": "BSUID (ビジネススコープのユーザーID)",
+      "bsuid": "BSUID",
       "zaloUserId": "ZaloユーザーID",
       "telegramChatId": "TelegramチャットID",
       "tiktokUserId": "TikTokユーザーID",
@@ -1808,11 +1840,19 @@
       "webchatGuestId": "WebチャットゲストID",
       "externalId": "外部ID",
       "channelId": "チャネルID",
-      "lineUserId": "LINEユーザーID"
+      "lineUserId": "LINEユーザーID",
+      "hint": {
+        "psid": "ページスコープID",
+        "igsid": "InstagramスコープID",
+        "bsuid": "ビジネススコープのユーザーID"
+      }
     },
     "channelProfile": {
       "followsBusiness": "ビジネスをフォロー中",
       "followerCount": "フォロワー数",
+      "followsOfficialAccount": "OAをフォロー中",
+      "isFriend": "友だち",
+      "addedAsFriend": "友だち追加済み",
       "yes": "はい",
       "no": "いいえ",
       "messagingWindow": {
@@ -2561,7 +2601,8 @@
       "label": "APIアクセストークン"
     },
     "fullName": {
-      "label": "氏名"
+      "label": "氏名",
+      "hint": "受信トレイに表示される名前。"
     },
     "botFields": {
       "label": "ボットフィールド"
@@ -2800,7 +2841,9 @@
       "featureMessagingDescription": "ダイレクトメッセージを受信・送信します。TikTok は EEA、スイス、英国で登録されたアカウントにメッセージ機能を提供していません。これらのアカウントではオフにしてください。",
       "featureComments": "コメント",
       "featureCommentsDescription": "コメント自動化のためにコメントを受信します：公開返信、いいね、非表示。",
-      "featuresReconnectHint": "変更はこれから接続するアカウントに適用されます。既存のアカウントは権限を更新するために再接続してください。"
+      "featuresReconnectHint": "変更はこれから接続するアカウントに適用されます。既存のアカウントは権限を更新するために再接続してください。",
+      "welcomeFlowDescription": "このTikTokアカウントに初めてメッセージが届いたときに、キーワードとデフォルト返信の代わりに送信されます。",
+      "businessAccountRequired": "TikTok はビジネスアカウントが必要です。個人アカウントとクリエイターアカウントは接続できません。"
     },
     "drip": {
       "label": "ドリップ"
@@ -3031,6 +3074,13 @@
       "dataManager": "Data Manager API（推奨）",
       "legacy": "従来のアップロード API"
     },
+    "googleAdsAccessLevel": {
+      "label": "Google Ads アクセスレベル",
+      "hint": "この Google Cloud プロジェクトに Google が承認したアクセスレベルを設定します。",
+      "explorer": "Explorer",
+      "basic": "Basic",
+      "standard": "Standard"
+    },
     "referralName": {
       "label": "紹介者の名前"
     },
@@ -3137,6 +3187,19 @@
     "beta": "Beta",
     "smsOptIn": {
       "label": "SMS配信登録"
+    },
+    "tiktokAds": {
+      "label": "TikTok Ads",
+      "appId": "アプリ ID",
+      "secret": "アプリシークレット",
+      "secretKeepHint": "空欄のままにすると保存済みのアプリシークレットが保持されます。",
+      "secretIsSet": "アプリシークレットは設定済みです。",
+      "secretIsNotSet": "アプリシークレットは未設定です。",
+      "secretRequired": "アプリシークレットを入力してください。まだ保存されていません。",
+      "authorizationUrl": "広告主の認可 URL",
+      "authorizationUrlHint": "TikTok のアプリページ (Basic Information) からコピーしてください。https:// で始まる TikTok のアドレスである必要があります。",
+      "redirectUrl": "リダイレクト URL",
+      "redirectUrlHint": "この URL を TikTok のアプリのリダイレクト URL に追加してください。"
     }
   },
   "flows": {
@@ -4027,17 +4090,19 @@
       "automationRules": "自動化ルール",
       "groupResources": "リソース",
       "soon": "近日",
-      "backToMainMenu": "メインメニュー"
+      "backToMainMenu": "メインメニュー",
+      "time": "時間",
+      "trackingLinks": "トラッキングリンク"
     },
     "soon": {
-      "campaigns": "キャンペーン、広告セット、広告を1つのツリーで確認し、オン/オフの切り替えや予算・スケジュールの編集ができます。",
-      "creatives": "画像、動画、広告クリエイティブのライブラリ。配置ごとのプレビュー付きです。",
-      "audiences": "作成したオーディエンスを管理し、類似、ウェブサイト、エンゲージメントのオーディエンスを作成できます。",
-      "automationRules": "指標が上限を超えたら広告を停止したり予算を変更したりでき、広告が却下されたり予算が尽きたりすると通知します。"
+      "campaigns": "キャンペーン、広告セット、広告を1か所で確認し、オン/オフの切り替えや予算・スケジュールの編集ができます。",
+      "creatives": "画像、動画、クリエイティブのライブラリ。配置ごとのプレビュー付きです。",
+      "audiences": "オーディエンスを管理し、類似、ウェブサイト、エンゲージメントのオーディエンスを作成できます。",
+      "automationRules": "指標が上限を超えたら広告を停止したり予算を変更したりでき、広告が却下されたり予算が尽きたりするとアラートを受け取れます。"
     },
     "connectAccounts": {
       "adAccountName": "広告アカウント名",
-      "adAccountsReconnectBanner": "Meta広告アカウントのトークンが期限切れ、または権限が失われました。広告レポートを利用できる状態に保つには、Facebook広告を再接続してください。",
+      "adAccountsReconnectBanner": "Meta広告アカウントへのアクセスが期限切れ、または取り消されました。広告レポートを引き続き確認するには、Facebook広告を再接続してください。",
       "adAccountsEmpty": "このFacebook広告の接続では、Meta広告アカウントが見つかりませんでした。",
       "reconnect": "再接続",
       "reconnectSuccess": "WhatsAppアカウントを再接続しました。",
@@ -4067,14 +4132,14 @@
       "retarget": "リターゲット",
       "thoseWhoStartedConversation": "会話を開始したユーザー",
       "retargetDialog": {
-        "title": "広告連絡先をリターゲット",
+        "title": "広告経由の顧客をリターゲット",
         "createAudience": "オーディエンスを作成",
         "useExistingAudience": "既存のオーディエンスを使用",
         "audienceName": "オーディエンス名",
         "audiencePrefix": "広告",
         "confirm": "同期を開始",
-        "success": "リターゲットオーディエンスの同期をキューに追加しました。",
-        "error": "リターゲットオーディエンスの同期をキューに追加できませんでした。",
+        "success": "リターゲットオーディエンスを同期しています。",
+        "error": "リターゲットオーディエンスの同期を開始できませんでした。",
         "pickChannel": "チャネルを選択",
         "pickInbox": "受信トレイを選択"
       },
@@ -4091,13 +4156,13 @@
         "contactName": "連絡先名",
         "phone": "電話番号",
         "adId": "広告ID",
-        "occurredAt": "発生日時",
+        "occurredAt": "日時",
         "channel": "チャネル"
       },
       "inboxFilter": {
         "label": "受信トレイ",
         "chooseChannel": "先にチャンネルを選択してください",
-        "dropped": "{count, plural, one {リンク内の # 件の受信トレイは利用できないため無視されました。} other {リンク内の # 件の受信トレイは利用できないため無視されました。}}",
+        "dropped": "{count, plural, one {リンク内の # 件の受信トレイは使用できないためスキップされました。} other {リンク内の # 件の受信トレイは使用できないためスキップされました。}}",
         "clear": "受信トレイのフィルターを解除",
         "more": "受信トレイ：{count}"
       }
@@ -4117,10 +4182,10 @@
       "noTags": "タグが見つかりません。",
       "keywordRules": "キーワードルール",
       "selectKeywordRules": "キーワードルールを選択",
-      "noKeywordRules": "受信キーワードルールが見つかりません。",
+      "noKeywordRules": "受信メッセージのキーワードルールはまだありません。",
       "replyOptions": "返信オプション",
       "firstReplyOnly": "最初のメッセージのみ",
-      "dedupeNote": "1つの会話・ルールにつき、1日最大1件のイベントのみ記録されます。"
+      "dedupeNote": "各会話は、ルールごとに1日最大1件のイベントを送信します。"
     },
     "overview": {
       "lastUpdated": "最終更新 {time}",
@@ -4128,8 +4193,8 @@
       "conversationsOnly": "すべての広告からの会話を、受信ボックスから集計しています。",
       "otherAds": "その他の広告からの会話",
       "groups": {
-        "facebook": "Facebookのデータ",
-        "conversations": "会話のデータ"
+        "facebook": "Facebookから",
+        "conversations": "会話から"
       },
       "chart": {
         "title": "期間ごとのパフォーマンス",
@@ -4137,22 +4202,22 @@
         "spend": "費用（{currency}、左軸）",
         "conversations": "広告からの会話（右軸）",
         "description": "広告費と広告からの会話の日別推移、{from} – {to}。",
-        "inboxSpendCaption": "費用は広告アカウント全体の値で、会話は選択した受信トレイの値です。"
+        "inboxSpendCaption": "費用は広告アカウント全体が対象で、会話は選択した受信トレイが対象です。"
       },
       "actions": {
         "connectMeta": "Metaを接続",
         "reconnect": "再接続"
       },
       "warnings": {
-        "throttled": "Facebookがこの広告アカウントへの呼び出しを制限しています。{time}時点のデータを表示中で、約{minutes}分後に更新されます。",
-        "providerUnavailable": "Facebook に接続できませんでした。{time} 時点のデータを表示しています。Facebook が再び利用可能になると更新されます。",
-        "rateLimited": "このワークスペースで要求されたレポートが多すぎます。{time} 時点のデータを表示しています。約 {minutes} 分後に更新されます。",
-        "someSourcesNeedReconnect": "{source}の再接続が必要です。この接続でしか読み取れない広告アカウントは含まれていません。"
+        "throttled": "Facebookがこの広告アカウントへのアクセスを制限しています。{time}時点のデータを表示中で、約{minutes}分後に更新されます。",
+        "providerUnavailable": "Facebookに接続できませんでした。{time}時点のデータを表示中で、Facebookが復旧すると更新されます。",
+        "rateLimited": "このワークスペースのレポート要求が多すぎます。{time}時点のデータを表示中で、約{minutes}分後に更新されます。",
+        "someSourcesNeedReconnect": "{source}の再接続が必要です。この接続でしか読み取れない広告アカウントはカウントされません。"
       },
       "states": {
         "notConnected": {
           "title": "Metaを接続して広告の統計を表示",
-          "body": "統計は広告アカウントから読み取られ、広告がChatbotXにもたらした会話と並べて表示されます。"
+          "body": "広告アカウントの費用と成果を、広告がChatbotXにもたらした会話と並べて確認できます。"
         },
         "notConnectedMember": {
           "title": "Metaが接続されていません",
@@ -4164,24 +4229,24 @@
         },
         "adAccountNotFound": {
           "title": "広告アカウントが見つかりません",
-          "body": "選択した広告アカウントには、現在の接続からアクセスできなくなりました。別のアカウントを選択してください。"
+          "body": "選択した広告アカウントにはアクセスできなくなりました。別のアカウントを選択してください。"
         },
         "tooLarge": {
           "title": "レポートが大きすぎます",
           "body": "より短い期間を選択してください。",
           "action": "過去7日間を表示",
-          "tooManyAdsAllAccounts": "広告が多すぎるため、すべてをまとめて表示できません。広告アカウントを1つ選択してください。",
+          "tooManyAdsAllAccounts": "広告が多すぎて一度に表示できません。広告アカウントを1つ選択してください。",
           "tooManyAdsOneAccount": "この広告アカウントは広告が多すぎるため表示できません。"
         },
         "unavailable": {
           "title": "統計を一時的に利用できません",
-          "body": "Facebookがこの広告アカウントへの呼び出しを制限しています。約{minutes}分後にもう一度お試しください。",
+          "body": "Facebookがこの広告アカウントへのアクセスを制限しています。約{minutes}分後にもう一度お試しください。",
           "providerUnavailable": "Facebookのデータを読み込めませんでした。もう一度お試しください。",
-          "rateLimited": "このワークスペースで直近1分間に作成されたレポートが多すぎます。しばらくしてからもう一度お試しください。"
+          "rateLimited": "このワークスペースで作成されたレポートが多すぎます。数分後にもう一度お試しください。"
         },
         "rangeTooOld": {
           "title": "期間の開始が早すぎます",
-          "body": "期間が保存されている履歴より前から始まっています。開始日をもっと後の日付にしてください。"
+          "body": "そこまで過去の保存データはありません。開始日をもっと後の日付にしてください。"
         },
         "failed": {
           "title": "統計を読み込めませんでした",
@@ -4189,7 +4254,6 @@
         },
         "noAds": {
           "title": "この広告アカウントにはまだ広告がありません",
-          "body": "アカウントに広告ができると、その統計がここに表示されます。",
           "action": "Click-to-Message広告を作成"
         },
         "noMatch": {
@@ -4202,18 +4266,18 @@
         },
         "inboxesUnavailable": {
           "title": "これらの受信トレイは利用できません",
-          "body": "このリンクの受信トレイは存在しないか、別のチャンネルのものです。フィルターを解除すると広告を再び表示できます。"
+          "body": "このリンクの受信トレイは削除されたか、別のチャネルのものです。フィルターを解除すると広告を再び表示できます。"
         }
       },
       "reach": {
-        "accounts": "複数の広告アカウントを合算する場合は利用できません",
+        "accounts": "複数の広告アカウントをまとめる場合は利用できません",
         "inbox": "受信トレイで絞り込む場合は利用できません"
       },
       "accounts": {
         "excluded": "次の広告アカウントは合計に含まれていません:",
-        "incomplete": "広告アカウントの一覧が不完全な可能性があり、この合計にアカウントが欠けている場合があります。",
+        "incomplete": "広告アカウントの一覧が不完全な可能性があるため、合計にアカウントが欠けている場合があります。",
         "reasons": {
-          "throttled": "Facebook が呼び出しを制限しています",
+          "throttled": "Facebook がアクセスを制限しています",
           "providerUnavailable": "Facebook に接続できませんでした",
           "reconnectRequired": "再接続が必要です",
           "adAccountNotFound": "アクセスできなくなりました"
@@ -4252,8 +4316,8 @@
         "placeholder": "キャンペーン、広告セット、広告、IDを検索"
       },
       "table": {
-        "title": "広告ID別の統計",
-        "tooltip": "アカウント内のすべての広告（削除済みを除く）。まだ配信されていない広告も含みます。指標は選択した期間が対象です。",
+        "title": "広告別の統計",
+        "tooltip": "削除されていないすべての広告（まだ配信されていない広告も含む）。数値は選択した期間が対象です。",
         "tooltipAria": "データの範囲",
         "caption": "{count}件の広告 · {account}",
         "adId": "広告ID",
@@ -4265,7 +4329,7 @@
         "account": "広告アカウント"
       },
       "pager": {
-        "range": "{total}件中{from}–{to}件の広告",
+        "range": "{total}件の{noun}中 {from}–{to}件",
         "perPage": "{count}行 / ページ",
         "perPageAria": "ページあたりの行数",
         "previous": "前へ",
@@ -4280,15 +4344,60 @@
       },
       "otherAds": {
         "title": "会話があるその他の広告",
-        "hint": "これらの広告は別の広告アカウントにあるか、アーカイブまたは削除されています。"
+        "hint": "これらの広告は別の広告アカウントに属しているか、アーカイブまたは削除されています。"
       }
+    },
+    "google": {
+      "network": {
+        "label": "ネットワーク",
+        "meta": "Meta",
+        "google": "Google"
+      },
+      "campaigns": {
+        "title": "Google 広告のキャンペーン",
+        "total": "合計",
+        "empty": "この Google 広告アカウントには、この期間のキャンペーンがありません。",
+        "search": "キャンペーンを検索"
+      },
+      "states": {
+        "notConnected": {
+          "title": "Google 広告が接続されていません",
+          "body": "Google 広告を接続すると、キャンペーンの統計を確認できます。"
+        },
+        "reconnectRequired": {
+          "title": "Google 広告を再接続",
+          "body": "Google 広告の接続の有効期限が切れたか、権限が失われました。続行するには再接続してください。"
+        },
+        "adAccountNotFound": {
+          "title": "Google 広告アカウントが見つかりません",
+          "body": "接続中の Google アカウントは、この Google 広告アカウントを読み取れなくなりました。"
+        },
+        "unavailable": {
+          "title": "Google 広告の統計は一時的に利用できません",
+          "body": "Google がキャンペーン統計へのアクセスを制限しています。約 {minutes} 分後にもう一度お試しください。"
+        }
+      },
+      "stale": "Google 広告の統計を更新できませんでした。{time} のデータを表示しています。"
+    },
+    "accountSelection": {
+      "title": "Ads で使う広告アカウント",
+      "description": "レポートと操作は選択したアカウントのみが対象です。",
+      "pickOne": "アカウントを1つ以上選択してください。",
+      "saveError": "保存できませんでした。もう一度お試しください。",
+      "count": "{count}/{total} 件選択中",
+      "search": "アカウントを検索",
+      "noMatch": "アカウントが見つかりません。",
+      "laterNotIncluded": "後から追加したアカウントは含まれません。",
+      "saved": "保存しました。",
+      "selectAll": "すべて選択",
+      "clearAll": "選択を解除"
     },
     "connections": {
       "disconnect": {
-        "description": "{connection} は、ChatbotX での統計の取得と広告の管理に使われなくなります。\nChatbotX はこの接続を削除します。Meta の ads_management と ads_read の権限は、他にそれらを使用している接続がない場合にのみ、その Facebook アカウントについて取り消されます。それ以外の権限が取り消されることはありません。\n同期済みの統計は保持されます。Meta で配信中の広告は停止されません。"
+        "description": "{connection} は、ChatbotX での統計の取得と広告の管理に使われなくなります。\nMeta の ads_management と ads_read の権限は、他にそれらを使用している接続がない場合にのみ、この Facebook アカウントについて取り消されます。それ以外の権限が取り消されることはありません。\n同期済みの統計は保持されます。Meta で配信中の広告は停止されません。"
       },
       "joinedLabel": "{first} – {second}",
-      "askSuperAdmin": "広告アカウントの接続、再接続、切断は、広告権限を持つワークスペース管理者に依頼してください。",
+      "askSuperAdmin": "広告アカウントの接続、再接続、切断ができるのは、広告権限を持つワークスペース管理者のみです。",
       "status": {
         "connected": "接続済み",
         "reconnectRequired": "再接続が必要",
@@ -4297,12 +4406,519 @@
       "kinds": {
         "adsWide": {
           "title": "Meta Ads",
-          "description": "広告アカウントの統計を読み取り、ワークスペース全体の広告を管理します。"
+          "description": "Meta広告アカウントの統計を読み取り、広告を管理します。"
         },
         "googleAds": {
           "title": "Google Ads",
           "description": "会話からのコンバージョンをGoogle広告に送信します。"
+        },
+        "tiktokAds": {
+          "title": "TikTok Ads",
+          "description": "TikTok広告アカウントの統計を読み取ります。"
         }
+      },
+      "tiktokAds": {
+        "more": "ほか {count} 件",
+        "disconnectDescription": "ChatbotX はこの TikTok 広告の接続の使用をやめ、アクセスを取り消します。TikTok の広告アカウントと広告は変更されません。TikTok チャネル（メッセージ、コメント、投稿）には影響しません。"
+      },
+      "sync": {
+        "lastSynced": "最終同期 {time}",
+        "neverSynced": "まだ同期されていません",
+        "syncNow": "今すぐ同期",
+        "failed": "同期をキューに追加できませんでした。後でもう一度お試しください。",
+        "cooldown": "同期したばかりです。{minutes}分後にもう一度お試しください。",
+        "loadFailed": "同期の状況を読み込めませんでした。しばらくしてからもう一度お試しください。",
+        "inProgress": "このアカウントの同期はすでに実行中です。",
+        "error": {
+          "reconnectRequired": "同期するには、この連携を再接続してください。",
+          "throttled": "ネットワークがリクエストを制限しています。まもなく再試行します。",
+          "incomplete": "このアカウントは大きすぎるため、一部のみ同期されました。",
+          "other": "同期に失敗しました。後で再試行します。"
+        },
+        "queued": "同期をキューに追加しました。数分以内に開始されます。",
+        "availableIn": "「今すぐ同期」は {time} に再び使えます。",
+        "pass": {
+          "running": "今すぐ同期しています…",
+          "queued": "キュー待ち：まもなく開始されます。",
+          "postponed": "{time} まで延期されました。"
+        },
+        "wait": {
+          "budget": "ネットワークのリクエスト枠に空きができるのを待っています。空きができ次第、自動で同期されます。",
+          "providerThrottled": "ネットワークから速度を落とすよう求められました。自動的に再試行します。",
+          "storeUnavailable": "当社側で同期を一時停止しています。自動的に再開されます。"
+        },
+        "delayed": "遅れが出ています。自動的に追いつきますが、1時間以上続く場合はサポートにお問い合わせください。",
+        "accessLost": "この広告アカウントへのアクセスが失われました。同期を維持するには再接続してください。",
+        "refusal": {
+          "disabled": "現在、このネットワークでは同期を利用できません。",
+          "notSyncable": "この広告アカウントは現在同期できません。選択されていない、アクセスが失われた、または予算の空きを待っています。",
+          "planExpired": "プランの有効期限が切れました。同期を再開するには更新してください。"
+        },
+        "network": {
+          "switchedOff": "このプラットフォームでは広告の同期が一時停止中です。レポートは引き続きネットワークから直接読み込みます。",
+          "noCredential": "このプラットフォームでは、このネットワークのバックグラウンド同期が設定されていません。レポートは引き続きネットワークから直接読み込みます。",
+          "discovering": "広告アカウントを探しています…",
+          "notDiscovered": "広告アカウントは、最初の確認が終わるとここに表示されます。",
+          "noAccounts": "この接続には広告アカウントが見つかりませんでした。",
+          "nextTry": "次の再試行は {time} です。",
+          "discoveryFailed": {
+            "reconnectRequired": "広告アカウントを一覧表示できませんでした。この接続を再接続してください。",
+            "permission": "広告アカウントを一覧表示できませんでした。この接続には権限が不足しています。再接続して、要求されたすべての権限を許可してください。",
+            "throttled": "広告アカウントをまだ一覧表示できません。ネットワークがリクエストを制限しています。",
+            "other": "一時的なエラーのため、広告アカウントを一覧表示できませんでした。"
+          }
+        },
+        "rediscover": {
+          "action": "広告アカウントを確認",
+          "queued": "広告アカウントを確認しています。新しいアカウントは数分以内に表示されます。",
+          "cooldown": "確認したばかりです。{minutes}分後にもう一度お試しください。",
+          "failed": "確認を開始できませんでした。後でもう一度お試しください。",
+          "noConnection": "先に広告アカウントを接続してください。"
+        },
+        "showAll": "広告アカウント {count} 件をすべて表示",
+        "showAllAccounts": "すべての広告アカウントを表示",
+        "showLess": "表示を減らす",
+        "networkCard": {
+          "description": "Click-to-Message の接続からアクセスできる広告アカウントは、ここで同期されます。"
+        }
+      },
+      "unavailable": "現在、{connection} の状態を読み込めませんでした。"
+    },
+    "errors": {
+      "notYetAvailable": "まだ対応していません。TikTok の承認待ちです。アカウントには何も変更はありません。",
+      "reconnectRequired": "もう1つの権限を付与するには、再接続してください。",
+      "networkHidden": "この広告ネットワークは、このプラットフォームでは利用できません。"
+    },
+    "time": {
+      "filters": {
+        "network": "広告ネットワーク",
+        "allNetworks": "すべてのネットワーク",
+        "more": "フィルター（{count}）",
+        "fromHour": "開始時刻",
+        "toHour": "終了時刻"
+      },
+      "bucket": {
+        "label": "グループ化",
+        "day": "日",
+        "hour": "時間",
+        "hourDisabled": "時間別表示は31日以内の期間で利用できます"
+      },
+      "chart": {
+        "description": "広告からの電話番号、会話、新規注文の推移",
+        "phones": "広告からの電話番号",
+        "conversations": "広告からの会話",
+        "orders": "新規注文"
+      },
+      "table": {
+        "caption": "広告からの会話・電話番号・注文（期間別）",
+        "time": "期間",
+        "adConversations": "広告からの会話",
+        "networkConversations": "{network}からの会話",
+        "organic": "自然流入の会話",
+        "allConversations": "すべての会話",
+        "phones": "広告からの電話番号",
+        "newOrders": "新規注文",
+        "closedOrders": "成約した注文",
+        "unknownOrders": "不明な注文",
+        "closeRate": "成約率",
+        "revenue": "売上",
+        "total": "合計",
+        "helpLabel": "{column}について",
+        "help": {
+          "adConversations": "お客様の新しい会話（直前7日間にダイレクトメッセージなし）。7日以内の最新の広告クリックに計上されます。",
+          "network": "同じ内容で、このネットワークの広告のみ。",
+          "organic": "お客様の新しい会話（直前7日間にダイレクトメッセージなし）で、7日以内に広告クリックがないもの。",
+          "phones": "広告クリックの後7日以内にお客様が送信した電話番号。集計方法は表の下の注記を参照してください。",
+          "newOrders": "お客様の広告クリックから7日以内に作成された注文。最新のクリックに計上されます。",
+          "closed": "そのクリックから7日以内に確定した新規注文で、キャンセルも返金もされていないもの。",
+          "unknown": "確定・発送・完了済みで確定時刻が不明な注文（ShopifyやWooCommerceの注文など）。成約率には含めません。",
+          "closeRate": "成約した注文を、（新規注文 − 不明な注文）で割った値。",
+          "revenue": "成約した注文の合計。通貨ごとに1行で、合算しません。"
+        },
+        "phonesNote": {
+          "perAdClick": "同じ広告クリックの後に複数回番号を送信した顧客は、合計では1人として数えます。",
+          "perContact": "残した番号の数にかかわらず、お客様は合計で1回だけ数えます。",
+          "perMessage": "電話番号を含むメッセージは1通ごとに数えます。"
+        }
+      },
+      "networkOther": "その他のネットワーク",
+      "provisional": "暫定",
+      "provisionalHint": "この数値は変わる可能性があります。クリックは最大72時間遅れて記録されることがあり、注文は後からキャンセルや返金される場合があります。",
+      "notCounted": "未集計：集計は{since}から開始",
+      "notCountedYet": "まだ集計されていません",
+      "unavailableWithNetwork": "広告ネットワークで絞り込んでいる間は利用できません",
+      "notStarted": "集計はこの機能をオンにした時点から始まったため、それ以前の日には数値がありません。",
+      "empty": {
+        "title": "この期間に広告の動きはありません",
+        "body": "これらの条件で集計された項目はありません。より広い期間をお試しください。",
+        "bodyNoFilters": "この期間には何もカウントされていません。期間を広げてお試しください。"
+      },
+      "error": {
+        "title": "レポートを読み込めませんでした",
+        "body": "問題が発生しました。もう一度お試しください。",
+        "retry": "再試行"
+      }
+    },
+    "attributed": {
+      "levels": {
+        "label": "レポートのレベル",
+        "ad": "広告",
+        "campaign": "キャンペーン",
+        "adSet": "広告セット",
+        "adGroup": "広告グループ"
+      },
+      "search": "名前またはIDで検索",
+      "onlyConversations": "会話がある行のみ",
+      "caption": "広告またはキャンペーンごとの自社の数値と広告ネットワークの数値",
+      "groups": {
+        "own": "ChatbotXのデータ",
+        "network": "広告ネットワークのデータ"
+      },
+      "columns": {
+        "name": "名前",
+        "conversations": "会話",
+        "phones": "電話番号",
+        "newOrders": "新規注文",
+        "closedOrders": "成約した注文",
+        "unknownOrders": "不明な注文",
+        "closeRate": "成約率",
+        "revenue": "売上",
+        "spend": "費用",
+        "impressions": "インプレッション",
+        "clicks": "クリック",
+        "ctr": "CTR",
+        "cpc": "CPC",
+        "cpm": "CPM",
+        "actions": "操作",
+        "budget": "予算",
+        "budgetRemaining": "残り",
+        "reach": "リーチ",
+        "frequency": "フリークエンシー",
+        "newMessagingConversations": "新しいメッセージの連絡先",
+        "messagingConversationsStarted": "開始されたメッセージスレッド",
+        "leads": "リード（Meta）",
+        "purchases": "購入",
+        "purchaseValue": "購入金額",
+        "purchaseRoas": "ROAS",
+        "comments": "投稿へのコメント",
+        "costPerClosedOrder": "成約注文あたりの費用",
+        "revenuePerSpend": "売上 / 費用",
+        "conversions": "コンバージョン（Google）",
+        "conversionsValue": "コンバージョン値（Google）",
+        "allConversions": "すべてのコンバージョン（Google）",
+        "tiktokDirectMessageConversations": "TikTok DMの会話",
+        "tiktokMessagingAppConversations": "メッセージアプリの会話（TikTok）"
+      },
+      "help": {
+        "conversations": "お客様の新しい会話（直前7日間にダイレクトメッセージなし）。7日以内の最新の広告クリックに計上されます。",
+        "phones": "広告クリックの後7日以内にお客様が送信した電話番号。表の下の注記のとおりに数えます。合計は数え直したもので、行を足し合わせることはありません。",
+        "newOrders": "お客様の広告クリックから7日以内に作成された注文。最新のクリックに計上されます。",
+        "closedOrders": "そのクリックから7日以内に確定した新規注文で、キャンセルも返金もされていないもの。",
+        "unknownOrders": "確定・発送・完了済みで確定時刻が不明な注文（ShopifyやWooCommerceの注文など）。成約率には含めません。",
+        "closeRate": "成約した注文を、（新規注文 − 不明な注文）で割った値。",
+        "revenue": "成約した注文の合計。通貨ごとに1行で、合算はしません。",
+        "spend": "期間中に使われた金額。広告アカウントの通貨とタイムゾーンで表示します。",
+        "clicks": "Meta：リンクのクリック。Google：広告へのすべてのクリック。合計はネットワークを1つ選んだときだけ表示されます。",
+        "ctr": "クリック数をインプレッションで割った値（Meta：リンクのクリック）。合計はネットワークを1つ選んだときだけ表示されます。",
+        "cpc": "費用をクリック数で割った値（Meta：リンクのクリック）。合計はネットワークを1つ選んだときだけ表示されます。",
+        "cpm": "1,000インプレッションあたりの費用。",
+        "budget": "1日または通算で使える上限額。広告セットと広告には、消化元のレベルの予算が表示されます。",
+        "budgetRemaining": "通算予算から使った額を引いた値。",
+        "reach": "広告を1回以上見た人数。行をまたいで合計しません。",
+        "frequency": "リーチした1人あたりのインプレッション数。行をまたいで合計しません。",
+        "newMessagingConversations": "初めてメッセージを送った人数（Metaの集計）。GoogleとTikTokにはこの数値はありません。",
+        "messagingConversationsStarted": "広告から始まった会話数（広告ネットワークの集計）。",
+        "leads": "Metaが広告に対して数えたリード。ChatbotXが数える電話番号とは異なります。",
+        "purchaseRoas": "購入金額を費用で割った値（ネットワークの数値）。",
+        "revenuePerSpend": "ChatbotXの売上を同じ通貨の費用で割った値。",
+        "conversions": "Google が数えたコンバージョン：「コンバージョン」に含めるアクションのみ。Google はコンバージョンの一部を割り当てることがあります。合計はネットワークを 1 つ選んだときだけ表示されます。",
+        "conversionsValue": "それらのコンバージョンの Google 上の値（広告アカウントの通貨）。合計はネットワークを 1 つ選んだときだけ表示されます。",
+        "allConversions": "Google がこの広告について記録したすべてのコンバージョン アクション（「コンバージョン」に含めないものも含む）。合計はネットワークを 1 つ選んだときだけ表示されます。",
+        "tiktokDirectMessageConversations": "TikTokが広告に帰属させたTikTokダイレクトメッセージの会話。メッセージアプリの数やChatbotXの会話数とは合算しません。",
+        "tiktokMessagingAppConversations": "TikTokが広告に帰属させた、メッセージアプリ（Messenger、WhatsApp、Zalo、LINEなど）で始まった会話。TikTok DMの数とは合算しません。"
+      },
+      "row": {
+        "unknownAd": "広告不明",
+        "unknownCampaign": "キャンペーン不明",
+        "adWithId": "{network}広告 {id}",
+        "googleAdWithId": "Google広告 {adId} · 広告グループ {adGroupId}",
+        "campaignWithId": "{network}キャンペーン {id}",
+        "noNetwork": "広告ネットワーク不明",
+        "adSetWithId": "{network}の広告セット{id}",
+        "unknownAdSet": "不明な広告セット",
+        "performanceMax": "P-MAX：Google にはこのキャンペーンの広告グループや広告がありません。",
+        "unnamedAd": "{type} {id}",
+        "adGroupWithId": "Google 広告グループ {id}"
+      },
+      "missing": {
+        "noNetwork": "クリックに、どの広告ネットワークから来たかの情報がありませんでした。",
+        "notConnected": "{network}が接続されていないため、数値はありません。",
+        "unavailable": "{network}の数値を現在読み取れませんでした。",
+        "notReturned": "{network}は、選択した期間のこの行の数値を返しませんでした。",
+        "acrossNetworks": "ネットワーク間では合算しません。合計を見るにはネットワークを1つ選んでください。",
+        "noNetworkData": "この行には広告ネットワークの数値がありません。",
+        "unsupported": "{network}にはこの数値がありません。",
+        "unsupportedHere": "{network}のこの数値は次のレベルだけです：{levels}。",
+        "notReadYet": "ChatbotXはまだ{network}の数値を読み取れません。",
+        "narrowed": "{network}はキャンペーン全体の数値のみを返すため、チャネルや受信トレイで絞り込むと表示されません。",
+        "summedAds": "チャネルや受信トレイで絞り込むと、この行は配下の広告の合計になるため、リーチした人数は利用できません。",
+        "noBudget": "このレベルには予算が設定されていません。",
+        "otherCurrency": "売上と費用の通貨が異なるため、割り算できません。",
+        "severalCurrencies": "費用が複数の通貨にまたがるため、注文数で割りません。",
+        "noTotal": "予算は合計しません。",
+        "noTotalReach": "合計しません：1人が複数の広告を見ることがあります。",
+        "reachRangeTooLong": "{network} のリーチは 92 日以内の期間でのみ取得できます。",
+        "reachReadInParts": "{network}は365日を超える期間を2回に分けて読み込むため、リーチした人数は合算できません。"
+      },
+      "coverage": {
+        "title": "広告ネットワークの数値の一部がありません。自社の数値は完全です。",
+        "titleSelection": "広告ネットワークの数値の一部がないため、それらの広告アカウントの自社の数値も不完全な可能性があります。",
+        "item": "{network}：{reason}",
+        "notConnected": "未接続",
+        "stale": "{time}時点の数値",
+        "retryAfter": "{minutes}分後にもう一度お試しください。",
+        "partial": "{count, plural, =0 {広告アカウントの一覧が不完全です} one {#件の広告アカウントを読み取れませんでした} other {#件の広告アカウントを読み取れませんでした}}（{reason}）",
+        "reasons": {
+          "reconnectRequired": "広告ネットワークの数値を見るには再接続してください",
+          "adAccountNotFound": "広告アカウントが見つかりません",
+          "accountThrottled": "ネットワークがいまアクセスを制限しています",
+          "appThrottled": "ネットワークがいまアクセスを制限しています",
+          "rateLimited": "ネットワークがいまアクセスを制限しています",
+          "providerUnavailable": "ネットワークが応答していません",
+          "tooManyAds": "読み取る広告が多すぎます",
+          "tooMuchData": "読み取るデータが多すぎます",
+          "rangeTooOld": "ネットワークにそこまで過去のデータがありません",
+          "notSupported": "その数値はまだ読み取れません"
+        }
+      },
+      "wholeDays": "日単位で集計：{from} – {to}。",
+      "infoTip": {
+        "title": "このページの集計方法",
+        "body": "Meta、Google、TikTokは同じルールです。会話、電話番号、注文は、7日以内のお客様の最新の広告クリックに計上されます。集計開始前の日は「-」と表示されます。",
+        "dismiss": "わかりました",
+        "linkClicks": "Metaのクリック列はリンクのクリックを使うようになりました（クリック数は減り、CTRは下がり、CPCは上がります）。"
+      },
+      "sortCurrency": "通貨で並べ替え",
+      "noMatch": "フィルターに一致するものがありません",
+      "notCountedTitle": "この期間は集計していません",
+      "tooLarge": {
+        "title": "このレポートは大きすぎます",
+        "tooManyRows": "10,000行を超えています。日付範囲、ネットワーク、チャネル、受信トレイを絞り込んでください。",
+        "rangeTooLong": "範囲が366日を超えています。もっと短い範囲を選んでください。"
+      },
+      "rowActions": {
+        "seeContacts": "この広告をクリックした連絡先を見る",
+        "seeContactsUnavailable": "クリックした連絡先を表示できません: この広告にはクリエイティブが多すぎます"
+      },
+      "budget": {
+        "daily": "1日",
+        "lifetime": "通算",
+        "of": {
+          "campaign": "キャンペーンの予算",
+          "adSet": "広告セットの予算"
+        },
+        "shared": "共有予算 · {count, plural, one {#件のキャンペーン} other {#件のキャンペーン}}"
+      },
+      "status": {
+        "delivery": "配信：{status}",
+        "review": "{count, plural, one {審査メモ#件} other {審査メモ#件}}"
+      },
+      "drill": {
+        "label": "絞り込み",
+        "clear": "クリア"
+      },
+      "summedAdsNote": "チャネルや受信トレイで絞り込むと、キャンペーンや広告セットのネットワーク数値は該当する広告の合計になるため、リーチとフリークエンシーは利用できません。",
+      "performanceMaxNote": "Google の P-MAX キャンペーン（{count}）には広告グループや広告がないため、このタブの合計はキャンペーンより少なくなります。",
+      "tiktokNote": "TikTok：GMV Maxキャンペーンは含まれません（TikTokが別途レポート）。購入にはウェブサイトでの購入のみが含まれます。",
+      "adTypes": {
+        "RESPONSIVE_SEARCH_AD": "レスポンシブ検索広告",
+        "EXPANDED_TEXT_AD": "拡張テキスト広告",
+        "TEXT_AD": "テキスト広告",
+        "EXPANDED_DYNAMIC_SEARCH_AD": "動的検索広告",
+        "CALL_AD": "電話専用広告",
+        "RESPONSIVE_DISPLAY_AD": "レスポンシブ ディスプレイ広告",
+        "SHOPPING_PRODUCT_AD": "ショッピング広告",
+        "APP_AD": "アプリ広告"
+      },
+      "nouns": {
+        "ad": "{count, plural, one {広告} other {広告}}",
+        "campaign": "{count, plural, one {キャンペーン} other {キャンペーン}}",
+        "adSet": "{count, plural, one {広告セット} other {広告セット}}",
+        "adGroup": "{count, plural, one {広告グループ} other {広告グループ}}"
+      }
+    },
+    "columnsDrawer": {
+      "open": "列をカスタマイズ",
+      "title": "列をカスタマイズ",
+      "description": "広告テーブルに表示する列を選びます。変更は自動で保存されます。",
+      "presets": "プリセット",
+      "preset": {
+        "performance": "成果",
+        "leads": "リード",
+        "sales": "販売",
+        "messages": "メッセージ",
+        "delivery": "配信"
+      },
+      "shown": "表示中（{count}）",
+      "reorderHint": "ドラッグして並べ替えます。キーボードの場合は、ハンドルにフォーカスしてスペースキーを押し、矢印キーを使います。",
+      "move": "{column}を移動",
+      "search": "列を検索"
+    },
+    "viewPreferences": {
+      "reset": "リセット",
+      "done": "完了",
+      "saveError": "表示を保存できませんでした。もう一度お試しください。"
+    },
+    "overviewCards": {
+      "label": "概要のカード",
+      "edit": "カードを編集",
+      "networkLeftOut": "{networks}のデータは含まれていません。",
+      "networkNone": "広告ネットワークのデータはまだありません。"
+    },
+    "output": {
+      "download": "CSVをダウンロード",
+      "downloading": "ダウンロード中…",
+      "print": "印刷",
+      "downloadFailed": "ファイルをダウンロードできませんでした。もう一度お試しください。",
+      "tooLarge": {
+        "tooManyRows": "レポートが10,000行を超えています。期間、ネットワーク、チャネル、または受信箱を絞り込んでからダウンロードしてください。",
+        "rangeTooLong": "期間が366日を超えています。短い期間を選んでからダウンロードしてください。",
+        "fileTooLarge": "ファイルが8 MBを超えます。列を減らすか、期間を短くしてください。"
+      },
+      "printSummary": {
+        "dates": "期間",
+        "search": "検索",
+        "allInboxes": "すべての受信箱"
+      }
+    },
+    "entity": {
+      "statusColumn": "オン/オフ",
+      "select": "{name}を選択",
+      "turnOnRow": "{name}をオンにする",
+      "turnOffRow": "{name}をオフにする",
+      "wait": "再度変更するまで{seconds}秒お待ちください",
+      "status": {
+        "failed": "変更を送信できませんでした。もう一度お試しください。"
+      },
+      "result": {
+        "updated": "変更済み",
+        "unchanged": "すでにこの状態です",
+        "rejected": "未変更",
+        "unverified": "未確認：再試行する前にステータスを確認してください"
+      },
+      "code": {
+        "invalidId": "無効なID",
+        "notFound": "接続済みの広告アカウントに見つかりません",
+        "notConnected": "広告ネットワークが接続されていません",
+        "notSupported": "このネットワークではまだここで実行できません",
+        "inventoryUnavailable": "広告アカウントを今は読み取れません",
+        "tooSoon": "30秒以内に変更されました",
+        "throttled": "ネットワークがアクセスを制限中です：後でお試しください",
+        "permissionMissing": "接続に権限がありません",
+        "reconnectRequired": "広告ネットワークを再接続してください",
+        "providerRejected": "ネットワークが変更を拒否しました",
+        "providerUnavailable": "ネットワークが応答しません",
+        "writeUnconfirmed": "ネットワークが変更を確認しませんでした",
+        "readBackFailed": "新しいステータスを確認できませんでした"
+      },
+      "bulk": {
+        "label": "選択した行",
+        "selected": "{count, plural, one {#行を選択中} other {#行を選択中}}",
+        "max": "一度に最大{max}行",
+        "turnOn": "オンにする",
+        "turnOff": "オフにする",
+        "clear": "選択を解除"
+      },
+      "confirm": {
+        "title": "{count}件の{noun}をオンにしますか？",
+        "body": "オンにすると、すぐに広告予算の消化が始まる場合があります。",
+        "action": "オンにする"
+      },
+      "advice": {
+        "label": "{count, plural, one {改善が必要} other {改善が必要 (#)}}",
+        "open": "{name}への広告ネットワークの提案（{count}）",
+        "title": "改善が必要",
+        "openInNetwork": "広告ネットワークで開く",
+        "source": "提案は広告ネットワークによるもので、当社のものではありません。",
+        "noText": "広告ネットワークはこの提案に説明を付けていません。"
+      }
+    },
+    "trackingLinks": {
+      "create": "リンクを作成",
+      "note": "まだ接続できないネットワーク向け：Zalo Ads、LINE Ads、Telegram Ads。",
+      "empty": "トラッキングリンクはまだありません。",
+      "deleted": "リンクを削除しました",
+      "deleteTitle": "このリンクを削除しますか？",
+      "deleteBody": "リンクの費用データも削除されます。すでに集計された顧客はレポートに残りますが、広告名は表示されません。",
+      "linkUnavailable": "この受信箱ではリンクを作成できなくなりました（接続解除、またはページ・番号・ボット名がありません）。",
+      "columns": {
+        "ad": "広告",
+        "network": "ネットワーク",
+        "inbox": "受信先の受信トレイ",
+        "actions": "操作"
+      },
+      "actions": {
+        "copy": "リンクをコピー",
+        "costs": "費用",
+        "viewReport": "Ads レポートで見る",
+        "menuAria": "{name}の操作"
+      },
+      "form": {
+        "title": "トラッキングリンクを作成",
+        "description": "リンクを広告に貼り付けると、各顧客がどの広告からメッセージしたか分かります。",
+        "name": "広告名",
+        "namePlaceholder": "Zalo 1月バナー",
+        "campaign": "キャンペーン名",
+        "network": "広告ネットワーク",
+        "inbox": "受信先の受信トレイ",
+        "inboxPlaceholder": "受信箱を選択",
+        "noInbox": "トラッキングリンクを使える受信トレイはまだありません。先に Messenger、Instagram、WhatsApp、Telegram、LINE、Zalo の受信トレイを接続してください。",
+        "noTelegramInbox": "Telegram広告はTelegramボットにのみリンクできます。先にTelegramの受信箱を接続してください。",
+        "greeting": "あいさつ文",
+        "greetingHint": "お客様がリンクを開くと、Zalo のチャット入力欄に自動で入力されます。最大 {max} 文字。",
+        "greetingPreview": "リンクのプレビュー"
+      },
+      "ready": {
+        "title": "リンクの準備ができました",
+        "paste": "このリンクを広告に貼り付けてください：",
+        "counted": "リンクをタップしてメッセージを送った顧客は、この広告として集計されます。",
+        "visibleRef": "お客様のメッセージ欄に「/ref-…」が表示されます。そのまま送信してもらう必要があります。",
+        "telegramBot": "Telegram 広告は Telegram ボットへリンクする必要があります。",
+        "done": "完了"
+      },
+      "cost": {
+        "title": "費用を入力",
+        "from": "開始日",
+        "to": "終了日",
+        "amount": "金額",
+        "currency": "通貨",
+        "hint": "金額は選択した日数で均等に分割され、端数は最終日に加算されます。",
+        "saved": "費用を保存しました"
+      },
+      "costs": {
+        "title": "費用",
+        "empty": "費用はまだ入力されていません。",
+        "range": "{from} から {to}",
+        "deleted": "費用を削除しました",
+        "deleteTitle": "この費用を削除しますか？",
+        "deleteBody": "これらの日の費用がレポートから削除されます。"
+      },
+      "errors": {
+        "channelUnsupported": "このチャネルではトラッキングリンクを使えません。",
+        "nameTaken": "同じ名前の別のリンクがあります。",
+        "limit": "トラッキングリンクの上限に達しました。",
+        "invalidDates": "日付が正しくありません。終了日は開始日より前にできません。",
+        "invalidAmount": "金額が正しくありません。",
+        "overlap": "これらの日の一部をすでに費用が含んでいます。",
+        "currencyMismatch": "このリンクの費用は別の通貨です。同じ通貨を使ってください。",
+        "generic": "問題が発生しました。もう一度お試しください。",
+        "telegramNeedsBot": "Telegram広告はTelegramボットにのみリンクできます。Telegramの受信箱を選択してください。",
+        "invalidDate": "有効な日付を入力してください。",
+        "greetingNeedsZalo": "あいさつ文を設定できるのは、Zalo の受信箱へのリンクだけです。"
+      },
+      "edit": {
+        "title": "トラッキングリンクを編集",
+        "saved": "リンクを保存しました"
       }
     }
   },
@@ -4715,7 +5331,7 @@
     },
     "missingScopes": {
       "generic": "接続をキャンセルしました。一部の権限が許可されていません。もう一度接続し、要求されたすべての権限を許可してください。",
-      "tiktok": "TikTok の接続をキャンセルしました。一部の権限が許可されていません。もう一度接続し、要求されたすべての権限を許可してください。"
+      "tiktok": "TikTok に接続できませんでした。接続できるのは TikTok ビジネスアカウントのみです。個人アカウントまたはクリエイターアカウントの場合は、TikTok アプリでビジネスアカウントに切り替えてから（プロフィール → ≡ → 設定とプライバシー → アカウント → ビジネスアカウントに切り替える）、もう一度接続してください。"
     },
     "channelLimitReached": {
       "generic": "現在のプランでは追加のチャネルを作成できません。"
@@ -4727,7 +5343,8 @@
         "pageNotFound": "認証されたFacebookアカウントには、このページへのアクセス権がありません。正しいアカウントでログインし、要求されたすべての権限を許可してください。",
         "accountNotFound": "認証されたアカウントが接続済みのアカウントと一致しません。正しいアカウントでログインしてください。",
         "cancelled": "再接続がキャンセルされました。もう一度試し、要求された権限を許可してください。",
-        "failed": "再接続に失敗しました。もう一度お試しください。"
+        "failed": "再接続に失敗しました。もう一度お試しください。",
+        "systemUserPage": "このページはSystem Userトークンで接続されているため、ログインでの再接続はできません。Messenger設定ページの「トークンを更新」を使用してください。"
       }
     },
     "tokenRefreshErrorDialog": {
@@ -5019,6 +5636,7 @@
     "leaveEmptyToKeepSecret": "現在のシークレットを維持するには空欄にしてください",
     "needToAddSettings": "この連携を使用するには設定を追加する必要があります",
     "noDataAvailable": "利用できるデータがありません",
+    "noSavedReplyMatches": "「{shortcut}」で始まる保存済みの返信はありません",
     "noResults": "結果がありません。",
     "savedSuccessfully": "保存しました",
     "syncedSuccessfully": "同期しました",
@@ -5472,6 +6090,130 @@
         "cancelledDescription": "The Facebook login was cancelled. Open the link again to retry.",
         "failedTitle": "Could not add the account"
       }
+    },
+    "systemUser": {
+      "badge": "System User",
+      "connectedWithLabel": "接続方法",
+      "connectedWithFacebookLogin": "Facebookログイン",
+      "updateToken": "トークンを更新",
+      "switchToSystemUser": "System Userに切り替え",
+      "connect": {
+        "manualOption": "System Userアクセストークンで手動接続",
+        "assignPages": "Accounts → Pages → 対象のページ → Assign people。system userにチェックを入れ、Messages and callsとCommunity activityをオンにします（{brand}から投稿を公開する場合はContentも）。",
+        "generateToken": "System users → Generate token。アプリを選び、ExpirationをNeverに設定して、次にチェックを入れます：",
+        "pasteToken": "トークンをコピーし（Metaに表示されるのは一度だけです）、下に貼り付けてください。",
+        "selectPages": "ページを選択",
+        "guideTitle": "Meta Business Suiteで設定（business.facebook.com → Settings）",
+        "guideStep1": "Users → System users → Add。Admin 権限の system user を作成（または既存のものを選択）し、Assign assets → Apps → お使いの Meta アプリ を選択します。"
+      },
+      "permissions": {
+        "copy": "権限をコピー",
+        "advancedTitle": "上級者向け：追加の権限（任意）",
+        "advancedDescription": "これらにもチェックを入れておけば、後から新しいトークンを作る必要がなくなります。チェックしなくても、その機能が無効になるだけです。",
+        "recommended": "おすすめ · Facebookログインと同じ",
+        "addOns": "アドオン · 使う場合のみ",
+        "notListed": "Metaの一覧にありませんか？先にアプリのユースケースに追加してください。"
+      },
+      "features": {
+        "readComments": "コメントの閲覧",
+        "manageComments": "コメントへの返信・いいね・非表示",
+        "publishPosts": "投稿の公開",
+        "pageAds": "ページ広告",
+        "utilityMessages": "ユーティリティメッセージ",
+        "businessAssets": "ビジネスアセット",
+        "leadAds": "リード広告",
+        "conversionsApi": "コンバージョンAPI",
+        "marketingMessages": "マーケティングメッセージ",
+        "catalog": "Metaカタログ"
+      },
+      "ownApp": {
+        "webhookHint": "developers.facebook.com → お使いのアプリ → Use cases → Messenger → Webhooks で、次の2つの値を設定してください。送信はすぐに使えます。メッセージを受信するにはWebhookが必要です。",
+        "callbackUrl": "コールバックURL",
+        "verifyToken": "確認トークン",
+        "subscribeFields": "次のフィールドを購読",
+        "webhookTitle": "この Webhook を Meta アプリに設定してください",
+        "unsignedWebhookNotice": "{brand}はこのアプリのWebhookでMetaの署名を検証しません。コールバックURLは非公開にしてください。"
+      },
+      "token": {
+        "label": "System Userアクセストークン",
+        "placeholder": "トークンを貼り付け",
+        "verify": "トークンを確認"
+      },
+      "preview": {
+        "app": "アプリ",
+        "type": "タイプ",
+        "expires": "有効期限",
+        "expiresNever": "Never",
+        "expiresUnknown": "Metaから報告なし",
+        "expiresWarning": "このトークンには有効期限があります。期限が切れるとページは動作しなくなり、更新もできません。ExpirationをNeverにして生成してください。",
+        "required": "必要な権限",
+        "allGranted": "すべて付与済み",
+        "permissionsUnknown": "Metaから権限が報告されませんでした",
+        "notGranted": "付与されていない任意の権限",
+        "notGrantedHint": "必須ではありません。ページは接続され、メッセージも通常どおり使えます。下の追加機能だけがオフのままです。使うには、その権限を含む新しいトークンを生成し、「トークンを更新」を選んでください。"
+      },
+      "pages": {
+        "title": "このSystem Userがアクセスできるページ",
+        "empty": "このSystem Userにはまだページが割り当てられていません。ページを割り当てて（ステップ2）、もう一度確認してください。",
+        "hint": "ここに表示されないページは、まだSystem Userに割り当てられていません（ステップ2）。",
+        "ready": "接続できます",
+        "thisWorkspace": "ここで接続済み",
+        "otherWorkspace": "別のワークスペースで接続済み",
+        "missingTask": "Messages and callsでページを割り当ててください",
+        "missingPageToken": "Metaからページトークンが提供されませんでした"
+      },
+      "update": {
+        "title": "System Userトークンを更新",
+        "description": "{page}。Business Suite → System users → Generate token で新しいトークンを取得して貼り付けてください。ページは接続されたままで、変更されるのはトークンだけです。",
+        "switchTitle": "System Userに切り替え",
+        "switchDescription": "{page}はFacebookログインで接続されています。同じMetaアプリのSystem Userトークンを貼り付けると、接続を解除せずに切り替えられ、プロフィールが制限されても影響を受けなくなります。",
+        "moreFeaturesHint": "他の機能も使いたい場合は、生成時に追加の権限にチェックを入れてください。",
+        "sameApp": "同じアプリ",
+        "appMatches": "{appId} · 一致",
+        "pageAssigned": "このページは引き続き割り当てられています",
+        "yes": "はい",
+        "no": "いいえ",
+        "newlyGranted": "新たに付与",
+        "noLongerGranted": "付与されなくなった",
+        "stillMissing": "まだ不足",
+        "permissions": "権限",
+        "permissionsUnknown": "Metaからこのトークンの権限が報告されなかったため、比較できません。",
+        "alsoOthers": "同じSystem Userで接続されている他の{count, plural, one {#件のページ} other {#件のページ}}にもこのトークンを使う",
+        "save": "トークンを保存",
+        "saved": "トークンを更新しました",
+        "close": "閉じる"
+      },
+      "outcomes": {
+        "quotaExceeded": "更新されませんでした。プランのチャンネル上限によりこのページは停止しましたが、他のページは更新されました。",
+        "failed": "更新されませんでした。このページで予期しないエラーが発生しましたが、他のページは更新されました。",
+        "updated": "更新しました",
+        "subscriptionFailed": "トークンは保存されましたが、MetaのWebhook購読に失敗したため、メッセージが届かない可能性があります。同じトークンをもう一度保存して再試行してください。",
+        "notListed": "このページはトークンのページ一覧にありません。System Userに割り当ててください。",
+        "missingTask": "Messages and callsでページをSystem Userに割り当ててください。",
+        "missingPageToken": "Metaからこのページのトークンが提供されませんでした。",
+        "conflict": "更新されませんでした。保存中にページが変更されました。もう一度お試しください。"
+      },
+      "conflicts": {
+        "gone": "更新されませんでした。ページの接続が解除されています。",
+        "appChanged": "更新されませんでした。Metaアプリが変更されています。ページの接続を解除して、もう一度接続してください。",
+        "systemUserChanged": "更新されませんでした。このページは別のSystem Userを使用しています。",
+        "credentialChanged": "更新されませんでした。保存中にMetaアプリの認証情報が変更されました。もう一度お試しください。",
+        "modified": "更新されませんでした。保存中にページが変更されました。もう一度お試しください。"
+      },
+      "errors": {
+        "tokenForAnotherApp": "このトークンは、このページまたはアカウントが使用しているMetaアプリとは別のアプリのものです。正しいアプリ用に生成してください。",
+        "tokenInvalid": "Metaがこのトークンを拒否しました。無効、期限切れ、または取り消されています。新しいトークンを生成して貼り付けてください。",
+        "tokenNotSystemUser": "これはSystem Userのトークンではありません。Business Suite → System users で、system user用のトークンを生成してください。",
+        "tokenMissingScopes": "トークンに必要な権限がありません：{scopes}。これらにチェックを入れて新しいトークンを生成してください。",
+        "appCredentialsInvalid": "{brand}がこのワークスペースで使用しているMetaアプリの設定が正しくありません。サポートにお問い合わせください。",
+        "providerUnavailable": "Metaが現在応答していません。何も変更されていません。しばらくしてからもう一度お試しください。",
+        "systemUserMismatch": "このページは別のSystem Userで接続されています。接続を解除し、このトークンでもう一度接続してください。",
+        "ownAppChanged": "ページの接続中にMetaアプリが変更されました。もう一度お試しください。",
+        "ownAppInUse": "あなたのMetaアプリは{count, plural, one {#件のページ} other {#件のページ}}で使用されています。別のMetaアプリのトークンを接続する前に、それらの接続を解除してください。",
+        "manualTokenUpdateRequired": "このページは貼り付けたSystem Userトークンを使用しています。再ログインではなく、トークンを更新してください。",
+        "connectSessionLimitReached": "このワークスペースで待機中の接続が多すぎます。先にどれかを完了するかキャンセルしてください。",
+        "tokenForAnotherAppNamed": "このトークンは Meta アプリ {appName}（ID {appId}）のもので、このアカウントまたはページが使用しているアプリではありません。アプリを追加するには、ワークスペースのオーナーにこのトークンを一度検証してもらってください。"
+      }
     }
   },
   "omnichannel": {
@@ -5815,6 +6557,11 @@
       "moreSettings": "その他の設定",
       "goToInbox": "受信トレイへ移動",
       "multipleTitle": "WhatsApp の受信トレイの準備ができました！"
+    },
+    "manualWebhook": {
+      "title": "このウェブフックを Meta アプリに設定してください",
+      "subscribeFields": "次のフィールドを購読してください",
+      "unsignedNotice": "この番号には Meta App Secret が設定されていないため、{brand} は受信ウェブフックの署名を検証しません。コールバック URL は公開しないでください。"
     },
     "phoneVerification": {
       "title": "WhatsApp電話番号を確認",
@@ -6536,6 +7283,151 @@
     },
     "signedOutScanQr": "Zalo がこのアカウントをログアウトしました。QR コードを読み取って再度ログインしてください。"
   },
+  "tiktokPersonal": {
+    "connected": "TikTokアカウントを接続しました",
+    "renewed": "TikTokのログインを更新しました",
+    "reconnected": "TikTokアカウントを再接続しました",
+    "reconnect": "再接続",
+    "statusLabel": "ステータス",
+    "status": {
+      "connected": "接続済み",
+      "needsReauth": "再接続が必要",
+      "paused": "一時停止中",
+      "disconnected": "切断済み"
+    },
+    "lastError": {
+      "sessionExpired": "TikTok はこのログインを受け付けなくなりました（ログアウトまたは期限切れ）。「再接続」を押して、TikTok アプリで QR コードを読み取ってください。",
+      "proxyUnreachable": "None of this channel's proxies works, so messages stopped. The channel keeps retrying and resumes by itself when a proxy answers; or fix the proxies."
+    },
+    "errors": {
+      "generic": "問題が発生しました。もう一度お試しください。"
+    },
+    "qr": {
+      "title": "TikTok個人アカウントを接続",
+      "description": "スマートフォンのTikTokアプリでQRコードをスキャンしてください。",
+      "imageAlt": "TikTokログインQRコード",
+      "expiresIn": "コードの有効期限まで {seconds} 秒",
+      "step1": "スマートフォンでTikTokアプリを開く",
+      "step2": "Tap the search bar, then the scan icon",
+      "step3": "このコードをスキャンしてログインを確認",
+      "noteReplyOnly": "Messages arrive only from people who already chat with this account.",
+      "noteContent": "Text and photos are supported; videos and voice messages are not sent.",
+      "noteRisk": "これは非公式の接続です。大量のメッセージ送信や知らない相手へのメッセージで、TikTokによりアカウントが制限されることがあります。",
+      "newCode": "新しいQRコードを作成",
+      "expired": "QRコードの有効期限が切れました。新しいコードを作成してください。",
+      "cancelled": "ログインがキャンセルされました。",
+      "preparing": "QRコードを準備しています…",
+      "scanned": "スキャンされました。スマートフォンでログインを確認してください。",
+      "confirmWithin": "Waiting for you to confirm on the phone ({seconds}s left). If the app shows no Confirm button, close this and scan a new code.",
+      "errors": {
+        "channelDuplicated": "このTikTokアカウントは既に別のワークスペースに接続されています。",
+        "channelLimitReached": "現在のプランでは追加のチャネルを作成できません。",
+        "qrNotReady": "QRコードを準備できませんでした。数分後にもう一度お試しください。",
+        "browserMissing": "The server has no Chrome browser to show TikTok's QR code. Ask the administrator to install it.",
+        "ticketGuardMissing": "TikTok did not finish the login. Please scan a new QR code.",
+        "unknown": "TikTokアカウントを接続できませんでした。もう一度お試しください。",
+        "proxyFailed": "None of the proxies answered, so TikTok's QR page could not load. Check the proxies and try again.",
+        "captchaRequired": "TikTok asked for a captcha after the scan, which cannot be solved here. Wait a while, or try through other proxies.",
+        "verifyUnsupported": "TikTok asked for a check that cannot be done here. Wait a while, or try through other proxies."
+      },
+      "proxyStepDescription": "Step 1 of 2: add the proxies this account goes out through.",
+      "proxyWhy": "TikTok holds logins from foreign servers for review, and they never complete. With proxies in your country (e.g. Vietnam), TikTok sees the login, and every message later, come from there.",
+      "continue": "Continue",
+      "changeProxies": "Change proxies",
+      "verify": {
+        "title": "TikTok wants to make sure it's you",
+        "description": "TikTok sees this login from a new device or address, so it asks for one more check before letting it in. Pick a method; what you type is passed to TikTok once and not stored.",
+        "timeLeft": "Time left: {time}",
+        "chooseMethod": "Choose how to verify:",
+        "unsupportedMethod": "Cannot be done here",
+        "codeSentTo": "TikTok sent a code to {target}. Enter it below.",
+        "codeNotSent": "TikTok has not sent a code yet. Tap Resend code.",
+        "codeLabel": "Verification code",
+        "totpLabel": "Code from your authenticator app",
+        "pinLabel": "PIN",
+        "passwordLabel": "TikTok password",
+        "passwordNote": "Used once to answer TikTok, then forgotten: it is not saved.",
+        "submit": "Verify",
+        "resend": "Resend code",
+        "back": "Other method",
+        "accepted": "Verified. Finishing the login…",
+        "tiktokSays": "TikTok says: {message}",
+        "errors": {
+          "tooManyAttempts": "TikTok refuses more tries for now. Wait a while (up to a few hours), then create a new QR code.",
+          "rejected": "TikTok did not accept it. Check and try again.",
+          "notSent": "TikTok could not send the code. Try Resend code, or another method.",
+          "timeout": "TikTok did not answer in time. Try again.",
+          "unsupported": "This method cannot be done here. Choose another one.",
+          "pageChanged": "TikTok's page did not respond as expected. Choose another method or create a new QR code."
+        }
+      },
+      "skipProxies": "Skip proxies (local testing only)",
+      "phoneProxyConfirm": "I connected this proxy on my phone and opened TikTok through it",
+      "phoneProxyHint": "Set the same proxy in the phone's Wi-Fi or proxy settings, then open the TikTok app and make sure you are logged in. TikTok then already knows this address, so the QR login is not held for an identity check.",
+      "phoneProxyFirst": "Confirm first that the phone uses this proxy and is logged in to TikTok."
+    },
+    "proxy": {
+      "title": "このTikTokアカウントのプロキシ",
+      "description": "Everything this channel does on TikTok goes through a proxy: receiving and sending messages, photos and login checks. Use proxies in your country. List spares too: when the proxy in use stops working, the channel moves to the next working one.",
+      "column": "プロキシ",
+      "edit": "プロキシ",
+      "missing": "No proxy",
+      "spares": "+{count} spare",
+      "none": "No proxy saved: this channel goes out through the server's address. Add proxies below.",
+      "savedList": "保存済みのプロキシ：",
+      "inUse": "使用中",
+      "listLabel": "プロキシのアドレス（1行に1つ）",
+      "listPlaceholder": "http://user:password@IP:port\nhttp://user:password@IP:port",
+      "listHint": "優先順：最初に動くものを使い、残りは予備です。最大10個。",
+      "tooMany": "プロキシは最大{max}個です。",
+      "test": "テスト",
+      "lineOk": "{line}行目：TikTok に接続できます（{ms} ms）。",
+      "lineFailed": "{line}行目：{reason}",
+      "reasons": {
+        "invalidUrl": "プロキシのアドレスが正しくありません。http://ユーザー:パスワード@IP:ポート の形式で入力してください。",
+        "blocked": "このアドレスはプライベートまたは内部のアドレスのため使えません。",
+        "unreachable": "このアドレスから応答がありません。IPとポートを確認してください。",
+        "authFailed": "ユーザー名またはパスワードが違います。",
+        "rejected": "プロキシがTikTokへの接続を拒否しました。",
+        "tiktokUnreachable": "プロキシがTikTokに届きませんでした。",
+        "timeout": "プロキシが時間内に応答しませんでした。"
+      },
+      "testFirst": "保存する前にプロキシをテストしてください。少なくとも1つが動く必要があります。",
+      "save": "保存",
+      "saved": "Proxies saved",
+      "needsRescan": "アドレスが変わったため、TikTokがこのアカウントをログアウトしました。QRコードをもう一度読み取ってください。",
+      "singleLabel": "Proxy address",
+      "singlePlaceholder": "http://user:password@IP:port",
+      "singleHint": "One proxy in your country. Everything this account does on TikTok goes through it.",
+      "singleOk": "TikTok can be reached through this proxy ({ms} ms)."
+    },
+    "historySync": {
+      "open": "過去のメッセージ",
+      "title": "過去のメッセージを同期",
+      "description": "このアカウントの TikTok の 1 対 1 チャットを、連絡先と元の日時とともに受信箱に取り込みます。",
+      "noteWindow": "最大 90 日前まで、最新のチャット 500 件までです。グループチャットはスキップされます。",
+      "noteNoAutomation": "過去のメッセージがフロー、キーワードルール、AI 返信、通知を起動することはなく、受信箱にすでにあるメッセージは重複しません。",
+      "noteListener": "アカウントが接続中なら 1 分以内に始まり、アカウントが目を付けられないよう TikTok への呼び出しの間に間隔を空けるため、チャットが多いと時間がかかることがあります。このウィンドウは閉じてかまいません。",
+      "aiReads": "AI に過去のメッセージを読ませる",
+      "start": "同期を開始",
+      "startAgain": "もう一度同期",
+      "stop": "同期を停止",
+      "close": "閉じる",
+      "started": "過去のメッセージの同期を開始しました",
+      "stopped": "過去のメッセージの同期を停止しました",
+      "progress": "{total} 件中 {done} 件のチャット",
+      "counts": "連絡先 {contacts} 件とメッセージ {messages} 件を取り込みました",
+      "sessionExpired": "TikTok はこのアカウントのログインを受け付けなくなりました。QR コードを再度スキャンしてから、もう一度同期してください。",
+      "status": {
+        "waiting": "アカウントの接続を待っています",
+        "listing": "チャット一覧を読み込み中",
+        "running": "メッセージを取り込み中",
+        "succeeded": "完了",
+        "partial": "完了（一部のチャットは失敗）",
+        "failed": "失敗"
+      }
+    }
+  },
   "telegram": {
     "description": "この連携を使用すると、Telegramボットを作成できます。",
     "title": "Telegram"
@@ -6562,7 +7454,109 @@
     "title": "ユーザー固定メニュー"
   },
   "webhooks": {
-    "title": "Webhook"
+    "title": "Webhook",
+    "list": {
+      "inboxes": "受信箱",
+      "allInboxes": "すべての受信箱（自動）",
+      "inboxCount": "{count, plural, one {# 件の受信箱} other {# 件の受信箱}}"
+    },
+    "messages": {
+      "title": "メッセージ",
+      "group": "会話",
+      "events": {
+        "label": "イベント",
+        "placeholder": "イベントを選択",
+        "required": "イベントを1つ以上選択してください。",
+        "received": "メッセージ受信",
+        "sent": "メッセージ送信",
+        "read": "メッセージ既読",
+        "failed": "メッセージ失敗"
+      },
+      "inboxes": {
+        "label": "受信箱",
+        "all": "すべての受信箱",
+        "allHint": "後から接続する受信箱も含まれます。",
+        "selected": "選択した受信箱のみ",
+        "selectedHint": "後から接続する受信箱は含まれません。",
+        "placeholder": "受信箱を選択",
+        "required": "受信箱を1つ以上選択してください。",
+        "removed": "削除された受信箱"
+      },
+      "summary": {
+        "all": "後から接続するものを含め、すべての受信箱から{events}を送信します。",
+        "selected": "{count, plural, one {選択した1件の受信箱から{events}を送信します。} other {選択した#件の受信箱から{events}を送信します。}}"
+      },
+      "receipts": {
+        "read": {
+          "some": "既読イベントは、既読を通知するチャンネルに対してのみ送信されます: {channels}。",
+          "none": "これらの受信箱のチャンネルはいずれも既読を通知しないため、既読イベントは送信されません。"
+        },
+        "failed": {
+          "some": "送信後にチャンネルから通知される失敗は、次のチャンネルから届きます: {channels}。即座に拒否された送信は、すべての受信箱について通知されます。",
+          "none": "即座に拒否された送信は通知されます。これらのチャンネルはいずれも、後から失敗を通知しません。"
+        }
+      }
+    },
+    "security": {
+      "title": "署名シークレット",
+      "description": "すべての配信にこのシークレットで署名が付与されるため、サーバー側で配信が確かに当社から送られたものかを確認できます。",
+      "reveal": "シークレットを表示",
+      "hide": "シークレットを非表示",
+      "rotate": "シークレットをローテーション",
+      "rotateTitle": "署名シークレットをローテーションしますか？",
+      "rotateBody": "新しいシークレットが今すぐ作成されます。現在のシークレットは24時間引き続き有効なので、その間にサーバーを更新できます。その後、配信には新しいシークレットのみで署名されます。",
+      "rotateConfirm": "シークレットをローテーション",
+      "rotated": "新しい署名シークレットを作成しました。以前のシークレットは24時間有効です。",
+      "rotateFailed": "署名シークレットをローテーションできませんでした。",
+      "rotateGraceActive": "以前の署名シークレットがまだ有効なため、まだ再度ローテーションできません。{date}以降に再度ローテーションできます。",
+      "revealFailed": "署名シークレットを読み込めませんでした。",
+      "helpLabel": "署名シークレットについて",
+      "help": "<h>署名シークレットとは？</h><p>リクエストが確かに当社から送信され、偽造や改ざんがされていないことをサーバー側で確認するためのものです。</p><h>リクエストの検証方法</h><ol><li><code>webhook-id</code>、<code>webhook-timestamp</code>、<code>webhook-signature</code> の各ヘッダーを読み取ります。</li><li>このシークレット（<code>whsec_</code> を除き、Base64 デコードしたもの）で <code>webhook-id.webhook-timestamp.body</code> の HMAC-SHA256 を計算し、結果を Base64 エンコードします。</li><li><code>webhook-signature</code> ヘッダーは <code>v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=</code> のような形式です。<code>v1</code> は署名のバージョンで、カンマの後ろが署名です。手順2の結果と一致すればリクエストは本物です。一致しなければ無視してください。シークレットのローテーション中は、ヘッダーにスペース区切りで2つの署名が含まれます。どちらか1つが一致すれば問題ありません。</li></ol>",
+      "adminOnly": "署名シークレットを表示またはローテーションできるのは、ワークスペース管理者のみです。"
+    },
+    "status": {
+      "disabledTitle": "配信はオフになっています",
+      "disabledBody": "エンドポイントが HTTP 410 (Gone) を返したため、配信はオフになりました。イベントは引き続き記録されます。URL を修正または置き換えてから、再開してください。",
+      "pausedTitle": "配信は一時停止中です",
+      "pausedBody": "エンドポイントでの失敗が続いたため、配信は{time}まで一時停止されています。イベントは引き続き記録され、配信の再開後に送信されます。",
+      "resumed": "配信を再開しました。",
+      "resumeFailed": "配信を再開できませんでした。"
+    },
+    "history": {
+      "filterStatus": "ステータスで絞り込み",
+      "filterEvent": "イベントで絞り込み",
+      "allStatuses": "すべてのステータス",
+      "allEvents": "すべてのイベント",
+      "retention": "直近3日間を表示しています。",
+      "adminOnlyHint": "送信内容の確認と再送信ができるのは、ワークスペース管理者のみです。",
+      "empty": "まだ配信はありません。",
+      "emptyHint": "メッセージイベントがこの webhook に一致すると、ここに配信が表示されます。",
+      "error": "配信を読み込めませんでした。",
+      "attempts": "{count, plural, one {#回の試行} other {#回の試行}}",
+      "lastError": "最後のエラー",
+      "responseStatus": "エンドポイントは HTTP {status} を返しました。",
+      "payload": "送信内容",
+      "payloadError": "送信内容を読み込めませんでした。",
+      "resent": "配信を再送信のためキューに追加しました。",
+      "resendFailed": "配信を再送信できませんでした。webhook がオフになっているか、すでにコピーが待機中の可能性があります。",
+      "status": {
+        "pending": "待機中",
+        "processing": "送信中",
+        "succeeded": "配信済み",
+        "failed": "失敗",
+        "skipped": "スキップ"
+      },
+      "title": "配信履歴",
+      "description": "直近3日間にこの webhook へ送信された内容です。",
+      "back": "webhook に戻る",
+      "resendErrors": {
+        "webhookDeliveryInProgress": "この配信はまだ送信中です。完了するまで待ってから、再送信してください。",
+        "webhookUnavailable": "この webhook はオフ、無効、または削除されています。オンにするか再開してから、再送信してください。",
+        "webhookDeliveryAlreadyQueued": "この配信のコピーがすでに送信待ちです。",
+        "notFound": "この配信は利用できなくなりました。配信は3日間保持されます。"
+      }
+    },
+    "editorDescription": "送信するイベントと送信先を選択します。すべての配信には署名が付与されます。"
   },
   "reflinks": {
     "title": "エントリーポイントリンク",
@@ -7264,7 +8258,8 @@
     "deepseek": "DeepSeek",
     "muse": "Muse",
     "openrouter": "OpenRouter",
-    "openaiCompatible": "OpenAI互換"
+    "openaiCompatible": "OpenAI互換",
+    "aiPlatform": "AI Platform"
   },
   "smtp": {
     "setting": {
@@ -8537,7 +9532,11 @@
       "ownerEmail": "Owner email",
       "memberEmails": "Member emails",
       "membersHint": "すべてのメンバーに、以下で選択した権限が付与されます。新しいメールアドレスには、一時パスワードがメールで送信されます。",
-      "createdSummary": "{ownerEmail}のワークスペースを作成しました — {memberCount}人のメンバーを追加し、{newAccountCount}件の新規アカウントに一時パスワードをメールで送信しました。"
+      "createdSummary": "{ownerEmail}のワークスペースを作成しました — {memberCount}人のメンバーを追加し、{newAccountCount}件の新規アカウントに一時パスワードをメールで送信しました。",
+      "deleteDescription": "このワークスペースのすべての連絡先、設定、データは、確認してから約24時間後に完全に削除されます。削除が始まるまでは取り消せます。オーナーのプランのワークスペース枠は、約24時間後に削除が完了してから戻ります。",
+      "ownerDeletionPending": "このワークスペースのオーナーがアカウントの削除をリクエストしているため、ワークスペースの削除だけを取り消すことはできません。",
+      "deletionRequestFailed": "リクエストを完了できませんでした。もう一度お試しください。",
+      "deleteConfirmHint": "確認するには <code>{name}</code> と入力してください。"
     },
     "admins": {
       "title": "Platform administrators",
@@ -8766,7 +9765,8 @@
     "description": "機能にチェックを入れると、このテナントのワークスペースから非表示になります。",
     "hint": "すべての機能を表示するには、チェックをすべて外してください。",
     "hiddenByPlatform": "プラットフォーム管理者が非表示にしています。この機能を再度有効にすることはできません。",
-    "metaAds": "Meta Ads"
+    "metaAds": "Meta Ads",
+    "tiktokAds": "TikTok Ads"
   },
   "platformDefaultTemplate": {
     "title": "デフォルトテンプレート",
@@ -8835,11 +9835,14 @@
     "portalWorkspaces": "ワークスペース",
     "portalPlans": "プラン",
     "portalBilling": "課金設定",
+    "portalCustomers": "顧客",
+    "portalUnappliedPayments": "未充当の支払い",
     "portalTopUpPacks": "追加チャージパック",
     "portalUsage": "使用状況",
     "portalCustomDomain": "カスタムドメイン",
     "portalPaymentProcessor": "決済サービス",
     "portalSmtp": "SMTP設定",
+    "portalResellerApi": "リセラーAPI",
     "portalPricingPage": "料金",
     "billingGroup": "Billing",
     "settingsGroup": "Settings",
@@ -8872,7 +9875,8 @@
       "connectLinks": "接続リンクの管理",
       "rename": "ワークスペース名の変更",
       "delete": "ワークスペースの削除",
-      "workspaceData": "ワークスペースデータへのアクセス（受信トレイ、連絡先、フローなど）"
+      "workspaceData": "ワークスペースデータへのアクセス（受信トレイ、連絡先、フローなど）",
+      "aiCreditUsage": "Read personal AI credit balance and usage"
     }
   },
   "connectLinkDialog": {
@@ -8918,7 +9922,12 @@
     "errorDuplicated": "このアカウントは、すでにワークスペースに接続されています。",
     "errorUnavailable": "このリンクは使用できなくなりました。送信者に新しいリンクを依頼してください。",
     "errorProviderRejected": "プロバイダーがこのアカウントを受け付けませんでした。別のアカウントを試すか、新しいリンクを依頼してください。",
-    "errorInternal": "当社側で問題が発生しました。しばらくしてからもう一度お試しください。"
+    "errorInternal": "当社側で問題が発生しました。しばらくしてからもう一度お試しください。",
+    "autoConnectDescription": "アカウントを接続しています。このページは自動的に更新されます。",
+    "noSelectableTarget": "このリンクで接続できるアカウントはありません。",
+    "targetConnectedHere": "このワークスペースに接続済み",
+    "targetConnectedElsewhere": "別のワークスペースに接続済み",
+    "targetUnavailable": "このアカウントは接続できません"
   },
   "connectSessionPage": {
     "metadataTitle": "Connecting…",
@@ -9353,7 +10362,7 @@
   },
   "contactAdReferrals": {
     "title": "広告の履歴",
-    "empty": "このコンタクトの広告クリックはまだ記録されていません。"
+    "empty": "このコンタクトはまだ広告をクリックしていません。"
   },
   "contactTouchpoints": {
     "title": "参加経路",
@@ -9383,10 +10392,10 @@
   },
   "adsReferralStats": {
     "title": "広告別のコンタクト",
-    "description": "各広告が獲得したコンタクトと、そのクリックに帰属するコンバージョン。トラッキング開始以降のクリックを集計します。",
+    "description": "トラッキング開始以降の、各広告に帰属するコンタクトとコンバージョン。",
     "ad": "広告",
     "contacts": "コンタクト",
-    "firstTouch": "初回接触",
+    "firstTouch": "初回クリック",
     "leads": "リード",
     "purchases": "購入",
     "revenue": "売上",
@@ -10954,11 +11963,11 @@
       "cleared": "テストコードを削除しました。今後のイベントはコードなしで送信されます。",
       "send": "テストイベントを送信",
       "sent": "テストイベントを送信しました。1分以内にEvents ManagerのTest eventsに表示されます。",
-      "sendHint": "入力したメッセージングIDにサンプルのPurchase（100 USD）を1件送信します。保存済みの連絡先は使用しません。",
+      "sendHint": "入力したメッセージIDにサンプルのViewContentイベントを1件送信します。保存済みの連絡先は使用しません。",
       "activeNotice": "テストモードがオンです。Metaはこれらのイベントを引き続き使用します。テスト後はオフにしてください。",
       "openTestEvents": "Test events を開く",
       "dialogTitle": "テストイベントを送信",
-      "dialogDescription": "サンプルの購入イベント（100 USD）をMetaに送信します。テストイベントに表示され、Metaが使用する場合があります。",
+      "dialogDescription": "サンプルのViewContentイベントをMetaに送信します。テストイベントに表示され、Metaはレポートでカウントします。",
       "messagingIdLabel": {
         "messenger": "連絡先ID（page_scoped_user_id）",
         "instagram": "連絡先ID（ig_sid）",
@@ -10997,7 +12006,7 @@
       "orderIdLabel": "注文ID（Order ID）",
       "identifierLabel": "メールまたは電話番号",
       "currencyLabel": "通貨",
-      "testMode": "テストモードがオンです。イベントは広告ではなく、イベントマネージャ → テストイベントに送られます。",
+      "testMode": "テストモードがオンです。イベントはイベントマネージャ → テストイベントにも表示されますが、Metaはレポートと広告で引き続きカウントします。",
       "noPermission": "シグナルを送信するには、ワークスペース管理者にコンバージョンの権限を依頼してください。",
       "loadFailed": "Conversions APIの状態を読み込めませんでした。",
       "sendFailed": "シグナルを送信できませんでした。もう一度お試しください。",
@@ -11706,7 +12715,7 @@
       "dailyBudget": {
         "label": "1日の予算",
         "placeholder": "例：2000",
-        "description": "広告アカウントの最小通貨単位（USDの場合はセントなど）で金額を入力してください。"
+        "description": "通貨の最小単位で入力します。VNDはドン（50000 = ₫50,000）、USDはセント（1000 = $10）です。"
       },
       "countries": {
         "label": "国"
@@ -11837,6 +12846,44 @@
       "refresh": "更新",
       "whatsappPageRequiredNote": "クリック・トゥ・WhatsApp広告には（Metaの要件として）リンクされたFacebookページが必要です。広告作成時に選択します。",
       "emptyDashboardNote": "ここで作成した広告は、広告の概要と統計に自動的に表示されます。"
+    },
+    "partnership": {
+      "cta": "パートナーシップ広告",
+      "title": "パートナーシップ広告",
+      "description": "ブランドをタグ付けしたクリエイターの投稿を選んで広告として配信します。広告はオフの状態で作成され、オンにしたときだけ配信されます。",
+      "postsLabel": "クリエイターの投稿",
+      "emptyTitle": "投稿はまだありません",
+      "emptyHint": "クリエイターがあなたのInstagramアカウントを有料パートナーとしてタグ付けするか、コラボに招待し、投稿での広告を許可すると、ここに投稿が表示されます。",
+      "viewPost": "投稿を見る",
+      "ready": "広告に使用可能",
+      "notReady": "広告に使用不可",
+      "reasons": {
+        "pending": "クリエイターはこの投稿の広告をまだ承認していません。",
+        "revoked": "クリエイターはこの投稿の広告許可を取り消しました。",
+        "other": "この投稿では、Metaがまだ広告を許可していません。",
+        "copyrightedMusic": "この投稿には著作権で保護された音楽が含まれているため、広告にできません。"
+      },
+      "loadMore": "さらに読み込む",
+      "loadFailed": "クリエイターの投稿を読み込めませんでした。",
+      "businessMissing": "この広告アカウントはMeta Business Managerに属していないため、パートナーシップ広告を配信できません。別の広告アカウントを選択してください。",
+      "postRequired": "先に投稿を選択してください。",
+      "validation": {
+        "adAccountRequired": "広告アカウントを選択してください。",
+        "nameRequired": "広告の名前を入力してください。",
+        "nameTooLong": "120文字以内で入力してください。",
+        "budgetRequired": "0より大きい予算を入力してください。",
+        "countriesRequired": "国を1つ以上選択してください。",
+        "budgetDecimals": "{currency}では小数点以下の桁数が多すぎます。"
+      },
+      "createDraft": "広告を作成",
+      "created": "パートナーシップ広告を作成しました。オフの状態で、オンにしたときだけ配信されます。",
+      "lookup": {
+        "placeholder": "投稿リンクまたは広告コード",
+        "find": "検索",
+        "invalid": "Instagramの投稿リンクまたは広告コードを入力してください。",
+        "notFound": "投稿が見つかりません。リンクまたはコードを確認し、クリエイターがその投稿での広告を許可しているか確認してください。"
+      },
+      "defaultName": "パートナーシップ @{creator} {date}"
     },
     "insights": {
       "title": "パフォーマンス",
@@ -14649,6 +15696,13 @@
     "previewLabel": "テーマカラーのプレビュー",
     "previewPlaceholder": "タグ名"
   },
+  "tagPosition": {
+    "column": "番号",
+    "label": "表示順",
+    "placeholder": "未設定",
+    "hint": "番号のあるタグがこの順で先に表示されます。空欄の場合はその後に表示されます（色付きのタグが先）。",
+    "invalid": "1〜{max} の整数を入力するか、空欄のままにしてください。"
+  },
   "composerTags": {
     "title": "タグ",
     "searchLabel": "タグを検索",
@@ -15822,8 +16876,7 @@
       "failed": "{kind, select, video {この動画を読み込めません} other {この画像を読み込めません}}",
       "retry": "もう一度試す",
       "uploadAnother": "{kind, select, video {別の動画をアップロード} other {別の画像をアップロード}}",
-      "publishWait": "{kind, select, video {動画の最適化が終わるまでお待ちください} other {画像の最適化が終わるまでお待ちください}}",
-      "scheduleHint": "{kind, select, video {動画の最適化が完了したら投稿されます} other {画像の最適化が完了したら投稿されます}}"
+      "originalHint": "{kind, select, video {最適化中：投稿時に終わっていなければ元の動画が投稿されます} other {最適化中：投稿時に終わっていなければ元の画像が投稿されます}}"
     },
     "changedElsewhere": {
       "title": "この投稿は別の場所で変更されました",
@@ -15849,7 +16902,10 @@
     "removedOn": "削除 {time}",
     "dueOn": "予定 {time}",
     "viewOnNetwork": "{network} で見る",
-    "settingsTitle": "投稿の設定"
+    "settingsTitle": "投稿の設定",
+    "backToSharedTitle": "共通の内容に戻しますか？",
+    "backToSharedBody": "このチャネル独自のテキストとファイルは削除され、共通の内容が投稿されます。再びカスタマイズすると共通の内容から始まります。",
+    "backToSharedConfirm": "共通の内容を使う"
   },
   "postCommentVariables": {
     "group": "投稿へのコメント",
@@ -16970,6 +18026,14 @@
       "notFound": "この投稿はまだ投稿リストにありません。",
       "error": "この投稿を検索できませんでした。"
     },
+    "inboxShortcut": {
+      "label": "この受信箱の会話で絞り込む",
+      "alreadyApplied": "この受信箱ですでに絞り込んでいます。",
+      "limitReached": "受信箱フィルターが上限に達しています（{max} 件）。",
+      "confirmTitle": "この受信箱をフィルターに追加しますか？",
+      "confirmDescription": "受信箱フィルターにはすでに他の受信箱（{count} 件）があります。{name} が追加され、選択済みの受信箱はそのまま残ります。",
+      "confirm": "フィルターに追加"
+    },
     "empty": "会話はありません",
     "invalid": "これらのフィルターは適用できません。",
     "invalidFilter": "フィルター「{filter}」が参照している項目は既に存在しません。",
@@ -17262,7 +18326,7 @@
       },
       "step1": {
         "title": "何について投稿しますか？",
-        "description": "アイデアを 1 つ選んでください。AI がページ、過去の投稿、商品、お客様の質問から提案します。",
+        "description": "アイデアを 1 つ選んでください。AI がページ、過去の投稿、お客様の質問から提案します。",
         "more": "ほかのアイデアを見る",
         "haveOwn": "すでにお持ちですか？",
         "ownIdea": "自分のアイデア",
@@ -17295,7 +18359,10 @@
         "doneEditing": "完了",
         "replaceTitle": "別の書き出しを使いますか？",
         "replaceDescription": "この書き出しで投稿が書き直され、あなたの変更は失われます。",
-        "replaceConfirm": "書き直す"
+        "replaceConfirm": "書き直す",
+        "askLabel": "投稿の変更をAIに依頼",
+        "askPlaceholder": "例: もっと長くして、営業時間を追加して",
+        "ask": "AIに依頼"
       },
       "step3": {
         "title": "画像を選ぶ",
@@ -17476,7 +18543,6 @@
       "voice": "ナレーション",
       "voiceHint": "各文を読み上げます",
       "noVoiceAi": "音声の AI が連携されていないため、動画には音声が入りません。音声を付けるには OpenAI または ElevenLabs を連携してください。",
-      "unavailable": "このサーバーではまだ動画を作成できません。自分の動画をアップロードしてください。",
       "render": "動画を作成",
       "drawsMissing": "画像のないシーンごとに、AI が画像を描きます。",
       "dialogTitle": "この投稿から動画を作成",
@@ -17726,7 +18792,6 @@
       "topicLabel": "何について書くか",
       "topicPlaceholder": "例：自宅でコーヒーを淹れるコツ",
       "topicIdeas": {
-        "product": "商品を1つ紹介する",
         "questions": "お客様からよく聞かれる質問に答える",
         "behindScenes": "舞台裏"
       },
@@ -17743,7 +18808,7 @@
       "datesCount": "{max} 件中 {count} 件の日付を選択",
       "datesRemove": "{date} を削除",
       "imageTitle": "各投稿の画像",
-      "imageNote": "商品写真があればそれを使い、なければ AI が描きます。",
+      "imageNote": "AIが投稿ごとに画像を描きます。",
       "leadNote": "AI は投稿時刻の1日前までに書き終え、お知らせします。それまでに承認しないと、その投稿は公開されません。",
       "cost": "1か月あたり約 {count} 回の AI 作成呼び出しと最大 {count} 枚の AI 描画画像が、お使いの AI アカウントに課金されます。",
       "costTotal": "合計で約 {count} 回の AI 作成呼び出しと最大 {count} 枚の AI 描画画像が、お使いの AI アカウントに課金されます。",
@@ -17851,6 +18916,388 @@
       "hint": "AI がこの言語で投稿文、スライド、動画を作成します。"
     }
   },
+  "aiPlatform": {
+    "callBilling": "AI 呼び出しの成功ごとにクレジットが発生する場合があります。1 回の操作で複数回呼び出すことがあります。",
+    "feedBilling": "投稿 AI を使う定期フィードでは、テスト下書きも含め、記事や SNS ごとにクレジットを消費する場合があります。",
+    "imageCount": "生成する画像数：{count}",
+    "speechEstimate": "{count} シーンの読み上げは約 {price} クレジットです。途中で失敗しても完了したシーンは課金されます。",
+    "voiceCreditsExhausted": "AI クレジットがなくなったため動画は無音です。",
+    "title": "AI Platform",
+    "description": "ChatbotX のワークスペースが AI Platform 経由で使う AI キー、モデル、原価、および上乗せ率。",
+    "resellerDescription": "お客様のワークスペースが AI Platform 経由で使う AI キー、モデル、原価、およびあなたの上乗せ率。",
+    "tabs": {
+      "providers": "プロバイダーと料金",
+      "transactions": "取引"
+    },
+    "transactions": {
+      "history": "日別履歴",
+      "settled": "精算済み",
+      "paid": "有料",
+      "feature": "機能",
+      "id": "取引 ID",
+      "viewSummary": "集計を表示",
+      "cost": "推定費用（米ドル）",
+      "unknownCost": "費用不明の呼び出し：{count} 件",
+      "notFound": "取引が見つかりません。",
+      "failure": "失敗の理由",
+      "keyOwner": "キーの所有者",
+      "responseModel": "応答モデル",
+      "providerOutcome": "プロバイダーの結果",
+      "businessOutcome": "処理結果",
+      "finish": "終了理由",
+      "audio": "音声（ミリ秒）",
+      "cacheRead": "キャッシュ読み取りトークン",
+      "cacheWrite": "キャッシュ書き込みトークン",
+      "runId": "実行 ID",
+      "step": "ステップ番号",
+      "attempt": "試行回数",
+      "jobId": "ジョブ ID",
+      "conversationId": "会話 ID",
+      "outcomes": {
+        "interrupted": "中断",
+        "filtered": "コンテンツをフィルター処理",
+        "empty": "空の応答",
+        "operationFailed": "操作に失敗",
+        "sendFailed": "送信に失敗",
+        "notStored": "結果は未保存",
+        "invalidVector": "埋め込みベクトルの次元が無効",
+        "settlementFailed": "精算に失敗",
+        "missingUsage": "使用量データが不足",
+        "numericOverflow": "金額が保存上限を超過",
+        "evidenceUnavailable": "課金の根拠データが不足",
+        "job": "バックグラウンドジョブ",
+        "timeout": "タイムアウト",
+        "stored": "結果を保存済み"
+      },
+      "requestId": "プロバイダーのリクエスト ID"
+    },
+    "markup": {
+      "title": "上乗せ率",
+      "description": "各モデルの原価に上乗せされます。1 クレジット = $0.001。",
+      "label": "上乗せ率 (%)",
+      "invalid": "0〜1000 の割合を小数点以下 2 桁まで入力してください。",
+      "example": "顧客が原価 <strong>{cost}</strong> を使用 → 請求 <strong>{charged}</strong> = <strong>{credits} クレジット</strong>",
+      "appliesNext": "保存すると次の AI 呼び出しから適用されます。過去の使用量は再計算されません。",
+      "current": "現在: {percent}",
+      "margin": "粗利: {cost} ごとに <strong>{margin}</strong>"
+    },
+    "provider": {
+      "active": "有効",
+      "keySaved": "キー保存済み",
+      "noKey": "キーなし",
+      "setKey": "キーを設定",
+      "replaceKey": "キーを置き換え",
+      "removeKey": "キーを削除",
+      "setActive": "このプロバイダーを使う",
+      "activated": "{provider} が有効なプロバイダーになりました。",
+      "activeHint": "AI Platform を使うワークスペースはこのプロバイダーを使います。",
+      "keyHidden": "保存したキーは暗号化して保管され、表示されることはありません。",
+      "keyDialogTitle": "{provider} API キー",
+      "listTitle": "プロバイダー",
+      "statusActive": "稼働中",
+      "statusHasKey": "キー保存済み",
+      "statusEmpty": "キーなし",
+      "updatedOn": "最終保存 {date}",
+      "keyAndModels": "キー保存済み · {enabled}/{total} モデル有効",
+      "noKeyNoticeTitle": "{provider} にはまだキーがありません",
+      "noKeyNotice": "モデルの選択と価格の設定はすでに可能で、保存されます。APIキーを追加するまでこのプロバイダーは動作しません。",
+      "removeKeyTitle": "{provider} の有効なキーを削除しますか？",
+      "removeKeyDescription": "{provider} が無効になります。プロバイダーを有効にするまで、対象のワークスペースで AI Platform を利用できません。モデル、価格、既定の設定は保持されます。"
+    },
+    "models": {
+      "model": "モデル",
+      "enabled": "有効",
+      "credits": "販売価格 (クレジット)",
+      "inputPer1M": "入力 / 100万",
+      "outputPer1M": "出力 / 100万",
+      "perCall": "1 回あたり",
+      "save": "モデルを保存",
+      "saveFailed": "モデルを保存できませんでした。",
+      "invalidPrice": "{model} の有効な USD 価格 (小数点以下 6 桁まで) を入力してください。",
+      "creditToken": "100万トークンあたり 入力 {input} / 出力 {output}",
+      "creditEmbedding": "100万トークンあたり {input}",
+      "creditPerCall": "1 回あたり {perCall}",
+      "typeImage": "画像",
+      "filterAll": "すべて",
+      "filterLabel": "モデルの種類",
+      "onlyEnabled": "有効なモデルのみ",
+      "emptyFilter": "このフィルターに一致するモデルはありません。",
+      "issuesTitle": "対応が必要",
+      "noChatModel": "このプロバイダーは稼働中ですが、チャットモデルが有効になっていません。AI エージェントと AI ステップは失敗します。",
+      "unsavedChanges": "未保存の変更 {count, plural, one {# 件} other {# 件}}",
+      "noChanges": "未保存の変更はありません",
+      "typeStt": "STT",
+      "typeTts": "TTS",
+      "groups": {
+        "chat": "Chat",
+        "embedding": "Embedding",
+        "image": "画像",
+        "speech": "音声"
+      },
+      "groupWithUnit": "{group} · {unit}",
+      "unitPer1M": "USD / 100万トークン",
+      "billingUnit": "課金単位",
+      "unitPerMinute": "USD / min",
+      "unitPerCall": "USD / 呼び出し",
+      "searchPlaceholder": "モデルを検索（例: gpt-5）",
+      "costIn": "入力",
+      "costOut": "出力",
+      "exampleCall": "回 → クレジット",
+      "exampleCallHint": "入力 {input} + 出力 {output} トークン",
+      "defaultColumn": "既定の用途",
+      "off": "オフ",
+      "notPriced": "まだ計算できません",
+      "unusable": "使用不可",
+      "exampleCredits": "{credits} クレジット",
+      "enterPrice": "価格を入力",
+      "discard": "変更を破棄",
+      "saveBarErrors": "エラー {count, plural, one {# 件} other {# 件}}: {model} は有効ですが原価がありません",
+      "setDefault": "{model} を {capability} の既定モデルにする",
+      "optionalPrice": "任意",
+      "providerCost": "価格 · プロバイダー (USD)",
+      "providerCostHint": "上乗せ前の料金です。100万トークン、1回または1分単位です。",
+      "versionOrder": "各機能で最初の有効モデルが既定です。矢印で並べ替えられます。",
+      "sellInput": "価格 · 入力",
+      "sellOutput": "価格 · 出力",
+      "exampleInputUsd": "入力 · {tokens} tokens · {price}",
+      "exampleOutputUsd": "出力 · {tokens} tokens · {price}",
+      "exampleTotalUsd": "Σ {price}",
+      "remove": "削除",
+      "removeModel": "削除 {model}?",
+      "restoreModel": "復元 {model}",
+      "removeHint": "保存するとモデルと価格を削除します。再追加できます。",
+      "editName": "名前 · {model}",
+      "editKey": "キー · {model}",
+      "invalidIdentity": "有効な名前とキーを入力してください。使用可能な文字 · A–Z a–z 0–9 . - _ : /",
+      "embeddingKeyFixed": "インデックスとの互換性のため埋め込みキーは固定です。",
+      "retirementDate": "終了日 · {date}",
+      "saveFirst": "追加前に変更を保存または破棄してください。",
+      "emptyTitle": "モデルなし",
+      "emptyHint": "候補から選択するか手動で追加してください。",
+      "moveUp": "↑ {model}",
+      "moveDown": "↓ {model}",
+      "suggest": "候補",
+      "suggestTitle": "候補",
+      "suggestDescription": "この順に無効な状態で追加します。推奨の既定モデルは初回の有効化時に既定になります。",
+      "suggestNone": "候補はすべて追加済みです。",
+      "suggestUse": "機能",
+      "suggestAdded": "追加済み",
+      "suggestDefaultFor": "既定 · {capabilities}",
+      "suggestAdd": "{count, plural, =0 {追加} one {追加 (#)} other {追加 (#)}}",
+      "suggestFailed": "追加できませんでした。",
+      "addModel": "追加 · モデル",
+      "addTitle": "追加 · モデル",
+      "addDescription": "候補から選択するか手動で追加してください。 埋め込みモデルは候補からのみ追加できます。",
+      "addId": "モデル ID",
+      "addIdHint": "フロー、使用状況、価格で使用する固定 ID です。",
+      "addName": "名前",
+      "addKey": "キー · プロバイダー",
+      "addKeyHint": "API に送るモデル名は変更できます。",
+      "addCapabilities": "機能",
+      "addSubmit": "追加 · モデル",
+      "addFailed": "追加できませんでした。",
+      "reload": "変更を破棄して再読み込み"
+    },
+    "capabilities": {
+      "chat": "チャット",
+      "imageInput": "画像入力",
+      "fileInput": "ファイル入力",
+      "imageGenerate": "画像生成",
+      "imageEdit": "画像編集",
+      "speechToText": "音声からテキスト",
+      "textToSpeech": "テキストから音声",
+      "embedding": "埋め込み"
+    },
+    "credits": {
+      "title": "AI クレジット",
+      "limit": "上限",
+      "used": "使用済み",
+      "remaining": "残り"
+    },
+    "workspace": {
+      "enableLabel": "AI Platform を使う",
+      "enableDescription": "AIエージェントとAIステップをプラットフォームのAIで実行し、AIクレジットで支払います。自分のAPIキーは不要です。",
+      "provider": "プロバイダー",
+      "creditsDescription": "1クレジット = AI利用料 $0.001。クレジットはワークスペースのオーナーに属し、オーナーのすべてのワークスペースで共有されます。残高がなくなるとAIは停止します。",
+      "models": "利用できるモデル",
+      "capabilities": "できること",
+      "price": "価格(クレジット)",
+      "defaultHint": "強調表示: その用途のデフォルトモデル。AIエージェントやAIステップでモデルが「デフォルト」のときに使われます。",
+      "autoReplyLabel": "AI自動返信",
+      "autoReplyDescription": "このワークスペースのすべてのエージェントで AI Platform を優先します。モデル未選択時は既定のチャットモデルを使います。"
+    },
+    "errors": {
+      "generic": "問題が発生しました。もう一度お試しください。",
+      "notConfigured": "AI Platform が設定されていません。",
+      "credentialUnreadable": "保存したキーを読み取れません。もう一度保存してください。",
+      "callReplayed": "このAIリクエストは処理済みです。",
+      "platformBusy": "AI プラットフォームが混み合っています。しばらくしてから再試行してください。",
+      "requestTooLarge": "このリクエストはモデルの上限を超えています。",
+      "creditsExhausted": "AI クレジットが残っていません。",
+      "capabilityUnavailable": "有効なプロバイダーはこの機能を提供していません。",
+      "modelNotInCatalog": "モデルまたは料金タイプがこのプロバイダーに対して無効です。",
+      "noChatModel": "このプロバイダーを使う前に、チャットモデルを 1 つ以上有効にしてください。",
+      "keyNotFound": "先にこのプロバイダーの API キーを保存してください。",
+      "tenantNotFound": "テナントが見つかりません。",
+      "modelInUse": "削除前にモデルを無効化し、既定の設定を解除して保存してください。",
+      "configurationChanged": "設定が変更されました。再読み込みしてやり直してください。"
+    },
+    "usage": {
+      "from": "開始日",
+      "to": "終了日",
+      "workspaceId": "ワークスペース ID",
+      "empty": "この期間の使用量はありません。",
+      "day": "日付",
+      "account": "アカウント",
+      "workspace": "ワークスペース",
+      "calls": "呼び出し",
+      "inputTokens": "入力トークン",
+      "outputTokens": "出力トークン",
+      "cost": "原価 (USD)",
+      "credits": "クレジット",
+      "deletedAccount": "削除されたアカウント",
+      "deletedWorkspace": "削除されたワークスペース",
+      "loadMore": "さらに読み込む",
+      "provider": "プロバイダー",
+      "allProviders": "すべてのプロバイダー",
+      "apply": "適用",
+      "clearFilters": "フィルターをクリア",
+      "range7": "7日間",
+      "range30": "30日間",
+      "range90": "90日間",
+      "rangeCustom": "カスタム",
+      "rangeLabel": "期間",
+      "utcNote": "{from} – {to}（日付は UTC）",
+      "margin": "粗利 (USD)",
+      "kpi": {
+        "calls": "呼び出し",
+        "tokens": "トークン",
+        "tokensHint": "入力 {input} / 出力 {output}",
+        "cost": "原価",
+        "credits": "請求済みクレジット",
+        "margin": "粗利"
+      }
+    },
+    "flow": {
+      "defaultModel": "デフォルト",
+      "defaultModelNamed": "デフォルト ({model})",
+      "tokenPrice": "100 万トークンあたり {input} / {output} クレジット (入力 / 出力)",
+      "embeddingPrice": "100 万トークンあたり {input} クレジット",
+      "perMinutePrice": "{price} クレジット / min",
+      "perCallPrice": "1 回あたり {price} クレジット",
+      "modelDescription": "デフォルトは、プラットフォームがこの用途に選んだモデルを使います。価格は AI クレジット (1 クレジット = $0.001)。",
+      "warnings": {
+        "workspaceDisabled": "このワークスペースでは AI Platform がオフです。このステップは失敗します。",
+        "notAvailable": "このワークスペースでは AI Platform を利用できません。このステップは失敗します。",
+        "capabilityUnavailable": "現在の AI プロバイダーはこれに対応していません。クレジットを消費せずにステップが失敗します。",
+        "modelNotEnabled": "選択したモデルは有効ではなくなりました。デフォルトモデルが使われます。"
+      },
+      "imageSize": {
+        "square": "正方形 (1:1)",
+        "landscape": "横長 (3:2)",
+        "portrait": "縦長 (2:3)",
+        "description": "プラットフォームが使用中の AI プロバイダーに適用されます。"
+      }
+    },
+    "agent": {
+      "use": "AI Platform を使う",
+      "description": "まずプラットフォームの AI で応答し、オーナーの AI クレジットで支払います。クレジットがなくなるか AI Platform がオフのときは、下の次のモデルを使います。",
+      "warnings": {
+        "workspaceDisabled": "このワークスペースでは AI Platform がオフです。エージェントはスキップして次のモデルを使います。",
+        "notAvailable": "このワークスペースでは AI Platform を利用できません。エージェントはスキップして次のモデルを使います。",
+        "capabilityUnavailable": "現在の AI プロバイダーはチャットに対応していません。エージェントはスキップして次のモデルを使います。",
+        "modelNotEnabled": "選択したモデルは有効ではなくなりました。デフォルトモデルが使われます。"
+      }
+    },
+    "header": {
+      "scopePlatform": "ChatbotX",
+      "scopeReseller": "リセラー",
+      "scopeResellerNamed": "リセラー: {name}",
+      "runningProvider": "稼働中: {provider}",
+      "noRunningProvider": "有効なプロバイダーがありません"
+    },
+    "deactivateDialog": {
+      "title": "{provider} を無効にしますか？",
+      "description": "プロバイダーを再度有効にするまで、新しい AI Platform リクエストは利用できません。保存済みのキー、モデル、価格は保持されます。"
+    },
+    "switchDialog": {
+      "title": "{provider} に切り替えますか？",
+      "description": "AI Platform を使うワークスペースは、すぐに {from} から {to} に切り替わります。",
+      "descriptionFirst": "AI Platform を使うワークスペースは、すぐに {provider} を使い始めます。",
+      "filesWarning": "現在のプロバイダーで埋め込まれた AI ファイルは再処理が必要になり、顧客の AI クレジットを消費します。",
+      "confirm": "{provider} に切り替える"
+    },
+    "summary": {
+      "runningProvider": "稼働中のプロバイダー",
+      "keySavedOn": "キー保存日 {date}",
+      "markup": "マークアップ",
+      "enabledModels": "有効なモデル",
+      "enabledOf": "稼働中プロバイダーの {total} 件中",
+      "needsAttention": "対応が必要",
+      "allGood": "すべて設定済み",
+      "typeCount": "{type} {count}",
+      "modelCount": "{count, plural, one {# モデル} other {# モデル}}",
+      "missingPriceHint": "有効だが原価なし",
+      "noRunningHint": "稼働中のプロバイダーがありません",
+      "noChatHint": "稼働中のプロバイダーにチャットモデルがありません",
+      "markupExample": "原価 {cost} → {credits} クレジット"
+    },
+    "rules": {
+      "title": "価格ルール",
+      "noPriceNoUse": "原価のないモデルは使えません。無料として扱われることはありません。",
+      "needChat": "チャットモデルを少なくとも 1 つ有効にする必要があります。",
+      "cachedTokens": "キャッシュされたトークンは入力価格で計算されます。",
+      "costOnly": "管理者は原価（枠付きの欄）だけを入力します。販売価格とクレジットは自動計算されます。"
+    },
+    "priceSuggestions": {
+      "trigger": "価格を取得",
+      "title": "価格 · プロバイダー",
+      "description": "価格を選択してモデルを保存してください。",
+      "loadFailed": "取得に失敗しました。価格は変わっていません。再試行してください。",
+      "loading": "価格を取得…",
+      "source": "出典 · {name}",
+      "officialPricing": "公式料金",
+      "fetchedAt": "取得日 {date}",
+      "select": "適用",
+      "currentPrice": "現在 (USD)",
+      "suggestedPrice": "プロバイダー (USD)",
+      "selectModel": "適用 · {model}",
+      "missing": "原価未設定",
+      "changed": "価格差あり",
+      "same": "変更なし",
+      "unavailable": "—",
+      "tiered": "基本料金です。適用前にコンテキスト別の段階料金を確認してください。",
+      "tokenPrice": "{input} / {output} · 1M tokens",
+      "embeddingPrice": "{input} / 1M tokens · 入力",
+      "longContext": "超過時 272K 入力 → 入力 ×2, 出力 ×1.5",
+      "flash": "Gemini 3.6 Flash SKU · モデルと価格を確認してください。 USD / 1M ≤ 2026-12-31: 0.75 / 3.75 → 1.50 / 7.50.",
+      "peak": "USD / 1M (読み取り / 入力 / 出力) 0.003 / 0.15 / 0.60. 中国の祝日を除く平日 01–04, 06–10 UTC ×2.",
+      "cache": "読み取り ×0.1, 書き込み 5 min ×1.25, 1 h ×2.",
+      "minutePrice": "{price} / min (概算)",
+      "embeddingUsage": "有料呼び出しの埋め込みトークン数を取得できません。",
+      "imageUsage": "画像出力を個別に計測できません。サイズと枚数を固定し、1回の価格を確認してください。",
+      "wrongUnit": "この課金単位は使えません。",
+      "modelReview": "モデルと価格を確認してください。",
+      "callPrice": "{price} / 回",
+      "apply": "適用 ({count})",
+      "manual": "価格 / 回",
+      "manualHint": "上記の課金単位とは別に、1回の固定料金を入力してください。",
+      "rates": {
+        "input": "入力 · {price} / 1M tokens",
+        "output": "出力 · {price} / 1M tokens",
+        "imageInput": "画像 · 入力 · {price} / 1M tokens",
+        "imageOutput": "画像 · 出力 · {price} / 1M tokens",
+        "textInput": "テキスト · 入力 · {price} / 1M tokens",
+        "textOutput": "テキスト · 出力 · {price} / 1M tokens",
+        "audioInput": "音声 · 入力 · {price} / 1M tokens",
+        "audioOutput": "音声 · 出力 · {price} / 1M tokens",
+        "perMinute": "概算 · {price} / min",
+        "per1MCharacters": "{price} / 1M 文字"
+      },
+      "tokenOrder": "入力 / 出力",
+      "sharedInputHint": "トークン課金ではテキスト入力にも画像・音声それぞれの入力単価を使います。出力は別料金です。"
+    }
+  },
   "botPauseDuration": {
     "label": "ボットを一時停止する期間",
     "presets": {
@@ -17869,5 +19316,138 @@
     "pausedIndefinitely": "ボットは無期限で一時停止中",
     "pause": "ボットを一時停止",
     "invalidAmount": "1以上の整数を入力してください（合計365日まで）。"
+  },
+  "channelHealth": {
+    "tab": "連携情報",
+    "open": "連携情報",
+    "title": "連携情報",
+    "description": "チャネルが報告するアカウント、トークン、Webhook の状態です。",
+    "refresh": "情報を更新",
+    "refreshing": "更新中…",
+    "refreshed": "チャネル情報を更新しました",
+    "refreshFailed": "チャネル情報を更新できませんでした",
+    "refreshHint": "チャネルからアカウントを再取得し、名前を更新します。アクセストークンは変更されません。",
+    "loadFailed": "チャネルのヘルスを読み込めませんでした",
+    "checkedAt": "{time}に更新",
+    "source": {
+      "live": "チャネルの API から取得",
+      "database": "システムに保存済み"
+    },
+    "databaseOnly": "このチャネルにはアカウントを取得する API がないため、保存済みデータを表示しています。",
+    "error": {
+      "authorization": "チャネルが保存済みのトークンを拒否しました。このチャネルを再接続してください。",
+      "api": "現在チャネルを読み取れません。保存済みデータを表示しています。しばらくしてからもう一度お試しください。"
+    },
+    "status": {
+      "ok": "正常",
+      "warning": "要確認",
+      "error": "問題あり",
+      "unknown": "不明"
+    },
+    "sections": {
+      "checks": "チェック",
+      "details": "詳細"
+    },
+    "account": {
+      "externalId": "ID",
+      "openProfile": "プロフィールを開く"
+    },
+    "never": "期限なし",
+    "tokenValid": "有効",
+    "tokenInvalid": "無効",
+    "webhookUrlNotVerifiable": "独自アプリでは確認できません。メッセージが届いていれば、Webhook はここを指しています。",
+    "items": {
+      "connection": "接続状態",
+      "totalContacts": "連絡先の合計",
+      "token": "アクセストークン",
+      "tokenExpiresAt": "トークンの有効期限",
+      "dataAccessExpiresAt": "データアクセスの有効期限",
+      "scopes": "付与された権限",
+      "webhook": "Webhook サブスクリプション",
+      "webhookUrl": "Webhook URL",
+      "webhookError": "最後の Webhook エラー",
+      "pendingUpdates": "保留中の更新",
+      "followers": "フォロワー",
+      "mediaCount": "投稿",
+      "category": "カテゴリ",
+      "verified": "認証済み",
+      "accountType": "アカウントタイプ",
+      "phoneNumber": "電話番号",
+      "qualityRating": "品質評価",
+      "messagingLimit": "メッセージ送信上限",
+      "nameStatus": "表示名のステータス",
+      "chatMode": "チャットモード",
+      "provider": "プロバイダー",
+      "accountStatus": "アカウントのステータス",
+      "lastPolledAt": "最後のメールボックス確認",
+      "lastPollError": "最後のメールボックスエラー",
+      "connectedAt": "接続日"
+    }
+  },
+  "aiCreditUsage": {
+    "title": "AI Credit",
+    "balance": "Account balance",
+    "monthlyBalance": "月間クレジット",
+    "lifetimeBalance": "永久クレジット",
+    "balanceLeft": "残り {remaining} / {limit}",
+    "credits": "AI credits",
+    "creditsUsed": "Credits charged in this period",
+    "calls": "Recorded AI calls",
+    "pending": "Pending",
+    "settled": "Settled",
+    "failed": "Not charged",
+    "free": "No charge",
+    "unsettled": "Not finalized",
+    "quotaHint": "Current Monthly + Lifetime credits, shared across your workspaces. Report filters do not change this allowance.",
+    "noQuota": "No credit allowance",
+    "overLimit": "Usage exceeds the allowance. The negative balance is shown as recorded.",
+    "balanceError": "Could not load your balance.",
+    "loadingBalance": "Loading AI credits…",
+    "loading": "Loading usage…",
+    "loadError": "Could not load this report. Check your access and UTC date range, then refresh.",
+    "empty": "No recorded AI calls match these filters.",
+    "pendingOnly": "All calls in this range are pending. Charges have not been finalized.",
+    "freeOnly": "All recorded calls in this range have settled with no charge.",
+    "coverage": "UTC throughout. Completed records are retained for 400 days. Detailed history before the charge ledger rollout may be unavailable; its completeness date is not confirmed. Legacy and BYOK usage are not added.",
+    "semantics": "A call is one recorded provider attempt, not a message. Settled means the fee is finalized, not that the business task succeeded. A later settlement may update an earlier day.",
+    "noSourceSplit": "This record stores the total fee only; the Monthly/Lifetime debit split is not available.",
+    "workspace": "Workspace",
+    "unavailableWorkspace": "Workspace no longer accessible",
+    "otherWorkspaces": "Other workspaces",
+    "allocation": "Allocation by workspace",
+    "feature": "Feature",
+    "status": "Charge status",
+    "chargeType": "Billing mode",
+    "freeGrant": "Free grant",
+    "paidGrant": "Credit-funded grant",
+    "all": "All",
+    "from": "From date (UTC)",
+    "to": "To date (UTC)",
+    "apply": "Apply",
+    "reset": "Reset filters",
+    "lastDays": "Last {days} days",
+    "chart": "Credit usage (UTC)",
+    "byDay": "By day",
+    "byFeature": "By feature",
+    "bars": "Bars",
+    "line": "Line",
+    "history": "Call history",
+    "createdAt": "Created at (UTC)",
+    "completedAt": "Finalized at (UTC)",
+    "details": "Details",
+    "openDetails": "View call {id}",
+    "callId": "Call ID",
+    "notFound": "This call is unavailable in your current scope and filters.",
+    "export": "Export CSV",
+    "exporting": "Exporting…",
+    "exportHint": "CSV includes all matching records, up to 5,000 rows and 31 UTC days. Narrow the filters for larger reports.",
+    "exportError": "Could not export. Check your access and narrow the filters to at most 31 days and 5,000 rows.",
+    "previous": "Previous",
+    "next": "Next",
+    "refresh": "Refresh",
+    "advancedFilters": "詳細フィルター",
+    "featureHint": "対応するAI機能を含みます。呼び出しの記録がない機能にはデータが表示されません。",
+    "statusHint": "これは料金の状態であり、タスクの結果ではありません。料金が確定しても、タスクの成功を意味するわけではありません。",
+    "reportNotes": "このレポートについて"
   }
 }

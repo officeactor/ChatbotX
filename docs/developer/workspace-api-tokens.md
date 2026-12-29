@@ -310,10 +310,12 @@ store settings), `email-topics`, `error-logs`, `integrations`, `media`,
 The `adsAdmin` scope is connection administration for Ads: `DELETE /v1/ads/reporting-connections/workspace`
 (`ads.disconnectReportingConnection`, revokes and deletes the workspace's Meta Ads
 connection; idempotent, `204`, allowed after the plan expires, refused for a read-only
-token) and, besides `ads`, `DELETE /v1/ads/connections/{channel}/{integrationId}`
+token), `DELETE /v1/ads/tiktok-connection` (`ads.disconnectTikTokAds`, deletes the TikTok Ads
+authorization and revokes its token best effort; same rules), `PATCH /v1/ads/settings`
+(`ads.updateSettings`, the workspace's phone count mode) and, besides `ads`, `DELETE /v1/ads/connections/{channel}/{integrationId}`
 (`requireTokenScope` takes a list and passes when the token holds any of them). The
 reporting reads (`ads.getAdPerformanceReport`, `ads.getDailyPerformanceReport`, `ads.getAdConversationsReport`,
-`ads.listReportingAdAccounts`, `ads.listConnectionStatuses`) stay on `ads`. Like every scope
+`ads.listReportingAdAccounts`, `ads.listConnectionStatuses`, `ads.getTimeReport`, `ads.getSettings`) stay on `ads`. Like every scope
 it is an enum value only, never a migration; a token with `scopes: null` has it.
 
 The `polls` scope covers the Poll Manager routes
@@ -673,6 +675,10 @@ an endpoint's scope.
   `read_only` tokens), and `getRequest` only returns
   the stored payload (which may hold personal data) with `includePayload=true`. A token scoped to `["integrations"]`
   is not authorized for channel configuration or operations.
+  `GET`/`PATCH /v1/ai-platform` (also scope `integrations`) read and switch the
+  workspace's AI Platform; prices and balances are in AI credits (1 credit =
+  $0.001), the cost price and the markup are never returned, and `remaining`
+  may be slightly negative.
 
 - **Conversation routing and AI hand-over** — `POST
   /v1/conversations/{id}/thread-control` (`action` take/release/pass/sync; scope `inbox`)
@@ -719,7 +725,10 @@ an endpoint's scope.
   now carries its channel, subaction, template, contact filter and per-page
   targets. `POST /v1/broadcasts/{id}/stop` stays available on a trial-expired
   or over-limit workspace (the builder allows it too) but not to `read_only`
-  tokens. `emailTopics.list` accepts `sort`.
+  tokens. A broadcast's status changes (`move-to-draft`, `stop`, `resume`)
+  are refused with 400 `broadcastStateChangeCooldown` when the previous one
+  was less than 5 seconds ago; try again shortly (the builder gets the same
+  message). `emailTopics.list` accepts `sort`.
 
 - **Contacts and analytics extras** — `contacts.setCustomField` and
   `contacts.applyCustomFieldOperations` accept `clientTimezone` to anchor a
@@ -823,6 +832,11 @@ an endpoint's scope.
   `reconnectNeeded`. The 25 MB base64 cap on `upload-video` is unchanged on
   purpose. A connection without a channel FK is listed with
   `integrationId: ""` and cannot be disconnected through the API.
+  Scope `ads`: `GET /v1/ads/partnership-content` lists the creator posts an
+  Instagram channel can promote and `POST /v1/ads/partnership-ads` creates a
+  PAUSED partnership ad from one; both answer 409 `adsReconnectRequired`
+  (`data.network`) when Meta says a permission is missing, which only the
+  builder's Instagram reconnect can grant.
 
 - **Imports** — a token can run a whole import without the browser's session
   upload: `POST /v1/contacts/imports/upload-url` (scope `contacts`) and
@@ -1112,3 +1126,11 @@ approved as UI-only.
 - `packages/business/__tests__/ads-conversion-rule.service.test.ts`
   (`findOrFail`)
 - `packages/variables/__tests__/system-fields.test.ts` (`{{api_key}}`)
+
+### AI credit reports
+
+AI credit reports are personal only. No workspace report endpoints are exposed.
+Personal operations under
+`/v1/account-ai-credit-usage` require an account token with the explicit
+`ai_credit_usage` grant; `workspace_data` does not imply it, and workspace
+credentials cannot use it. See [AI credit usage](../ai-credit-usage.md).

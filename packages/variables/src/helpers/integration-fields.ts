@@ -10,10 +10,7 @@ import type {
   ChannelType,
   SystemFieldType,
 } from "@chatbotx.io/database/partials"
-import {
-  channelTypes,
-  supportsProfileSnapshot,
-} from "@chatbotx.io/database/partials"
+import { channelTypes } from "@chatbotx.io/database/partials"
 import type {
   ContactInboxModel,
   ContactModel,
@@ -85,15 +82,27 @@ type ProfileSnapshotField = {
   preferStored?: boolean
 }
 
+/** The only channel whose contact inboxes the `ig_*` fields read; others render nothing. */
+const PROFILE_SNAPSHOT_FIELD_CHANNEL = channelTypes.enum.instagram
+
 /** One entry per system field, so adding a channel's field is one entry. */
 const profileSnapshotFields: Record<
   ProfileSnapshotFieldKey,
   ProfileSnapshotField
 > = {
-  ig_user_name: { read: (snapshot) => snapshot.username, preferStored: true },
-  ig_followers: { read: (snapshot) => snapshot.followerCount },
-  ig_verified: { read: (snapshot) => snapshot.accountVerified },
-  ig_follow_business: { read: (snapshot) => snapshot.followsBusiness },
+  ig_user_name: {
+    read: (snapshot) => snapshot.username,
+    preferStored: true,
+  },
+  ig_followers: {
+    read: (snapshot) => snapshot.followerCount,
+  },
+  ig_verified: {
+    read: (snapshot) => snapshot.accountVerified,
+  },
+  ig_follow_business: {
+    read: (snapshot) => snapshot.followsBusiness,
+  },
   ig_business_follow_user: {
     read: (snapshot) => snapshot.businessFollowsContact,
   },
@@ -110,11 +119,11 @@ const resolveProfileSnapshotField = async (props: {
   key: ProfileSnapshotFieldKey
 }): Promise<string | null> => {
   const { channel, contactInbox, inbox, key } = props
-  if (!supportsProfileSnapshot(channel)) {
+  const field = profileSnapshotFields[key]
+  if (channel !== PROFILE_SNAPSHOT_FIELD_CHANNEL) {
     return null
   }
 
-  const field = profileSnapshotFields[key]
   const stored = getStoredProfileSnapshot(contactInbox)
   if (field.preferStored && stored) {
     const storedValue = field.read(stored)
@@ -187,6 +196,8 @@ const getChannelIntegrationId = (
       return inbox.integrationLine?.id ?? null
     case channelTypes.enum.zaloPersonal:
       return inbox.integrationZaloPersonal?.id ?? null
+    case channelTypes.enum.tiktokPersonal:
+      return inbox.integrationTiktokPersonal?.id ?? null
     case channelTypes.enum.webchat:
       return inbox.integrationWebchat?.id ?? null
     case channelTypes.enum.smtp:
@@ -325,6 +336,8 @@ export const getIntegrationField = async (
           return inbox.integrationLine?.name ?? null
         case channelTypes.enum.zaloPersonal:
           return inbox.integrationZaloPersonal?.name ?? null
+        case channelTypes.enum.tiktokPersonal:
+          return inbox.integrationTiktokPersonal?.name ?? null
         case channelTypes.enum.webchat:
           return inbox.integrationWebchat?.name ?? null
         case channelTypes.enum.smtp:

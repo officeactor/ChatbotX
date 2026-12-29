@@ -28,6 +28,25 @@ export const HEAVY_WORKSPACE_TABLES = [
   "ContactConversion",
   // Parent of the two conversion tables (SET NULL), so it drains after them.
   "ContactReferralEvent",
+  // Transient (deleted once its touch is logged, expired after 24 hours); drained
+  // here so a purge never leans on the final cascade.
+  "PendingAdClick",
+  // Typed-in ad costs (no count cap) cascade from their tracking link: drained
+  // first, then the links (up to 500 per workspace), so the final cascade
+  // deletes neither.
+  "AdsCostEntry",
+  "AdsTrackingLink",
+  // The ad inventory (Stage 2): ads, ad sets, campaigns, then the per-account
+  // rows and the accounts; each leads with `workspaceId` and drains child
+  // before parent so the final cascade deletes nothing large.
+  "AdvertisingAd",
+  "AdvertisingAdSet",
+  "AdvertisingCampaign",
+  "AdvertisingSyncJob",
+  "AdvertisingSyncState",
+  "AdvertisingAccountAccess",
+  "AdvertisingAccount",
+  "AdvertisingAuthorizationDiscovery",
   "LeaderboardAuditLog",
   "LeaderboardParticipant",
   // One short link per (tool, contact inbox | contact) a flow ever sent.
@@ -140,6 +159,17 @@ export const PARTITIONED_WORKSPACE_TABLES = [
     table: "ContactInfoCapture",
   },
   {
+    // No FKs: drained here so the final workspace delete has nothing to scan.
+    primaryKey: [
+      "workspaceId",
+      "outcomeType",
+      "outcomeKey",
+      "attributionVersion",
+    ],
+    selector: "workspace",
+    table: "AdvertisingAttributionFact",
+  },
+  {
     // No FKs: a workspace's page and campaign-parameter dictionary. Nothing
     // in it points back at the workspace's other rows, so it drains in any order.
     primaryKey: ["workspaceId", "id"],
@@ -173,6 +203,8 @@ export const WORKSPACE_ANALYTICS_HYPERTABLES = [
   "AnalyticsMessageEvent",
   // Conversion history (13 months, `occurredAt` like the analytics tables).
   "ConversionEvent",
+  // Outbound webhook deliveries (3 days, no FKs, `createdAt` partition key).
+  "WebhookDelivery",
 ] as const
 export const NO_FK_WORKSPACE_TABLES = [
   {
@@ -198,6 +230,10 @@ export const NO_FK_WORKSPACE_TABLES = [
   {
     stage: "partitioned",
     table: "ContactInfoCapture",
+  },
+  {
+    stage: "partitioned",
+    table: "AdvertisingAttributionFact",
   },
   {
     stage: "partitioned",
@@ -237,6 +273,16 @@ export const NO_FK_WORKSPACE_TABLES = [
   {
     stage: "retainedBilling",
     table: "WorkspaceDeletionRecord",
+  },
+  // AI Platform usage rollup (cost and credits charged per day). Owner-keyed
+  // billing evidence, no FK; trimmed only by the 400-day age purge.
+  {
+    stage: "retainedBilling",
+    table: "PlatformAiUsageDaily",
+  },
+  {
+    stage: "retainedBilling",
+    table: "PlatformAiCharge",
   },
   // Not billing: "retained" is the point — the trail of who deleted a workspace
   // must outlive it, so this table is never drained (same stage as the above).

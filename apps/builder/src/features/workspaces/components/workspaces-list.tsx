@@ -17,6 +17,7 @@ import { getTranslations } from "next-intl/server"
 import type { ReactNode } from "react"
 import { UpgradePlanButton } from "@/enterprise/features/billing/upgrade-plan-dialog"
 import { isCommunity } from "@/env"
+import { type BlockReason, blockedCreateMessageKey } from "@/lib/quota-metrics"
 import { formatScheduleTime } from "../helpers"
 import type { HomeTab } from "../schema/home-search-params"
 import type { WorkspaceResource } from "../schema/resource"
@@ -26,6 +27,8 @@ import { WorkspaceStatusSwitch } from "./workspace-status-switch"
 type WorkspacesListProps = {
   /** `isBillingEnabled()`, resolved once by the page. */
   billing: boolean
+  /** Billing and the serving tenant's active AI Platform provider, resolved by the page. */
+  showAiCredit?: boolean
   user: {
     name: string | null
     email: string
@@ -35,7 +38,7 @@ type WorkspacesListProps = {
   isAtLimit?: boolean
   blocked?: boolean
   /** Why creation is blocked; picks the create-card copy. Defaults to the plan/trial message. */
-  reason?: "status" | "mac" | null
+  reason?: BlockReason | null
   ownerWorkspaceIds?: string[]
   superAdminWorkspaceIds?: string[]
   /** The open section of the home page. */
@@ -46,6 +49,7 @@ type WorkspacesListProps = {
   templateCount?: number
   /** The content of the Templates tab; the page fills it only while that tab is open. */
   templatesPanel?: ReactNode
+  aiCreditPanel?: ReactNode
 }
 
 const CARD_STYLES =
@@ -201,6 +205,7 @@ const WorkspaceCard = ({
 
 const WorkspacesList = async ({
   billing,
+  showAiCredit = false,
   user,
   workspaces,
   isAtLimit = false,
@@ -212,6 +217,7 @@ const WorkspacesList = async ({
   showTemplatesTab = false,
   templateCount = 0,
   templatesPanel,
+  aiCreditPanel,
 }: WorkspacesListProps) => {
   const t = await getTranslations()
   const createLabel = t("actions.createFeature", {
@@ -239,12 +245,9 @@ const WorkspacesList = async ({
               disabled={isAtLimit || blocked}
               disabledReason={
                 blocked
-                  ? t(
-                      reason === "mac"
-                        ? "billing.macLimitReached.createDisabled"
-                        : "billing.trialExpired.createDisabled",
-                      { feature: t("fields.workspace.label") },
-                    )
+                  ? t(blockedCreateMessageKey(reason), {
+                      feature: t("fields.workspace.label"),
+                    })
                   : t("billing.limitReached.workspaces")
               }
               label={createLabel}
@@ -269,15 +272,25 @@ const WorkspacesList = async ({
   const homeTabLabels: Record<HomeTab, string> = {
     workspaces: t("billing.usage.workspaces"),
     templates: t("home.tabs.templates"),
+    "ai-credit": t("aiCreditUsage.title"),
   }
 
   // The Templates tab exists only while it is offered, so a stale `activeTab`
   // can never leave the workspaces heading over an empty body.
-  const openTab: HomeTab = showTemplatesTab ? activeTab : "workspaces"
+  const aiCreditVisible = billing && showAiCredit
+  let openTab: HomeTab = "workspaces"
+  if (activeTab === "ai-credit" && aiCreditVisible) {
+    openTab = "ai-credit"
+  }
+  if (activeTab === "templates" && showTemplatesTab) {
+    openTab = "templates"
+  }
+  const showTabs = showTemplatesTab || aiCreditVisible
 
   const tabContent: Record<HomeTab, ReactNode> = {
     workspaces: workspacesContent,
     templates: templatesPanel,
+    "ai-credit": aiCreditPanel,
   }
 
   return (
@@ -296,12 +309,17 @@ const WorkspacesList = async ({
       </header>
 
       <div className="mt-8 flex shrink-0 items-baseline gap-3">
-        {showTemplatesTab ? (
+        {showTabs ? (
           <HomeTabs
             activeTab={openTab}
             counts={{ workspaces: usedCount, templates: templateCount }}
             labels={homeTabLabels}
             navLabel={t("home.tabs.label")}
+            visibleTabs={[
+              "workspaces",
+              ...(showTemplatesTab ? ["templates" as const] : []),
+              ...(aiCreditVisible ? ["ai-credit" as const] : []),
+            ]}
           />
         ) : (
           <>
@@ -331,7 +349,7 @@ const WorkspacesList = async ({
         wheel, touch and keyboard scrolling but not the bar itself.
       */}
       <section
-        aria-labelledby={showTemplatesTab ? homeTabLinkId(openTab) : undefined}
+        aria-labelledby={showTabs ? homeTabLinkId(openTab) : undefined}
         className="scrollbar-hide mt-5 min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2"
         key={openTab}
       >

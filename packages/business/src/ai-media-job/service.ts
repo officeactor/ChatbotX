@@ -19,6 +19,7 @@ import {
 } from "../social-post-ai/service"
 import { deleteAiMediaJobFiles, filesMadeByAiMediaJob } from "./files"
 import { withFix } from "./fix-error"
+import { mediaActionOf } from "./media-action"
 import { emitAiMediaJobChanged } from "./notify"
 import { queueCreatedJob } from "./queue"
 import {
@@ -66,7 +67,7 @@ export const aiMediaJobService = {
   async create(
     input: CreateMediaJobProps & { caller: string; idempotencyKey?: string },
   ): Promise<{ id: string }> {
-    const action = postStudioActionByMediaKind[input.kind]
+    const action = mediaActionOf(input.kind)
     if (!action) {
       throw withFix(
         "This kind of media cannot be created on this server yet.",
@@ -121,6 +122,9 @@ export const aiMediaJobService = {
       max: preflight.max,
       since: preflight.since,
     }
+    // Validate and snapshot the same choice before importing media.
+    const speech =
+      props.kind === "video" && props.voice ? await speechOf(props) : undefined
     const session = new MediaImportSession(props.workspaceId)
     const aiCalls = aiCallsOf(props)
     let reservedCalls = 0
@@ -137,10 +141,7 @@ export const aiMediaJobService = {
         createdBy: props.actorId,
         dailyLimit,
         idempotencyKey,
-        input:
-          props.kind === "video" && props.voice
-            ? { ...stored, speech: await speechOf(props) }
-            : stored,
+        input: speech === undefined ? stored : { ...stored, speech },
         kind: props.kind,
         maxActive: AI_MEDIA_JOB_MAX_ACTIVE[props.kind],
         origin: POSTS_ORIGIN,

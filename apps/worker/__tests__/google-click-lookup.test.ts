@@ -5,9 +5,12 @@ import { beforeEach, describe, expect, test, vi } from "vitest"
 const mocks = vi.hoisted(() => ({
   isGoogleClickLookupCandidate: vi.fn(),
   hasIntegration: vi.fn(),
+  hasLinkOnInbox: vi.fn(),
+  recordLookedUpClick: vi.fn(),
   claimGoogleClickLookup: vi.fn(),
   markGoogleClickLookupDone: vi.fn(),
   updateTrackingAtomic: vi.fn(),
+  enqueueRecount: vi.fn(),
   runChannelHandler: vi.fn(),
   resolveContext: vi.fn(),
   warn: vi.fn(),
@@ -15,11 +18,18 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@chatbotx.io/business", () => ({
   GOOGLE_CLICK_LOOKUP_TIMEOUT_MS: 5000,
+  enqueueAdsAttributionRecountForTouches: mocks.enqueueRecount,
   isGoogleClickLookupCandidate: mocks.isGoogleClickLookupCandidate,
   claimGoogleClickLookup: mocks.claimGoogleClickLookup,
   markGoogleClickLookupDone: mocks.markGoogleClickLookupDone,
   integrationGoogleAdsService: { hasIntegration: mocks.hasIntegration },
   contactInboxService: { updateTrackingAtomic: mocks.updateTrackingAtomic },
+}))
+vi.mock("@chatbotx.io/business/ads-tracking-link", () => ({
+  adsTrackingLinkService: {
+    hasLinkOnInbox: mocks.hasLinkOnInbox,
+    recordLookedUpClick: mocks.recordLookedUpClick,
+  },
 }))
 vi.mock("../src/services/integrations", () => ({
   resolveIntegrationContextFromContactInbox: mocks.resolveContext,
@@ -69,6 +79,7 @@ const expectedTracking = {
   data: { referral: lookedUp },
   // The click id keys the touch; a profile lookup has no carrying event.
   referralOccurrence: { occurredAt: expect.any(Date) },
+  onAdActivity: expect.any(Function),
 }
 
 describe("lookupAndPersistGoogleClick", () => {
@@ -77,6 +88,7 @@ describe("lookupAndPersistGoogleClick", () => {
     mocks.updateTrackingAtomic.mockReset()
     mocks.isGoogleClickLookupCandidate.mockReturnValue(true)
     mocks.hasIntegration.mockResolvedValue(true)
+    mocks.hasLinkOnInbox.mockResolvedValue(false)
     mocks.claimGoogleClickLookup.mockResolvedValue(true)
     mocks.resolveContext.mockResolvedValue({
       integration: { runChannelHandler: mocks.runChannelHandler },
@@ -85,6 +97,7 @@ describe("lookupAndPersistGoogleClick", () => {
     mocks.runChannelHandler.mockResolvedValue({
       sourceId: "zalo-user-1",
       referral: lookedUp,
+      trackingLinkRef: null,
     })
   })
 
@@ -106,6 +119,33 @@ describe("lookupAndPersistGoogleClick", () => {
     )
     expect(mocks.updateTrackingAtomic).toHaveBeenCalledWith(expectedTracking)
     expect(mocks.markGoogleClickLookupDone).toHaveBeenCalledWith("ci-1")
+  })
+
+  test("asks for a recount from the stored touch time once the click is committed", async () => {
+    const clickedAt = new Date("2026-10-25T00:00:00.000Z")
+    mocks.updateTrackingAtomic.mockImplementationOnce(
+      (props: { onAdActivity: (entries: unknown[]) => void }) => {
+        props.onAdActivity([{ occurredAt: clickedAt }])
+        return Promise.resolve(null)
+      },
+    )
+
+    await run()
+
+    expect(mocks.enqueueRecount).toHaveBeenCalledWith({
+      workspaceId: "ws-1",
+      contactId: "contact-1",
+      contactInboxId: "ci-1",
+      touches: [{ occurredAt: clickedAt }],
+    })
+  })
+
+  test("asks for no recount when the click could not be saved", async () => {
+    mocks.updateTrackingAtomic.mockRejectedValueOnce(new Error("down"))
+
+    await run()
+
+    expect(mocks.enqueueRecount).not.toHaveBeenCalled()
   })
 
   test.each([
@@ -131,12 +171,89 @@ describe("lookupAndPersistGoogleClick", () => {
     expect(mocks.markGoogleClickLookupDone).not.toHaveBeenCalled()
   })
 
+  test("a workspace with a tracking link on the inbox but no Google Ads reads the profile once and records the link click, without a Google click", async () => {
+    mocks.hasIntegration.mockResolvedValue(false)
+    mocks.hasLinkOnInbox.mockResolvedValue(true)
+    mocks.runChannelHandler.mockResolvedValue({
+      sourceId: "zalo-user-1",
+      referral: lookedUp,
+      trackingLinkRef: "at_15",
+    })
+
+    await run()
+
+    expect(mocks.hasLinkOnInbox).toHaveBeenCalledWith({
+      workspaceId: "ws-1",
+      inboxId: "inbox-1",
+    })
+    expect(mocks.runChannelHandler).toHaveBeenCalledTimes(1)
+    expect(mocks.updateTrackingAtomic).not.toHaveBeenCalled()
+    expect(mocks.recordLookedUpClick).toHaveBeenCalledWith({
+      workspaceId: "ws-1",
+      contactId: "contact-1",
+      contactInboxId: "ci-1",
+      inboxId: "inbox-1",
+      channel: "zalo",
+      ref: "at_15",
+    })
+    expect(mocks.markGoogleClickLookupDone).toHaveBeenCalledWith("ci-1")
+  })
+
+  test("with both readers, one profile call feeds the Google click and the link click", async () => {
+    mocks.hasLinkOnInbox.mockResolvedValue(true)
+    mocks.runChannelHandler.mockResolvedValue({
+      sourceId: "zalo-user-1",
+      referral: lookedUp,
+      trackingLinkRef: "at_15",
+    })
+
+    await run()
+
+    expect(mocks.runChannelHandler).toHaveBeenCalledTimes(1)
+    expect(mocks.updateTrackingAtomic).toHaveBeenCalledTimes(1)
+    expect(mocks.recordLookedUpClick).toHaveBeenCalledTimes(1)
+  })
+
+  test("no tracking ref on the profile records nothing and still closes the session", async () => {
+    mocks.hasLinkOnInbox.mockResolvedValue(true)
+
+    await run()
+
+    expect(mocks.recordLookedUpClick).not.toHaveBeenCalled()
+    expect(mocks.markGoogleClickLookupDone).toHaveBeenCalledWith("ci-1")
+  })
+
+  test("a link click that could not be recorded leaves the session open for a retry", async () => {
+    mocks.hasLinkOnInbox.mockResolvedValue(true)
+    mocks.runChannelHandler.mockResolvedValue({
+      sourceId: "zalo-user-1",
+      trackingLinkRef: "at_15",
+    })
+    mocks.recordLookedUpClick.mockRejectedValue(
+      new Error(
+        `Failed query: insert ... params: ["ci-1","at_15","Secret ad"]`,
+      ),
+    )
+
+    await expect(run()).resolves.toBeUndefined()
+
+    expect(mocks.markGoogleClickLookupDone).not.toHaveBeenCalled()
+    expect(mocks.warn).toHaveBeenCalledTimes(1)
+    // Only the error type and approved ids: never the message or its SQL.
+    expect(mocks.warn).toHaveBeenCalledWith(
+      { errName: "Error", contactInboxId: "ci-1", channel: "zalo" },
+      expect.any(String),
+    )
+    expect(JSON.stringify(mocks.warn.mock.calls)).not.toContain("Secret ad")
+  })
+
   test("reads the workspace only after winning the claim (one read per attempt window)", async () => {
     mocks.claimGoogleClickLookup.mockResolvedValue(false)
 
     await run()
 
     expect(mocks.hasIntegration).not.toHaveBeenCalled()
+    expect(mocks.hasLinkOnInbox).not.toHaveBeenCalled()
   })
 
   test("does not re-store the click already on the contact inbox, and marks the session done", async () => {
@@ -222,6 +339,9 @@ describe("persistNewContactGoogleClick", () => {
     vi.clearAllMocks()
     mocks.updateTrackingAtomic.mockReset()
     mocks.hasIntegration.mockResolvedValue(true)
+    mocks.hasLinkOnInbox.mockResolvedValue(false)
+    // An earlier describe makes it reject; do not leak that here.
+    mocks.recordLookedUpClick.mockReset()
   })
 
   test("saves the click read at creation, then closes the session", async () => {
@@ -229,6 +349,7 @@ describe("persistNewContactGoogleClick", () => {
       inbox,
       contactInbox: created,
       referral: lookedUp,
+      trackingLinkRef: null,
     })
 
     expect(mocks.updateTrackingAtomic).toHaveBeenCalledWith(expectedTracking)
@@ -240,6 +361,7 @@ describe("persistNewContactGoogleClick", () => {
       inbox,
       contactInbox: created,
       referral: null,
+      trackingLinkRef: null,
     })
 
     expect(mocks.updateTrackingAtomic).not.toHaveBeenCalled()
@@ -255,6 +377,7 @@ describe("persistNewContactGoogleClick", () => {
       inbox,
       contactInbox: created,
       referral: lookedUp,
+      trackingLinkRef: null,
     })
 
     expect(mocks.markGoogleClickLookupDone).not.toHaveBeenCalled()
@@ -268,10 +391,60 @@ describe("persistNewContactGoogleClick", () => {
       inbox,
       contactInbox: created,
       referral: lookedUp,
+      trackingLinkRef: null,
     })
 
     expect(mocks.updateTrackingAtomic).toHaveBeenCalledTimes(1)
     expect(mocks.markGoogleClickLookupDone).not.toHaveBeenCalled()
+  })
+
+  test("records the link click read at creation and closes the session, even without Google Ads", async () => {
+    mocks.hasIntegration.mockResolvedValue(false)
+    mocks.hasLinkOnInbox.mockResolvedValue(true)
+
+    await persistNewContactGoogleClick({
+      inbox,
+      contactInbox: created,
+      referral: null,
+      trackingLinkRef: "at_15",
+    })
+
+    expect(mocks.recordLookedUpClick).toHaveBeenCalledWith(
+      expect.objectContaining({ contactInboxId: "ci-1", ref: "at_15" }),
+    )
+    expect(mocks.markGoogleClickLookupDone).toHaveBeenCalledWith("ci-1")
+  })
+
+  test("a failed link click save logs only the error type and leaves the session open", async () => {
+    mocks.hasLinkOnInbox.mockResolvedValue(true)
+    mocks.recordLookedUpClick.mockRejectedValue(
+      new Error(`Failed query: insert ... params: ["Secret ad"]`),
+    )
+
+    await persistNewContactGoogleClick({
+      inbox,
+      contactInbox: created,
+      referral: null,
+      trackingLinkRef: "at_15",
+    })
+
+    expect(mocks.markGoogleClickLookupDone).not.toHaveBeenCalled()
+    expect(mocks.warn).toHaveBeenCalledWith(
+      { errName: "Error", contactInboxId: "ci-1", channel: "zalo" },
+      expect.any(String),
+    )
+    expect(JSON.stringify(mocks.warn.mock.calls)).not.toContain("Secret ad")
+  })
+
+  test("a tracking ref on an inbox without a link records nothing", async () => {
+    await persistNewContactGoogleClick({
+      inbox,
+      contactInbox: created,
+      referral: null,
+      trackingLinkRef: "at_15",
+    })
+
+    expect(mocks.recordLookedUpClick).not.toHaveBeenCalled()
   })
 
   test("does nothing for a channel whose click is not a profile lookup", async () => {
@@ -279,6 +452,7 @@ describe("persistNewContactGoogleClick", () => {
       inbox: { ...inbox, channel: "messenger" } as InboxModel,
       contactInbox: created,
       referral: lookedUp,
+      trackingLinkRef: null,
     })
 
     expect(mocks.updateTrackingAtomic).not.toHaveBeenCalled()
@@ -293,6 +467,7 @@ describe("persistNewContactGoogleClick", () => {
         inbox,
         contactInbox: created,
         referral: null,
+        trackingLinkRef: null,
       }),
     ).resolves.toBeUndefined()
     expect(mocks.warn).toHaveBeenCalledTimes(1)

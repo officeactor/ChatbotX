@@ -134,11 +134,7 @@ vi.mock("../src/workspace-member/service", () => ({
 const macRepository = {
   ensureWorkspaceMac: vi.fn(async () => new Map<string, string>()),
 }
-const anchoredPeriod = vi.fn(() => ({
-  start: new Date("2026-05-01T00:00:00.000Z"),
-  end: new Date("2026-06-01T00:00:00.000Z"),
-}))
-vi.mock("@chatbotx.io/analytics", () => ({ macRepository, anchoredPeriod }))
+vi.mock("@chatbotx.io/analytics", () => ({ macRepository }))
 
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
 vi.mock("../src/logger", () => ({ logger }))
@@ -206,7 +202,6 @@ beforeEach(() => {
   macRepository.ensureWorkspaceMac
     .mockReset()
     .mockResolvedValue(new Map<string, string>())
-  anchoredPeriod.mockClear()
   stageTenantDefaultInstall.mockReset().mockResolvedValue(null)
   dispatchStagedInstalls.mockReset().mockResolvedValue(undefined)
   logger.error.mockClear()
@@ -235,7 +230,8 @@ beforeEach(() => {
 })
 
 describe("WorkspaceService.create — MAC pre-provisioning", () => {
-  test("creates WorkspaceMac when the user has a quota with periodStart", async () => {
+  test("creates WorkspaceMac under the usage month, not the raw period start", async () => {
+    vi.useFakeTimers({ now: new Date("2026-07-15T00:00:00.000Z") })
     userQuotaService.getForUser.mockResolvedValue({
       id: "q-1",
       userId: "user-1",
@@ -243,14 +239,38 @@ describe("WorkspaceService.create — MAC pre-provisioning", () => {
     })
 
     await workspaceService.create(createInput())
+    vi.useRealTimers()
 
-    expect(anchoredPeriod).toHaveBeenCalledTimes(1)
     expect(macRepository.ensureWorkspaceMac).toHaveBeenCalledWith(
       [
         {
           workspaceId: "ws-1",
-          periodStart: new Date("2026-05-01T00:00:00.000Z"),
-          periodEnd: new Date("2026-06-01T00:00:00.000Z"),
+          periodStart: new Date("2026-07-01T00:00:00.000Z"),
+          periodEnd: new Date("2026-08-01T00:00:00.000Z"),
+        },
+      ],
+      db,
+    )
+  })
+
+  test("creates WorkspaceMac under the stamped month while no reset is due", async () => {
+    vi.useFakeTimers({ now: new Date("2026-09-20T00:00:00.000Z") })
+    // Back on an older grant: the period alone would give 09-05.
+    userQuotaService.getForUser.mockResolvedValue({
+      periodStart: new Date("2026-07-05T00:00:00.000Z"),
+      periodEnd: new Date("2027-07-05T00:00:00.000Z"),
+      monthlyBotMessagesPeriodStart: new Date("2026-09-10T00:00:00.000Z"),
+    })
+
+    await workspaceService.create(createInput())
+    vi.useRealTimers()
+
+    expect(macRepository.ensureWorkspaceMac).toHaveBeenCalledWith(
+      [
+        {
+          workspaceId: "ws-1",
+          periodStart: new Date("2026-09-10T00:00:00.000Z"),
+          periodEnd: new Date("2026-10-10T00:00:00.000Z"),
         },
       ],
       db,
@@ -894,6 +914,26 @@ describe("WorkspaceService.scheduleDeletion — deletion log", () => {
     expect(invalidateCacheByTags).toHaveBeenCalledTimes(1)
   })
 
+  test.each([
+    ["finalizeScheduledDeletion", "schedule_deletion"],
+    ["finalizeCancelledDeletion", "cancel_deletion"],
+  ] as const)("%s keeps the audit record when cache invalidation fails", async (method, action) => {
+    invalidateCacheByTags.mockRejectedValueOnce(new Error("redis down"))
+
+    await expect(
+      workspaceService[method]({ actorId: "user-9", id: "ws-1" }),
+    ).rejects.toThrow("redis down")
+
+    expect(dispatchAuditRecordSafely).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action,
+        userId: "user-9",
+        workspaceId: "ws-1",
+      }),
+      expect.any(String),
+    )
+  })
+
   test("writes nothing when the purge has already started", async () => {
     findByIdForUpdate.mockResolvedValue(lockedWorkspace())
     returningUpdatedWorkspace.mockResolvedValueOnce([])
@@ -946,10 +986,57 @@ describe("WorkspaceService.cancelDeletion — deletion log", () => {
     expect(
       resourceDeletionLogService.recordHistoricalRequest,
     ).not.toHaveBeenCalled()
-    expect(dispatchAuditRecord).toHaveBeenCalledWith({
-      action: "cancel_deletion",
-      detail: "canceled the workspace deletion",
+  })
+
+  test("finalizeCancelledDeletion audits the given actor and the workspace", async () => {
+    await workspaceService.finalizeCancelledDeletion({
+      actorId: "admin-1",
+      id: "ws-1",
     })
+
+    expect(dispatchAuditRecordSafely).toHaveBeenCalledWith(
+      {
+        action: "cancel_deletion",
+        detail: "canceled the workspace deletion",
+        userId: "admin-1",
+        workspaceId: "ws-1",
+      },
+      "workspace-deletion: failed to dispatch cancel audit record",
+    )
+    expect(invalidateCacheByTags).toHaveBeenCalledWith(["workspaces:ws-1"])
+  })
+
+  test("leaves the user to the audit context when no actor is given", async () => {
+    await workspaceService.cancelDeletion({ id: "ws-1" })
+
+    expect(dispatchAuditRecordSafely).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: undefined, workspaceId: "ws-1" }),
+      expect.any(String),
+    )
+  })
+
+  test("does not audit inside a caller-owned transaction", async () => {
+    await workspaceService.cancelDeletion({ id: "ws-1", tx: db as never })
+
+    expect(dispatchAuditRecordSafely).not.toHaveBeenCalled()
+  })
+
+  test("an audit failure does not fail the committed undo", async () => {
+    const { dispatchAuditRecordSafely: dispatchSafely } = await vi.importActual<
+      typeof import("../src/audit/dispatcher")
+    >("../src/audit/dispatcher")
+    dispatchAuditRecordSafely.mockImplementationOnce(dispatchSafely as never)
+    const recorder = vi.fn().mockRejectedValue(new Error("queue down"))
+    vi.stubGlobal("__chatbotxAuditRecord", recorder)
+
+    try {
+      await expect(
+        workspaceService.cancelDeletion({ id: "ws-1" }),
+      ).resolves.toMatchObject({ id: "ws-1" })
+      expect(recorder).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   test("recovers a request made before the log existed instead of losing it", async () => {

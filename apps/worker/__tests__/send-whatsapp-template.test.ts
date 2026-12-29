@@ -21,7 +21,7 @@ const {
   mockInvalidateTracking,
   mockEnqueueIntegrationJob,
   mockFindSendableBroadcast,
-  mockResetContactForResume,
+  mockResolveSendAfterBroadcastStop,
   mockMarkReadByOutbound,
   mockMarkStatusBranch,
 } = vi.hoisted(() => {
@@ -76,7 +76,7 @@ const {
     mockInvalidateTracking: vi.fn().mockResolvedValue(undefined),
     mockEnqueueIntegrationJob: vi.fn().mockResolvedValue(undefined),
     mockFindSendableBroadcast: vi.fn().mockResolvedValue({ id: "broadcast-1" }),
-    mockResetContactForResume: vi.fn().mockResolvedValue(undefined),
+    mockResolveSendAfterBroadcastStop: vi.fn().mockResolvedValue(false),
     mockMarkReadByOutbound: vi.fn().mockResolvedValue(true),
     mockMarkStatusBranch: vi.fn().mockResolvedValue(undefined),
   }
@@ -104,6 +104,11 @@ vi.mock("@chatbotx.io/worker-config", () => ({
 }))
 
 vi.mock("@chatbotx.io/business", () => ({
+  recordStoredMessageWebhookEventBestEffort: vi
+    .fn()
+    .mockResolvedValue(undefined),
+  recordMessageWebhookEventBestEffort: vi.fn().mockResolvedValue(undefined),
+  recordMessageWebhookEvent: vi.fn().mockResolvedValue(undefined),
   publishWorkspaceRealtimeEvent: mockBroadcast,
   queueWorkspaceRealtimeEvent: mockBroadcast,
   queueMessageCreatedEvent: (
@@ -139,7 +144,7 @@ vi.mock("@chatbotx.io/business", () => ({
   },
   broadcastService: {
     findSendableBroadcast: mockFindSendableBroadcast,
-    resetContactForResume: mockResetContactForResume,
+    resolveSendAfterBroadcastStop: mockResolveSendAfterBroadcastStop,
   },
   messageService: {
     create: async (...args: unknown[]) =>
@@ -224,7 +229,12 @@ const mockSettleFailedTemplateMessage = vi.hoisted(() =>
   vi.fn().mockResolvedValue("removed"),
 )
 
+const mockRecordOutgoingWebhookEvent = vi.hoisted(() =>
+  vi.fn().mockResolvedValue(undefined),
+)
+
 vi.mock("../src/chat/handlers/send-message", () => ({
+  recordOutgoingWebhookEvent: mockRecordOutgoingWebhookEvent,
   isDeliveredDirectMessage: ({ result }: { result: { sentCount: number } }) =>
     result.sentCount > 0,
   markConversationReadAfterDelivery: (props: unknown) =>
@@ -431,7 +441,7 @@ describe("processWhatsappTemplate", () => {
 
     expect(mockBroadcast).not.toHaveBeenCalled()
     expect(mockRecordOutboundMessageActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ bumpActivity: false }),
+      expect.objectContaining({ closeHumanReplyWindow: false }),
     )
     expect(mockMarkReadByOutbound).toHaveBeenCalledWith(
       expect.objectContaining({ silent: true }),
@@ -542,7 +552,6 @@ describe("processWhatsappTemplate", () => {
       contactInboxId: "ci-1",
       contactId: undefined,
       at: createdAt,
-      bumpActivity: true,
       closeHumanReplyWindow: false,
     })
     expect(mockInvalidateTracking).toHaveBeenCalledWith({
@@ -732,9 +741,9 @@ describe("processWhatsappTemplate", () => {
 
   test("rethrows retryable ChannelError from WhatsApp broadcast template send", async () => {
     const error = new ChannelError(
-      "rate limited",
-      ChannelErrorCategory.RATE_LIMITED,
-      { code: "rate_limited" },
+      "network failed",
+      ChannelErrorCategory.NETWORK_ERROR,
+      { code: "network_error" },
     )
     mockSendFlowStep.mockRejectedValueOnce(error)
 
@@ -743,6 +752,25 @@ describe("processWhatsappTemplate", () => {
     ).rejects.toBe(error)
 
     expect(mockSendFlowStep).toHaveBeenCalledTimes(1)
+  })
+
+  test("does not retry a rate-limited WhatsApp broadcast template send, and records it as final", async () => {
+    const error = new ChannelError(
+      "rate limited",
+      ChannelErrorCategory.RATE_LIMITED,
+      { code: "rate_limited" },
+    )
+    mockSendFlowStep.mockRejectedValueOnce(error)
+
+    await expect(
+      sendWhatsappTemplateMessage(broadcastTemplateJobData, true),
+    ).resolves.toBeUndefined()
+
+    expect(mockSendFlowStep).toHaveBeenCalledTimes(1)
+    expect(mockEmit).toHaveBeenCalledWith(
+      "message:failed",
+      expect.objectContaining({ willRetry: false }),
+    )
   })
 
   test("rethrows non-ChannelError from WhatsApp broadcast template send", async () => {
@@ -754,6 +782,85 @@ describe("processWhatsappTemplate", () => {
     ).rejects.toBe(error)
 
     expect(mockSendFlowStep).toHaveBeenCalledTimes(1)
+  })
+
+  describe("outbound webhook events", () => {
+    const send = (extra: Record<string, unknown> = {}) =>
+      processWhatsappTemplate({
+        conversation: fakeConversation,
+        contactInbox: fakeContactInbox,
+        template: fakeTemplate,
+        ...extra,
+      })
+
+    test("announces message_sent once the provider accepted the template", async () => {
+      await send()
+
+      expect(mockRecordOutgoingWebhookEvent).toHaveBeenCalledTimes(1)
+      expect(mockRecordOutgoingWebhookEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.objectContaining({ id: "msg-created" }),
+        }),
+        { event: "sent" },
+      )
+    })
+
+    test("announces nothing when nothing was sent", async () => {
+      mockSendFlowStep.mockResolvedValueOnce({ messageIds: [], sentCount: 0 })
+
+      await send()
+
+      expect(mockRecordOutgoingWebhookEvent).not.toHaveBeenCalled()
+    })
+
+    test("a final failure announces message_failed before the row is settled", async () => {
+      mockSendFlowStep.mockRejectedValueOnce(new Error("provider down"))
+
+      await expect(send()).rejects.toThrow("provider down")
+
+      expect(mockRecordOutgoingWebhookEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.objectContaining({ id: "msg-created" }),
+        }),
+        expect.objectContaining({ event: "failed" }),
+      )
+      expect(
+        mockRecordOutgoingWebhookEvent.mock.invocationCallOrder[0],
+      ).toBeLessThan(
+        mockSettleFailedTemplateMessage.mock.invocationCallOrder[0],
+      )
+    })
+
+    test("an attempt BullMQ will retry announces nothing", async () => {
+      mockSendFlowStep.mockRejectedValueOnce(
+        new ChannelError("rate limited", ChannelErrorCategory.RATE_LIMITED, {
+          code: "rate_limited",
+        }),
+      )
+
+      await expect(send({ willRetryOnThrow: true })).rejects.toBeInstanceOf(
+        ChannelError,
+      )
+
+      expect(mockRecordOutgoingWebhookEvent).not.toHaveBeenCalled()
+    })
+
+    test("a throw after the channel accepted the template announces message_sent, never message_failed", async () => {
+      mockSendFlowStep.mockImplementationOnce(
+        (input: { dispatch: { accepted: boolean } }) => {
+          input.dispatch.accepted = true
+          return Promise.reject(new Error("bookkeeping failed"))
+        },
+      )
+
+      await expect(send()).rejects.toThrow("bookkeeping failed")
+
+      expect(mockRecordOutgoingWebhookEvent).toHaveBeenCalledTimes(1)
+      expect(mockRecordOutgoingWebhookEvent).toHaveBeenCalledWith(
+        expect.anything(),
+        { event: "sent" },
+      )
+    })
   })
 
   describe("settling the message of a failed send", () => {
@@ -939,7 +1046,7 @@ describe("sendWhatsappTemplateMessage — stop/resume guard", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockFindSendableBroadcast.mockResolvedValue({ id: "broadcast-1" })
-    mockResetContactForResume.mockResolvedValue(undefined)
+    mockResolveSendAfterBroadcastStop.mockResolvedValue(false)
     mockValidateTemplate.mockResolvedValue({
       inbox: { integrationWhatsapp: { id: "iw-1" } },
       template: {
@@ -972,7 +1079,7 @@ describe("sendWhatsappTemplateMessage — stop/resume guard", () => {
     expect(result).toBeUndefined()
     expect(mockValidateTemplate).not.toHaveBeenCalled()
     expect(mockSendFlowStep).not.toHaveBeenCalled()
-    expect(mockResetContactForResume).toHaveBeenCalledWith({
+    expect(mockResolveSendAfterBroadcastStop).toHaveBeenCalledWith({
       broadcastId: "broadcast-1",
       contactKey: { contactId: "contact-1" },
     })
@@ -984,7 +1091,7 @@ describe("sendWhatsappTemplateMessage — stop/resume guard", () => {
     await sendWhatsappTemplateMessage(broadcastTemplateJobData)
 
     expect(mockSendFlowStep).toHaveBeenCalledTimes(1)
-    expect(mockResetContactForResume).not.toHaveBeenCalled()
+    expect(mockResolveSendAfterBroadcastStop).not.toHaveBeenCalled()
     // A broadcast template is a bot DM like any other: one mark-read per recipient.
     expect(mockMarkReadByOutbound).toHaveBeenCalledTimes(1)
   })

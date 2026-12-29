@@ -46,6 +46,22 @@ within 30 seconds. The other readers are distinct, latest or existence reads; a 
 that counts rows must apply the same rule. The ad's `ref` runs once too: `runRef` is
 deduplicated for 10 seconds per chat and ref, for ads only.
 
+**Pending click (no click lost on a crash).** The touch is written after the message is
+saved and only for a new message, so a worker that stopped in between would lose the click:
+the retry finds the message stored and skips it. Before the save, a message that carries an
+ad referral and has a `sourceId` (and is not outgoing) first writes a `PendingAdClick` row
+(unique per contact inbox and `sourceId`; a retry or duplicate delivery keeps the first). The
+live touch write deletes the row in the same transaction. A failed row write is logged and
+never stops the message. A repair job (schedule queue, every minute) takes rows older than
+5 minutes, finds the stored message by contact inbox and `sourceId`, and records the touch
+with that message's own key and time, so a click already logged is not added twice; it is
+idempotent and runs per workspace only for an unblocked owner. A row 24 hours old (longer than the incoming-message job's retries) is deleted at
+the end of each run, after the repair pass, whatever became of it (no message, frozen workspace, a failing write).
+A redelivery, or a retry after a worker stopped, finds the message already stored: it logs the touch right then with the stored message's key and time (a touch already logged adds nothing) and removes the row, so the repair job is only the last resort.
+Pending rows are work items of the repair job: reports, conversions, filters and the contact
+panel never read them, and they are deleted with the contact and the workspace. A click is
+still lost if both the live write and the pending write fail (both are logged).
+
 There is no backfill: history starts when the writer ships.
 
 ### TikTok Click-to-Message ads
@@ -411,9 +427,15 @@ can supply.
   dialog asking for the person's messaging id for that channel
   (`page_scoped_user_id`, `ig_sid`, or `ctwa_clid` — Meta's Test events tab
   hands out sample values via *Messaging → channel → Graph API Explorer*) and
-  `metaConversionsService.sendTestEvent` posts one sample `Purchase` (100 USD)
-  synchronously with that id. It never reads a stored contact, never sends
-  hashed customer data, and never writes a `MetaCapiEvent` row, but Meta still receives a real event and may use it for ad measurement;
+  `metaConversionsService.sendTestEvent` posts one sample `ViewContent` (no
+  value) synchronously with that id. It never reads a stored contact, never sends
+  hashed customer data, and never writes a `MetaCapiEvent` row, but Meta still
+  receives a real event and counts it in the dataset's reports (a test code does
+  not exclude it), which is why the sample is never a `Purchase`. Every test send
+  (this one, an Auto send rule test, an offline or import test) logs
+  `Meta CAPI test event sent` or `Meta CAPI test event failed` with the dataset,
+  event id, name and value (`withCapiTestSendLog`), so support can match Meta's
+  totals;
   the business layer refuses to send without a test code. (Rows with
   `source = "manualTest"` predate this and are only historical.) Meta's Test
   events view lists only `_eventName` and `_valueToSum`; `content_*`

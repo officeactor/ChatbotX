@@ -10,7 +10,10 @@ import Link from "next/link"
 import { useLocale, useTranslations } from "next-intl"
 import { orpc } from "@/lib/orpc/query"
 import { useAdsReportPage } from "../hooks/use-ads-report-page"
-import type { AdsInboxOption } from "../hooks/use-ads-report-scope"
+import {
+  type AdsInboxOption,
+  useAdsReportScope,
+} from "../hooks/use-ads-report-scope"
 import { zonedRangeInstants } from "../lib/ads-date-key"
 import {
   AD_METRICS,
@@ -29,12 +32,14 @@ import {
 } from "./ads-conversations-fallback"
 import { AdsDailyChart } from "./ads-daily-chart"
 import { CardGroup, MetricCard } from "./ads-metric-cards"
+import { AdsOverviewCards } from "./ads-overview-cards"
 import { AdsPageHeader } from "./ads-page-header"
 import { AdsReferralStats } from "./ads-referral-stats"
 import {
   AdsReportAccountsNotice,
   hasSameAccountCoverage,
 } from "./ads-report-accounts-notice"
+import { AdsReportFilters } from "./ads-report-filters"
 import { AdsReportPageTop } from "./ads-report-page-top"
 import { AdsReportStateNotice, DeliveryError } from "./ads-report-state-panel"
 import { AdsStaleNotice } from "./ads-report-warnings"
@@ -44,9 +49,9 @@ const FACEBOOK_CARDS = [
   "spend",
   "impressions",
   "reach",
-  "clicks",
-  "ctr",
-  "cpc",
+  "linkClicks",
+  "linkCtr",
+  "linkCpc",
   "cpm",
   "messagingConversationsStarted",
 ] as const satisfies readonly AdMetricKey[]
@@ -139,10 +144,15 @@ function DeliveryCard({
         {delivery.isLoadingError ? (
           <DeliveryError error={delivery.error} />
         ) : (
-          <dl className="grid grid-cols-3 gap-2.5">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2.5">
             {counts.map(([labelKey, count]) => (
-              <Card className="gap-1 px-4 py-3" key={labelKey}>
-                <dt className="text-muted-foreground text-sm">{t(labelKey)}</dt>
+              <Card className="min-w-0 gap-1 px-4 py-3" key={labelKey}>
+                <dt
+                  className="truncate text-muted-foreground text-sm"
+                  title={t(labelKey)}
+                >
+                  {t(labelKey)}
+                </dt>
                 <dd className="font-semibold text-xl tabular-nums">
                   {count === undefined ? (
                     <Skeleton className="h-7 w-12" />
@@ -239,6 +249,36 @@ export function AdsOverviewView({
   if (inboxIds.length > 0) {
     perAdQuery.set("inboxIds", inboxIds.join(","))
   }
+  const ownNumbers = inboxSelectionEmpty ? null : (
+    <AdsOverviewCards
+      adAccountId={adAccountId}
+      channel={channel}
+      inboxIds={inboxIds}
+      range={range}
+      workspaceId={workspaceId}
+      workspaceTimezone={workspaceTimezone}
+    />
+  )
+  const conversationStats = (
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      {inboxSelectionEmpty ? null : (
+        <DeliveryCard
+          channel={channel}
+          integrationIds={integrationIds}
+          range={range}
+          timezone={timezone}
+          workspaceId={workspaceId}
+        />
+      )}
+      {inboxIds.length > 0 ? null : (
+        <AdsReferralStats
+          channel={channel}
+          range={{ ...range, tz: timezone }}
+          workspaceId={workspaceId}
+        />
+      )}
+    </div>
+  )
 
   return (
     <>
@@ -271,6 +311,7 @@ export function AdsOverviewView({
           />
         ) : null}
       </AdsReportPageTop>
+      {ownNumbers}
       {outcome.kind === "loading" ? <OverviewSkeleton /> : null}
       {ready && totals ? (
         <>
@@ -373,26 +414,70 @@ export function AdsOverviewView({
           </Card>
         </>
       ) : null}
-      {outcome.kind === "loading" ? null : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          {inboxSelectionEmpty ? null : (
-            <DeliveryCard
-              channel={channel}
-              integrationIds={integrationIds}
-              range={range}
-              timezone={timezone}
-              workspaceId={workspaceId}
-            />
-          )}
-          {inboxIds.length > 0 ? null : (
-            <AdsReferralStats
-              channel={channel}
-              range={{ ...range, tz: timezone }}
-              workspaceId={workspaceId}
-            />
-          )}
-        </div>
+      {outcome.kind === "loading" ? null : conversationStats}
+    </>
+  )
+}
+
+/**
+ * Overview for a tenant that hides Meta Ads: our own numbers of every network,
+ * conversation delivery and clicks, with the date, channel and inbox filters.
+ * No Meta account list, no Meta report request and no Meta account filter, so
+ * the cards count Google, TikTok and tracking-link ads too.
+ */
+export function AdsOwnNumbersOverview({
+  inboxOptions,
+  workspaceCreatedAt,
+  workspaceId,
+  workspaceTimezone,
+}: {
+  inboxOptions: readonly AdsInboxOption[]
+  workspaceCreatedAt: Date
+  workspaceId: string
+  workspaceTimezone: string
+}) {
+  const t = useTranslations()
+  const scope = useAdsReportScope(workspaceId, inboxOptions, {
+    withMetaAccounts: false,
+  })
+  const { channel, inboxIds, inboxSelectionEmpty, integrationIds, range } =
+    scope
+  return (
+    <>
+      <AdsPageHeader title={t("ads.nav.overview")} />
+      <AdsReportFilters
+        dataAsOf={null}
+        reportCurrency={null}
+        scope={scope}
+        workspaceCreatedAt={workspaceCreatedAt}
+      />
+      {inboxSelectionEmpty ? null : (
+        <AdsOverviewCards
+          channel={channel}
+          inboxIds={inboxIds}
+          range={range}
+          workspaceId={workspaceId}
+          workspaceTimezone={workspaceTimezone}
+        />
       )}
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        {inboxSelectionEmpty ? null : (
+          <DeliveryCard
+            channel={channel}
+            integrationIds={integrationIds}
+            range={range}
+            timezone={workspaceTimezone}
+            workspaceId={workspaceId}
+          />
+        )}
+        {inboxIds.length > 0 ? null : (
+          <AdsReferralStats
+            channel={channel}
+            range={{ ...range, tz: workspaceTimezone }}
+            workspaceId={workspaceId}
+          />
+        )}
+      </div>
     </>
   )
 }

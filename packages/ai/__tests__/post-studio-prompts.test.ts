@@ -16,6 +16,9 @@ vi.mock("ai", async (importOriginal) => ({
 const { buildPostWriterPrompt, generatePostText } = await import(
   "../src/server/services/post-writer"
 )
+const { HOOK_RULE } = await import(
+  "../src/server/services/post-studio/prompt-blocks"
+)
 const {
   PostStudioOutputError,
   allowedIdeaSources,
@@ -60,6 +63,9 @@ const ideasProps = (
   sources: salted.sources,
   ...extra,
 })
+
+const SALTED_SEED = { productId: "p-salted" }
+const LYCHEE_SEED = { productId: "p-lychee" }
 
 const savedIdea = {
   brief: "Giới thiệu cà phê muối",
@@ -169,6 +175,28 @@ describe("prompts", () => {
     expect(prompt).toContain("write [NAME OF THE MISSING FACT]")
   })
 
+  test.each([
+    ["long", "Make every version long and detailed", "800"],
+    ["short", "Keep every version short", "200"],
+  ] as const)("a %s draft says so and aims at that length", async (format, rule, chars) => {
+    answer({
+      missingFacts: [],
+      variants: [{ provider: "instagram", text: "ig" }],
+    })
+
+    await draftFromIdea({
+      format,
+      idea: savedIdea,
+      model,
+      profile: salted.profile,
+      providerLimits: [{ limit: 2200, provider: "instagram" }],
+      providers: ["instagram"],
+    })
+
+    expect(lastPrompt()).toContain(rule)
+    expect(lastPrompt()).toContain(`Aim for about ${chars} characters.`)
+  })
+
   test("without an opening the prompt asks for a hook and has no OPENING block", async () => {
     answer({
       missingFacts: [],
@@ -184,7 +212,7 @@ describe("prompts", () => {
     })
 
     const prompt = lastPrompt()
-    expect(prompt).toContain("Open every version with one short hook")
+    expect(prompt).toContain(HOOK_RULE)
     expect(prompt).not.toContain("OPENING")
   })
 })
@@ -267,32 +295,29 @@ describe("only say what the data supports", () => {
     answer({
       ideas: [
         idea(1, {
-          claims: ["bestSeller"],
-          productId: "p-lychee",
-          source: "product",
-          title: "Giới thiệu món: Trà vải",
-        }),
-        idea(2, {
+          claims: [],
           commentIndexes: [0, 1, 2],
           source: "comment",
           title: "Giá bao nhiêu?",
         }),
-        idea(3, {
+        idea(2, {
+          claims: [],
           productId: "p-salted",
           source: "product",
           title: "Cà phê muối",
         }),
+        idea(3),
         idea(4),
         idea(5),
       ],
     })
 
-    const ideas = await suggestIdeas(ideasProps())
+    const ideas = await suggestIdeas(ideasProps({ from: SALTED_SEED }))
 
     expect(ideas.map((item) => item.claims)).toEqual([
-      [],
       ["customerQuestion"],
       ["bestSeller"],
+      [],
       [],
       [],
     ])
@@ -314,7 +339,7 @@ describe("only say what the data supports", () => {
     })
     answer({ ideas: [idea(6)] })
 
-    const ideas = await suggestIdeas(ideasProps())
+    const ideas = await suggestIdeas(ideasProps({ from: LYCHEE_SEED }))
 
     expect(ideas).toHaveLength(5)
     expect(ideas.some((item) => item.title.includes("bán chạy"))).toBe(false)
@@ -338,7 +363,7 @@ describe("only say what the data supports", () => {
     })
     answer({ ideas: [idea(6)] })
 
-    const ideas = await suggestIdeas(ideasProps())
+    const ideas = await suggestIdeas(ideasProps({ from: LYCHEE_SEED }))
 
     expect(ideas.some((item) => item.title.includes("ขายดี"))).toBe(false)
     expect(mocks.generateText).toHaveBeenCalledTimes(2)
@@ -360,7 +385,7 @@ describe("only say what the data supports", () => {
       ],
     })
 
-    const ideas = await suggestIdeas(ideasProps())
+    const ideas = await suggestIdeas(ideasProps({ from: SALTED_SEED }))
 
     expect(ideas[0]?.claims).toEqual(["bestSeller"])
     expect(mocks.generateText).toHaveBeenCalledTimes(1)
@@ -381,7 +406,7 @@ describe("only say what the data supports", () => {
       ],
     })
 
-    const ideas = await suggestIdeas(ideasProps())
+    const ideas = await suggestIdeas(ideasProps({ from: SALTED_SEED }))
 
     expect(ideas[0]?.claims).toEqual(["bestSeller"])
     expect(mocks.generateText).toHaveBeenCalledTimes(1)
@@ -445,10 +470,47 @@ describe("only say what the data supports", () => {
   test("the prompt lists what the server verified", async () => {
     answer({ ideas: fiveIdeas })
 
-    await suggestIdeas(ideasProps())
+    await suggestIdeas(ideasProps({ from: SALTED_SEED }))
 
     expect(lastPrompt()).toContain("best-selling product ids: p-salted")
     expect(lastPrompt()).toContain("popular past post ids: none")
+  })
+})
+
+describe("the catalog is not a source of ideas", () => {
+  test("without a product the seller chose, no product is sent and a product idea is dropped", async () => {
+    answer({
+      ideas: [
+        idea(1, { productId: "p-salted", source: "product" }),
+        idea(2),
+        idea(3),
+        idea(4),
+        idea(5),
+      ],
+    })
+    answer({ ideas: [idea(6)] })
+
+    const ideas = await suggestIdeas(
+      ideasProps({ from: { text: "Giới thiệu ChatbotX" } }),
+    )
+
+    const [prompt] = mocks.generateText.mock.calls.map(([call]) => call.prompt)
+    expect(prompt).not.toContain("=====BEGIN PRODUCTS=====")
+    expect(prompt).toContain("best-selling product ids: none")
+    expect(ideas.some((item) => item.source === "product")).toBe(false)
+    expect(ideas).toHaveLength(5)
+  })
+
+  test("a product the seller chose is the only one sent", async () => {
+    answer({ ideas: fiveIdeas })
+
+    await suggestIdeas(ideasProps({ from: LYCHEE_SEED }))
+
+    const products = lastPrompt()
+      .split("=====BEGIN PRODUCTS=====")[1]
+      ?.split("=====END PRODUCTS=====")[0]
+    expect(products).toContain("p-lychee")
+    expect(products).not.toContain("p-salted")
   })
 })
 

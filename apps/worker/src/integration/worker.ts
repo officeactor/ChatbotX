@@ -22,9 +22,18 @@ import {
 import type { Job } from "bullmq"
 import { recordLiveVideoStatusChange } from "../channel-post-sync/record-live-video"
 import { env } from "../env"
+import {
+  integrationBroadcastSendJob,
+  pacingDeferralsOf,
+  withBroadcastSendAdmission,
+} from "../lib/broadcast-send-admission"
 import { createQueueWorker } from "../lib/create-queue-worker"
 import { isBlockedWorkspace } from "../lib/is-blocked-workspace"
-import { hasExhaustedAttempts, isFinalAttempt } from "../lib/job-attempts"
+import {
+  hasExhaustedAttempts,
+  isFinalAttempt,
+  isJobReprocess,
+} from "../lib/job-attempts"
 import { jobScheduledAt } from "../lib/job-scheduled-at"
 import { deferOnLockContention } from "../lib/lock-contention-deferral"
 import { logger } from "../lib/logger"
@@ -94,7 +103,6 @@ import {
 } from "./handlers/step-input-resolution"
 import { captureTemplateFlowResponse } from "./handlers/template-flow-response"
 import {
-  isThreadControlJobReprocess,
   receiveThreadControlEvent,
   releaseOwnedThread,
 } from "./handlers/thread-control"
@@ -283,11 +291,11 @@ function startIntegrationWorker() {
           switch (job.data.type) {
             case IntegrationJobAction.incomingMessage:
             case IntegrationJobAction.incomingMessageEcho: {
-              await processIncomingMessage(job.data.data)
+              await processIncomingMessage(job.data.data, isJobReprocess(job))
               return
             }
             case IntegrationJobAction.voiceCallStarted: {
-              await processVoiceCallStarted(job.data.data)
+              await processVoiceCallStarted(job.data.data, isJobReprocess(job))
               return
             }
             case IntegrationJobAction.liveVideoStatusChange: {
@@ -604,7 +612,7 @@ function startIntegrationWorker() {
             }
             case IntegrationJobAction.threadControlEvent: {
               await receiveThreadControlEvent(job.data.data, {
-                isRetry: isThreadControlJobReprocess(job),
+                isRetry: isJobReprocess(job),
                 jobId: job.id,
               })
               return
@@ -669,8 +677,16 @@ function startIntegrationWorker() {
   // burns one of only two attempts and drops the inbound message.
   createQueueWorker(
     queueNames.enum.integration,
-    (job: Job<IntegrationJobData>, token) =>
-      deferOnLockContention(job, token, () => processIntegrationJob(job)),
+    withBroadcastSendAdmission(
+      integrationBroadcastSendJob,
+      (job: Job<IntegrationJobData>, token?: string) =>
+        deferOnLockContention(job, token, () => processIntegrationJob(job), {
+          parkedByOtherGates: pacingDeferralsOf(
+            integrationBroadcastSendJob,
+            job.data,
+          ),
+        }),
+    ),
     {
       // Override the shared default (5). I/O-bound webhook handling tolerates
       // more parallelism; env-tunable via INTEGRATION_WORKER_CONCURRENCY.

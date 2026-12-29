@@ -4,7 +4,15 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import { NextIntlClientProvider } from "next-intl"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest"
 import messages from "../messages/en.json"
 import { makeQueryClient } from "./query-test-utils"
 
@@ -191,11 +199,16 @@ const createButton = () =>
 
 type HostProps = {
   aiVideo?: ReturnType<typeof connected> | Record<string, unknown> | null
+  canMakeVideo?: boolean
   media?: ReturnType<typeof photo>[]
 }
 
 /** Step 3 as the flow runs it: the jobs and the shot description belong to the flow. */
-const Host = ({ aiVideo = connected(), media = [] }: HostProps) => {
+const Host = ({
+  aiVideo = connected(),
+  canMakeVideo = true,
+  media = [],
+}: HostProps) => {
   const jobs = useGuidedMedia({
     language: null,
     postId: null,
@@ -211,7 +224,12 @@ const Host = ({ aiVideo = connected(), media = [] }: HostProps) => {
   })
   return (
     <StepMedia
-      ai={{ ...AI, ...(aiVideo ? { aiVideo: aiVideo as never } : {}), jobs }}
+      ai={{
+        ...AI,
+        ...(aiVideo ? { aiVideo: aiVideo as never } : {}),
+        canMakeVideo,
+        jobs,
+      }}
       blockedNames={[]}
       carouselDestinations={[]}
       header={null}
@@ -284,6 +302,26 @@ describe("the two ways to make a video", () => {
 
     expect(choice("AI films a video")).toBeUndefined()
     expect(button("Render video")).toBeDefined()
+  })
+
+  test("a server without the slideshow offers the AI video alone, with no choice to make", async () => {
+    await render(<Host canMakeVideo={false} />)
+    await press(button("Video"))
+
+    expect(choice("Assemble from images")).toBeUndefined()
+    expect(button("Render video")).toBeUndefined()
+    expect(button("Write the shot description")).toBeDefined()
+  })
+
+  test("a server without the slideshow or AI video shows no video maker at all", async () => {
+    await render(<Host aiVideo={null} canMakeVideo={false} />)
+    await press(button("Video"))
+
+    expect(choice("Assemble from images")).toBeUndefined()
+    expect(button("Render video")).toBeUndefined()
+    expect(document.body.textContent).not.toContain(
+      "Videos cannot be made on this server yet",
+    )
   })
 })
 
@@ -414,6 +452,51 @@ describe("the start image, the length and the frame", () => {
     const sent = h.create.mock.calls[0][0]
     expect(sent.startImageUrl).toBe("https://cdn.example.com/null.png")
     expect(sent.startMediaFileId).toBeNull()
+  })
+
+  test("a start picture whose address no longer loads is skipped and never sent", async () => {
+    // A catalog's picture links expire: the first one here is dead.
+    await openAiVideo({ media: [photo(null), photo("lib-2")] })
+    const dead = document.body.querySelector<HTMLImageElement>(
+      'img[src="https://cdn.example.com/null.png"]',
+    )
+    await act(() => dead?.dispatchEvent(new Event("error")))
+    await flush()
+
+    expect(
+      document.body.querySelector(
+        'img[src="https://cdn.example.com/null.png"]',
+      ),
+    ).toBeNull()
+    await press(createButton())
+    await press(button("Yes, film it"))
+    const sent = h.create.mock.calls[0][0]
+    expect(sent.startMediaFileId).toBe("lib-2")
+    expect(sent.startImageUrl).toBeUndefined()
+  })
+
+  test("a picture that failed to load can be picked again from the library", async () => {
+    const before = h.library.current
+    h.library.current = {
+      id: "lib-1",
+      mimeType: "image/png",
+      name: "lib-1.png",
+      url: "https://cdn.example.com/lib-1.png",
+    }
+    onTestFinished(() => {
+      h.library.current = before
+    })
+    await openAiVideo({ media: [photo("lib-1")] })
+    const dead = document.body.querySelector<HTMLImageElement>(
+      'img[src="https://cdn.example.com/lib-1.png"]',
+    )
+    await act(() => dead?.dispatchEvent(new Event("error")))
+    await flush()
+
+    await press(button("Choose a photo"))
+    await press(createButton())
+    await press(button("Yes, film it"))
+    expect(h.create.mock.calls[0][0].startMediaFileId).toBe("lib-1")
   })
 
   test("a library image is sent by id and never also by address", async () => {

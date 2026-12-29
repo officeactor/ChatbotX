@@ -69,6 +69,60 @@ export const env = createEnv({
       .min(1)
       .max(200)
       .default(50),
+    // Outbound message webhooks have their own `webhookDelivery` queue, consumed
+    // inside the `low` worker process; a slot is idle I/O while the endpoint
+    // answers, at most TIMEOUT_MS long.
+    WEBHOOK_DELIVERY_CONCURRENCY: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(200)
+      .default(20),
+    // Deliveries of one webhook in flight at once (across every worker process),
+    // so one webhook's backlog cannot take every slot; a wake-up over the cap is dropped and its row woken as slots free up.
+    WEBHOOK_DELIVERY_MAX_IN_FLIGHT_PER_WEBHOOK: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(4),
+    // A dead or unreachable host fails within this (per resolved address).
+    WEBHOOK_DELIVERY_CONNECT_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(100)
+      .max(10_000)
+      .default(1000),
+    // Total time of one delivery request, response included.
+    WEBHOOK_DELIVERY_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .max(10_000)
+      .default(5000),
+    // Seconds before each retry; its length + 1 is the attempts allowed.
+    WEBHOOK_DELIVERY_RETRY_DELAYS: z
+      .string()
+      .regex(/^\d+(,\d+)*$/)
+      .default("60,600")
+      .transform((value) => value.split(",").map(Number))
+      .refine(
+        (delays) => delays.every((seconds) => seconds >= 1 && seconds <= 3600),
+        "each delay must be 1 to 3600 seconds",
+      ),
+    // Consecutive failed attempts of one webhook that pause it.
+    WEBHOOK_DELIVERY_BREAKER_THRESHOLD: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(10_000)
+      .default(20),
+    WEBHOOK_DELIVERY_BREAKER_PAUSE_SECONDS: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(3600)
+      .default(600),
     // A slot is mostly idle I/O: a message step holds it while the `chat` queue
     // sends. Raise together with CHAT_WORKER_CONCURRENCY (keep chat at least half
     // of this) and DATABASE_POOL_MAX; see docs/scaling-messaging.md.
@@ -82,6 +136,10 @@ export const env = createEnv({
     // messages) shares the `chat` queue, so its parallelism caps how fast any
     // of them leave. Defaults to the shared worker default.
     CHAT_WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(200).default(5),
+    // Emergency off switch for spreading a broadcast's per-minute batch over
+    // the minute: only "false" turns it off. Read as a raw string (see
+    // broadcast-send-plan.ts) because SKIP_ENV_CHECK skips this schema.
+    BROADCAST_SPREAD_SENDS: z.string().optional(),
     // Light-but-bulky, low-priority jobs (Coexist/Customer-Scan media backfill)
     // run on their own `low` queue/worker so a historical-import burst never
     // starves the latency-sensitive integration queue. I/O-bound → higher
@@ -128,9 +186,10 @@ export const env = createEnv({
       .min(1)
       .max(200)
       .default(5),
-    // The Posts AI worker (docs/scaling-messaging.md). `false` keeps it out of
-    // `worker core` / `worker standalone` so a dedicated server (`worker
-    // post-studio`) runs it alone; a lone `worker post-studio` ignores it.
+    // The Posts AI worker (docs/scaling-messaging.md), hosted by the heavy
+    // worker. `false` keeps it out of `worker heavy` / `worker core` /
+    // `worker standalone` so a dedicated server (`worker post-studio`) runs it
+    // alone; a lone `worker post-studio` ignores it.
     POST_STUDIO_IN_CORE: z.stringbool().default(true),
     // Each job is a model call or an ffmpeg render, so it stays small.
     POST_STUDIO_WORKER_CONCURRENCY: z.coerce
@@ -143,8 +202,8 @@ export const env = createEnv({
     FFMPEG_PATH: z.string().min(1).default("ffmpeg"),
     // Its probe (installed with ffmpeg): reads an upload before it is converted.
     FFPROBE_PATH: z.string().min(1).default("ffprobe"),
-    // The media re-encode worker (docs/scaling-messaging.md). `false` keeps it
-    // out of `worker core` / `worker standalone` so a dedicated server (`worker
+    // The media re-encode queue (docs/scaling-messaging.md), hosted by the heavy
+    // worker. `false` keeps it out so a dedicated server (`worker
     // media-normalize`) runs it alone; a lone `worker media-normalize` ignores it.
     MEDIA_NORMALIZE_IN_CORE: z.stringbool().default(true),
     // Re-encodes of uploaded images and videos: minutes of CPU each, so few at once.
@@ -264,6 +323,21 @@ export const env = createEnv({
       .min(1)
       .max(1000)
       .default(20),
+    // Ad attribution facts: each run reads a bounded slice of message history.
+    ADS_ATTRIBUTION_CONCURRENCY: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(4),
+    ADS_ATTRIBUTION_JOBS_PER_SECOND: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(2000)
+      .default(100),
+    // Ad inventory sync: provider reads paced by the admission layer; a few at once is enough.
+    ADS_SYNC_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(2),
     PROFILE_SNAPSHOT_JOBS_PER_SECOND: z.coerce
       .number()
       .int()
@@ -289,6 +363,24 @@ export const env = createEnv({
       .default(200),
     // Off: this process holds no Zalo socket (other replicas still can).
     ZALO_PERSONAL_LISTENER_ENABLED: z.stringbool().default(true),
+    // Personal TikTok (docs/tiktok-personal.md). Each QR login holds a
+    // headless Chrome for up to three minutes, so few run per process; the
+    // rest wait in the delayed set.
+    TIKTOK_PERSONAL_QR_CONCURRENCY: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(50)
+      .default(3),
+    // How many accounts one worker process keeps a live TikTok socket for.
+    TIKTOK_PERSONAL_MAX_LISTENERS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(5000)
+      .default(200),
+    // Off: this process holds no TikTok socket (other replicas still can).
+    TIKTOK_PERSONAL_LISTENER_ENABLED: z.stringbool().default(true),
     // Temporary-file deliveries (today: knowledge files to Meta's agent): each streams up to 100 MB for up
     // to 10 minutes, so few run at once per process; the per-minute limit is
     // global (BullMQ keeps it in Redis, across every worker process).
@@ -309,8 +401,16 @@ export const env = createEnv({
   skipValidation: process.env.SKIP_ENV_CHECK === "true",
 })
 
-// The bounds of each Posts AI limit are checked above; this checks the pair of
-// video limits together (scenes against seconds) and stops the worker if not.
 if (process.env.SKIP_ENV_CHECK !== "true") {
+  // The bounds of each Posts AI limit are checked above; this checks the pair of
+  // video limits together (scenes against seconds) and stops the worker if not.
   postAiLimits()
+  // The connect timeout is part of the total one, so a larger value could never take effect.
+  if (
+    env.WEBHOOK_DELIVERY_CONNECT_TIMEOUT_MS > env.WEBHOOK_DELIVERY_TIMEOUT_MS
+  ) {
+    throw new Error(
+      "WEBHOOK_DELIVERY_CONNECT_TIMEOUT_MS must not exceed WEBHOOK_DELIVERY_TIMEOUT_MS",
+    )
+  }
 }

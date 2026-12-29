@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
   insertIgnoreDuplicate: vi.fn(),
+  deletePendingBySource: vi.fn(),
   findLatestAdTouchId: vi.fn(),
   findLatestMetaAdTouch: vi.fn(),
   listRecentAds: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock("@chatbotx.io/database/statement-timeout", () => ({
 }))
 vi.mock("@chatbotx.io/database/repositories", () => ({
   conversionEventRepository: { findBackfillState: mocks.findBackfillState },
+  pendingAdClickRepository: { deleteBySource: mocks.deletePendingBySource },
   contactReferralEventRepository: {
     insertIgnoreDuplicate: mocks.insertIgnoreDuplicate,
     findLatestAdTouchId: mocks.findLatestAdTouchId,
@@ -61,6 +63,50 @@ const occurrence = {
 describe("contactReferralEventService.recordAdTouches", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    // The insert answers the row it wrote; `null` is a duplicate.
+    mocks.insertIgnoreDuplicate.mockResolvedValue({ id: "1" })
+  })
+
+  test("a touch the dedup key already had logs no second activity", async () => {
+    mocks.insertIgnoreDuplicate.mockResolvedValue(null)
+
+    await contactReferralEventService.recordAdTouches({
+      ...identity,
+      referral: { adId: "ad-1", source: "ADS" },
+      occurrence,
+    })
+
+    expect(mocks.recordActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ entries: [] }),
+    )
+  })
+
+  test("marks the pending click of the carrying message done in the same transaction", async () => {
+    const tx = { marker: "tx" } as never
+
+    await contactReferralEventService.recordAdTouches(
+      { ...identity, referral: { adId: "ad-1", source: "ADS" }, occurrence },
+      tx,
+    )
+
+    expect(mocks.deletePendingBySource).toHaveBeenCalledWith(
+      { contactInboxId: "3", sourceId: "m" },
+      tx,
+    )
+  })
+
+  test("leaves the pending click when the touch write fails", async () => {
+    mocks.insertIgnoreDuplicate.mockRejectedValueOnce(new Error("down"))
+
+    await expect(
+      contactReferralEventService.recordAdTouches({
+        ...identity,
+        referral: { adId: "ad-1", source: "ADS" },
+        occurrence,
+      }),
+    ).rejects.toThrow("down")
+
+    expect(mocks.deletePendingBySource).not.toHaveBeenCalled()
   })
 
   test("appends one ad event per touch with the caller's identity", async () => {
@@ -99,6 +145,7 @@ describe("contactReferralEventService.recordAdTouches", () => {
     })
 
     expect(mocks.insertIgnoreDuplicate).not.toHaveBeenCalled()
+    expect(mocks.deletePendingBySource).not.toHaveBeenCalled()
     expect(mocks.recordActivity).toHaveBeenCalledWith(
       expect.objectContaining({ entries: [] }),
     )
@@ -149,6 +196,63 @@ describe("contactReferralEventService.recordAdTouches", () => {
         occurrence,
       }),
     ).rejects.toThrow("db down")
+  })
+})
+
+describe("contactReferralEventService.recordWebClick (docs only, not checked on a real payload)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const webClick = (pageUrl: string | null) =>
+    contactReferralEventService.recordWebClick({
+      workspaceId: "1",
+      contactId: "2",
+      contactInboxId: "3",
+      pageUrl,
+      occurredAt: occurrence.occurredAt,
+    })
+
+  test("logs each landing-page click id as an `Ad unknown` webchat touch", async () => {
+    await webClick("https://shop.example/landing?fbclid=IwAR0&wbraid=w1#top")
+
+    const rows = mocks.insertIgnoreDuplicate.mock.calls.map(([row]) => row)
+    expect(rows).toEqual([
+      expect.objectContaining({
+        type: "ad",
+        channel: "webchat",
+        provider: "google",
+        clickIdType: "wbraid",
+        clickId: "w1",
+        adId: null,
+        campaignId: null,
+        sourceUrl: "https://shop.example/landing",
+        dedupKey: "wbraid:w1",
+      }),
+      expect.objectContaining({
+        provider: "meta",
+        clickIdType: "fbclid",
+        clickId: "IwAR0",
+        adId: null,
+        dedupKey: "fbclid:IwAR0",
+      }),
+    ])
+    expect(mocks.recordActivity).toHaveBeenCalledTimes(1)
+  })
+
+  test("a page without a click id writes nothing", async () => {
+    await webClick("https://shop.example/landing?utm_source=zalo")
+    await webClick(null)
+
+    expect(mocks.insertIgnoreDuplicate).not.toHaveBeenCalled()
+  })
+
+  test("a failed write is contained: the guest and its message are never failed by it", async () => {
+    mocks.insertIgnoreDuplicate.mockRejectedValueOnce(new Error("boom"))
+
+    await expect(
+      webClick("https://shop.example/?ttclid=E.C.P"),
+    ).resolves.toEqual([])
   })
 })
 

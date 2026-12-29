@@ -22,6 +22,15 @@
     "syncMessages": "Nachrichten vom Kanal synchronisieren",
     "syncMessagesDone": "{count} fehlende Nachrichten synchronisiert",
     "syncMessagesUpToDate": "Nachrichten sind aktuell",
+    "syncMessagesAndContact": "Nachrichten und Kontaktinfos vom Kanal synchronisieren",
+    "syncContact": "Kontaktinfos vom Kanal synchronisieren",
+    "syncMessagesFailed": "Die Nachrichten konnten nicht synchronisiert werden",
+    "syncContactDone": "Kontaktinfos synchronisiert",
+    "syncContactUpToDate": "Kontaktinfos sind aktuell",
+    "syncContactCoolingDown": "Die Kontaktinfos wurden gerade erst geprüft. Versuche es in ein paar Minuten erneut.",
+    "syncContactUnavailable": "Der Kanal hat keine Kontaktinfos geliefert. Versuche es später erneut.",
+    "syncContactFailed": "Die Kontaktinfos konnten nicht synchronisiert werden",
+    "syncContactFactsFailed": "Der Kanal hat den Follower-Status nicht zurückgegeben. Versuche es später erneut.",
     "archive": "Archivieren",
     "archiveConversation": "Unterhaltung archivieren",
     "assign": "Zuweisen",
@@ -160,7 +169,10 @@
     "stop": "Stop",
     "resume": "Resume",
     "viewRuns": "Durchläufe anzeigen",
-    "editSchedule": "Zeitplan bearbeiten"
+    "editSchedule": "Zeitplan bearbeiten",
+    "copyNamed": "{name} kopieren",
+    "showNamed": "{name} anzeigen",
+    "hideNamed": "{name} ausblenden"
   },
   "errors": {
     "superAdminRequired": "Sie müssen Super-Administrator des Arbeitsbereichs sein, um dies zu tun.",
@@ -168,6 +180,7 @@
   },
   "inboxTranslation": {
     "settings": {
+      "platformBilling": "Das Öffnen älterer Nachrichten, Tests, Vorschauen und das Senden von Übersetzungen können KI-Credits kosten. Der gewählte Anbieter erhält den Chattext.",
       "title": "Konversationsübersetzung",
       "description": "Übersetzen Sie die Nachrichten Ihrer Kunden für Ihr Team und Ihre Antworten für Ihre Kunden – direkt im Posteingang.",
       "saved": "Übersetzungseinstellungen gespeichert",
@@ -322,7 +335,8 @@
         "noExtractableContent": "Es konnte kein Inhalt extrahiert werden. Prüfen Sie die Kopfzeile der Tabelle; möglicherweise ist die Datei ein Scan oder leer.",
         "noEmbeddingProvider": "Es ist kein Embedding-Anbieter konfiguriert.",
         "enqueueFailed": "Die Datei wurde gespeichert, die Verarbeitung konnte aber nicht eingereiht werden. Indizieren Sie sie neu, um es erneut zu versuchen.",
-        "unknown": "Die Verarbeitung ist unerwartet fehlgeschlagen."
+        "unknown": "Die Verarbeitung ist unerwartet fehlgeschlagen.",
+        "creditsExhausted": "Der Workspace-Inhaber hat keine KI-Credits mehr. Kaufe weitere KI-Credits und verarbeite die Datei dann neu."
       }
     },
     "reindex": {
@@ -357,11 +371,12 @@
       "conflict": "Diese Datei wird gerade verarbeitet, daher wurden die neuen Parameter nicht übernommen. Versuchen Sie es erneut, wenn die Verarbeitung abgeschlossen ist."
     },
     "chunks": {
-      "indexOutdated": "Einige Chunks haben noch keine Position. Indizieren Sie die Datei neu, um sie zu nummerieren."
+      "indexOutdated": "Einige Chunks haben noch keine Position. Indizieren Sie die Datei neu, um sie zu nummerieren.",
+      "embeddingModelChanged": "Diese Datei wurde mit einem anderen Embedding-Modell eingebettet, daher überspringen Suche und KI-Agenten sie. Verarbeite sie neu, um sie mit {model} einzubetten. {aiPlatform, select, true {Die Neuverarbeitung verbraucht KI-Credits.} other {}}"
     },
     "description": "Geben Sie Ihren Agenten Zugriff auf PDFs, Dokumente und mehr",
     "title": "Wissensdatenbank",
-    "noEmbeddingProvider": "Kein Embedding-Anbieter konfiguriert. KI-Datei-Embeddings erfordern eine OpenAI- oder Gemini-Integration. DeepSeek und Claude unterstützen keine Embedding-Modelle.",
+    "noEmbeddingProvider": "Kein Embedding-Anbieter verfügbar. Verbinde eine OpenAI- oder Gemini-Integration oder aktiviere die AI Platform mit OpenAI oder Gemini als Anbieter. DeepSeek, Claude und Muse können keine KI-Dateien einbetten.",
     "testQuery": {
       "title": "Test query",
       "description": "Wählen Sie Dateien aus, stellen Sie eine Frage und sehen Sie, welcher Chunk sie beantwortet. Simuliert wird nur der Abrufschritt; es wird keine KI-Antwort erzeugt.",
@@ -410,7 +425,8 @@
         "allBelowThreshold": "Es wurden Chunks gefunden, die aber alle unter dem Schwellenwert liegen. Versuchen Sie einen niedrigeren Test-Schwellenwert.",
         "noMatches": "Es wurden keine passenden Chunks gefunden.",
         "agentHasNoFiles": "Dieser Agent hat keine Wissensdateien."
-      }
+      },
+      "embeddingOutdatedFiles": "{count, plural, one {# Datei} other {# Dateien}} mit einem anderen Embedding-Modell übersprungen. Neu verarbeiten, um sie in die Suche aufzunehmen."
     },
     "create": {
       "trigger": "Wissen hinzufügen",
@@ -436,7 +452,8 @@
         "invalidRedirect": "Die URL leitet an eine ungültige Adresse weiter.",
         "uploadPathNotAllowed": "Die hochgeladene Datei ist nicht erlaubt. Bitte lade sie erneut hoch."
       }
-    }
+    },
+    "creditsExhausted": "Der Workspace-Inhaber hat keine KI-Credits mehr, daher können KI-Dateien nicht über die AI Platform eingebettet werden. Kaufe weitere KI-Credits oder verbinde einen eigenen OpenAI- oder Gemini-Schlüssel."
   },
   "aiFunctions": {
     "description": "Konfigurieren Sie LLM-Funktionen, um Ihren KI-Agenten intelligenter zu machen",
@@ -511,6 +528,7 @@
     "messagesSent": "Gesendete Nachrichten",
     "selectRange": "Zeitraum auswählen",
     "dateFilterPreset": "Voreinstellung für Datumsfilter",
+    "refresh": "Aktualisieren",
     "noResults": "Keine Ergebnisse.",
     "noData": "Keine Daten",
     "errorLogRetentionNotice": "Es werden nur die Fehlerprotokolle der letzten {days} Tage gespeichert.",
@@ -607,7 +625,11 @@
       "mac": "Sie haben Ihr Limit für monatlich aktive Kontakte erreicht. Upgraden Sie Ihren Tarif, um mehr Kontakte zu erreichen."
     },
     "pastDue": {
-      "message": "Ihre letzte Zahlung ist fehlgeschlagen. Aktualisieren Sie Ihre Zahlungsmethode, damit Ihr Arbeitsbereich aktiv bleibt."
+      "message": "Ihre letzte Zahlung ist fehlgeschlagen. Aktualisieren Sie Ihre Zahlungsmethode, damit Ihr Arbeitsbereich aktiv bleibt.",
+      "bannerTitle": "Zahlung fehlgeschlagen",
+      "bannerDescription": "Das Erstellen neuer Ressourcen ist deaktiviert, bis Sie Ihre Zahlungsmethode aktualisieren. Sie können weiterhin Kanäle trennen und die Löschung des Arbeitsbereichs planen.",
+      "bannerCta": "Zahlung aktualisieren",
+      "createDisabled": "Das Erstellen neuer Elemente für {feature} ist deaktiviert, bis Sie Ihre Zahlungsmethode aktualisieren."
     },
     "trial": {
       "planName": "Testphase",
@@ -1240,7 +1262,7 @@
       "fromGoogleAd": "Von Google Ads",
       "fromTiktokAd": "Über TikTok-Anzeige",
       "clickedAd": "Anzeige angeklickt",
-      "clickedAdProvider": "Angeklickte Werbeplattform",
+      "clickedAdProvider": "Angeklicktes Werbenetzwerk",
       "visitedWebPage": "Besuchte Webseite",
       "visitedWebParam": "Besucht mit Kampagnenparameter",
       "privateReplyReceived": "Private Antwort von Beitrag erhalten",
@@ -1251,7 +1273,10 @@
       "adProviders": {
         "meta": "Meta",
         "google": "Google",
-        "tiktok": "TikTok"
+        "tiktok": "TikTok",
+        "zalo": "Zalo",
+        "line": "LINE",
+        "telegram": "Telegram"
       },
       "ctwaConversion": "Anzeigenkonversion",
       "lastUserInputTypes": {
@@ -1340,6 +1365,9 @@
       },
       "adPrefix": "Anzeige",
       "allAds": "alle Anzeigen"
+    },
+    "clickedAdSelector": {
+      "inboxCount": "{count, plural, one {# Posteingang} other {# Posteingänge}}"
     },
     "noTopic": "Kein Thema",
     "trackingSince": "Erfasst seit {date}. Frühere Aktivität ist nicht enthalten.",
@@ -1430,6 +1458,9 @@
     "zaloPersonal": {
       "label": "Zalo Persönlich"
     },
+    "tiktokPersonal": {
+      "label": "TikTok Personal"
+    },
     "telegram": {
       "label": "Telegram",
       "botToken": "Bot-Token",
@@ -1497,6 +1528,7 @@
       "anyConditions": "Eine der folgenden Bedingungen.",
       "label": "Kontaktfilter",
       "onlyContactsMatch": "Nur Kontakte, die übereinstimmen mit",
+      "invalidFilter": "Ungültiger Filter aus einem Link: Keine Kontakte passen dazu. Entfernen Sie ihn, um Kontakte zu sehen.",
       "moreOptions": "Weitere Optionen"
     },
     "contactNote": {
@@ -1797,10 +1829,10 @@
       "label": "Kontakt-ID"
     },
     "channelIdentity": {
-      "psid": "PSID (seitenbezogene ID)",
-      "igsid": "IGSID (Instagram-bezogene ID)",
+      "psid": "PSID",
+      "igsid": "IGSID",
       "whatsappId": "WhatsApp ID",
-      "bsuid": "BSUID (unternehmensbezogene Nutzer-ID)",
+      "bsuid": "BSUID",
       "zaloUserId": "Zalo-Benutzer-ID",
       "telegramChatId": "Telegram-Chat-ID",
       "tiktokUserId": "TikTok-Benutzer-ID",
@@ -1808,11 +1840,19 @@
       "webchatGuestId": "Webchat-Gast-ID",
       "externalId": "Externe ID",
       "channelId": "Kanal-ID",
-      "lineUserId": "LINE-Benutzer-ID"
+      "lineUserId": "LINE-Benutzer-ID",
+      "hint": {
+        "psid": "seitenbezogene ID",
+        "igsid": "Instagram-bezogene ID",
+        "bsuid": "unternehmensbezogene Nutzer-ID"
+      }
     },
     "channelProfile": {
       "followsBusiness": "Folgt dem Unternehmen",
       "followerCount": "Follower",
+      "followsOfficialAccount": "Folgt dem OA",
+      "isFriend": "Freund",
+      "addedAsFriend": "Als Freund hinzugefügt",
       "yes": "Ja",
       "no": "Nein",
       "messagingWindow": {
@@ -2561,7 +2601,8 @@
       "label": "API-Zugriffstoken"
     },
     "fullName": {
-      "label": "Vollständiger Name"
+      "label": "Vollständiger Name",
+      "hint": "Name, der in deinem Posteingang angezeigt wird."
     },
     "botFields": {
       "label": "Bot-Felder"
@@ -2800,7 +2841,9 @@
       "featureMessagingDescription": "Direktnachrichten empfangen und senden. TikTok bietet Nachrichten nicht für Konten an, die im EWR, in der Schweiz oder im Vereinigten Königreich registriert sind — deaktiviere es für diese.",
       "featureComments": "Kommentare",
       "featureCommentsDescription": "Kommentare für die Kommentar-Automatisierung empfangen: öffentlich antworten, liken und ausblenden.",
-      "featuresReconnectHint": "Änderungen gelten für ab jetzt verbundene Konten. Verbinde bestehende Konten erneut, um ihre Berechtigungen zu aktualisieren."
+      "featuresReconnectHint": "Änderungen gelten für ab jetzt verbundene Konten. Verbinde bestehende Konten erneut, um ihre Berechtigungen zu aktualisieren.",
+      "welcomeFlowDescription": "Wird gesendet, wenn jemand diesem TikTok-Konto zum ersten Mal schreibt – anstelle von Schlüsselwörtern und Standardantwort.",
+      "businessAccountRequired": "TikTok erfordert ein Business-Konto. Persönliche und Creator-Konten können nicht verbunden werden."
     },
     "drip": {
       "label": "Drip"
@@ -3031,6 +3074,13 @@
       "dataManager": "Data-Manager-API (empfohlen)",
       "legacy": "Alte Upload-API"
     },
+    "googleAdsAccessLevel": {
+      "label": "Google-Ads-Zugriffsstufe",
+      "hint": "Stellen Sie die Zugriffsstufe ein, die Google für dieses Google-Cloud-Projekt genehmigt hat.",
+      "explorer": "Explorer",
+      "basic": "Basic",
+      "standard": "Standard"
+    },
     "referralName": {
       "label": "Name des Werbers"
     },
@@ -3137,6 +3187,19 @@
     "beta": "Beta",
     "smsOptIn": {
       "label": "SMS-Einwilligung"
+    },
+    "tiktokAds": {
+      "label": "TikTok Ads",
+      "appId": "App-ID",
+      "secret": "App-Secret",
+      "secretKeepHint": "Leer lassen, um das gespeicherte App-Secret beizubehalten.",
+      "secretIsSet": "Ein App-Secret ist hinterlegt.",
+      "secretIsNotSet": "Kein App-Secret hinterlegt.",
+      "secretRequired": "Geben Sie das App-Secret ein: Es ist noch keines gespeichert.",
+      "authorizationUrl": "Autorisierungs-URL für Werbetreibende",
+      "authorizationUrlHint": "Kopieren Sie sie von der TikTok-App-Seite (Basic Information). Es muss eine TikTok-Adresse sein, die mit https:// beginnt.",
+      "redirectUrl": "Weiterleitungs-URL",
+      "redirectUrlHint": "Fügen Sie diese URL den Weiterleitungs-URLs der App bei TikTok hinzu."
     }
   },
   "flows": {
@@ -4027,17 +4090,19 @@
       "automationRules": "Automatisierungsregeln",
       "groupResources": "Ressourcen",
       "soon": "Bald",
-      "backToMainMenu": "Hauptmenü"
+      "backToMainMenu": "Hauptmenü",
+      "time": "Zeit",
+      "trackingLinks": "Tracking-Links"
     },
     "soon": {
-      "campaigns": "Kampagnen, Anzeigengruppen und Anzeigen in einer Baumansicht, mit Ein-/Ausschalten sowie Bearbeitung von Budgets und Zeitplänen.",
+      "campaigns": "Kampagnen, Anzeigengruppen und Anzeigen an einem Ort ansehen, ein- oder ausschalten sowie Budgets und Zeitpläne bearbeiten.",
       "creatives": "Eine Bibliothek für Bilder, Videos und Werbemittel mit Vorschau für jede Platzierung.",
-      "audiences": "Erstellte Zielgruppen verwalten sowie Lookalike-, Website- und Interaktions-Zielgruppen aufbauen.",
+      "audiences": "Zielgruppen verwalten sowie Lookalike-, Website- und Interaktions-Zielgruppen erstellen.",
       "automationRules": "Anzeigen pausieren oder Budgets ändern, wenn eine Kennzahl einen Grenzwert überschreitet, und gewarnt werden, wenn eine Anzeige abgelehnt wird oder das Budget aufgebraucht ist."
     },
     "connectAccounts": {
       "adAccountName": "Name des Werbekontos",
-      "adAccountsReconnectBanner": "Das Token Ihres Meta-Werbekontos ist abgelaufen oder hat Berechtigungen verloren. Verbinden Sie Facebook Ads erneut, um die Anzeigenberichte verfügbar zu halten.",
+      "adAccountsReconnectBanner": "Der Zugriff auf Ihr Meta-Werbekonto ist abgelaufen oder wurde widerrufen. Verbinden Sie Facebook Ads erneut, um weiterhin Anzeigenberichte zu sehen.",
       "adAccountsEmpty": "Für diese Facebook-Ads-Verbindung wurden keine Meta-Werbekonten gefunden.",
       "reconnect": "Erneut verbinden",
       "reconnectSuccess": "WhatsApp-Konto erneut verbunden.",
@@ -4067,14 +4132,14 @@
       "retarget": "Retargeting",
       "thoseWhoStartedConversation": "Diejenigen, die ein Gespräch begonnen haben",
       "retargetDialog": {
-        "title": "Anzeigen-Kontakte erneut ansprechen",
+        "title": "Kunden aus Anzeigen erneut ansprechen",
         "createAudience": "Zielgruppe erstellen",
         "useExistingAudience": "Vorhandene Zielgruppe verwenden",
         "audienceName": "Zielgruppenname",
         "audiencePrefix": "Anzeigen",
         "confirm": "Synchronisierung starten",
-        "success": "Synchronisierung der Retargeting-Zielgruppe wurde eingeplant.",
-        "error": "Synchronisierung der Retargeting-Zielgruppe konnte nicht eingeplant werden.",
+        "success": "Retargeting-Zielgruppe wird synchronisiert.",
+        "error": "Synchronisierung der Retargeting-Zielgruppe konnte nicht gestartet werden.",
         "pickChannel": "Kanal auswählen",
         "pickInbox": "Posteingang auswählen"
       },
@@ -4091,13 +4156,13 @@
         "contactName": "Kontaktname",
         "phone": "Telefon",
         "adId": "Anzeigen-ID",
-        "occurredAt": "Aufgetreten am",
+        "occurredAt": "Zeitpunkt",
         "channel": "Kanal"
       },
       "inboxFilter": {
         "label": "Posteingang",
         "chooseChannel": "Wähle zuerst einen Kanal",
-        "dropped": "{count, plural, one {# Posteingang im Link ist nicht verfügbar und wurde ignoriert.} other {# Posteingänge im Link sind nicht verfügbar und wurden ignoriert.}}",
+        "dropped": "{count, plural, one {# Posteingang im Link kann nicht verwendet werden und wurde übersprungen.} other {# Posteingänge im Link können nicht verwendet werden und wurden übersprungen.}}",
         "clear": "Posteingangsfilter löschen",
         "more": "Posteingänge: {count}"
       }
@@ -4117,10 +4182,10 @@
       "noTags": "Keine Tags gefunden.",
       "keywordRules": "Schlüsselwortregeln",
       "selectKeywordRules": "Schlüsselwortregeln auswählen",
-      "noKeywordRules": "Keine eingehenden Schlüsselwortregeln gefunden.",
+      "noKeywordRules": "Noch keine Schlüsselwortregeln für eingehende Nachrichten.",
       "replyOptions": "Antwortoptionen",
       "firstReplyOnly": "Nur die erste Nachricht",
-      "dedupeNote": "Maximal 1 Ereignis pro Tag und Konversation pro Regel."
+      "dedupeNote": "Jede Konversation sendet pro Regel höchstens 1 Ereignis pro Tag."
     },
     "overview": {
       "lastUpdated": "Zuletzt aktualisiert {time}",
@@ -4128,8 +4193,8 @@
       "conversationsOnly": "Unterhaltungen aus allen Anzeigen, gezählt aus Ihren Posteingängen.",
       "otherAds": "Unterhaltungen aus anderen Anzeigen",
       "groups": {
-        "facebook": "Facebook-Daten",
-        "conversations": "Gesprächsdaten"
+        "facebook": "Von Facebook",
+        "conversations": "Aus Gesprächen"
       },
       "chart": {
         "title": "Leistung im Zeitverlauf",
@@ -4144,7 +4209,7 @@
         "reconnect": "Erneut verbinden"
       },
       "warnings": {
-        "throttled": "Facebook begrenzt die Abrufe für dieses Werbekonto. Angezeigt werden Daten von {time}; sie werden in etwa {minutes} Minuten aktualisiert.",
+        "throttled": "Facebook schränkt den Zugriff auf dieses Werbekonto ein. Angezeigt werden Daten von {time}; sie werden in etwa {minutes} Minuten aktualisiert.",
         "providerUnavailable": "Facebook ist nicht erreichbar. Angezeigt werden Daten von {time}; sie werden aktualisiert, sobald Facebook wieder verfügbar ist.",
         "rateLimited": "Für diesen Workspace wurden zu viele Berichte angefordert. Angezeigt werden Daten von {time}; sie werden in etwa {minutes} Minuten aktualisiert.",
         "someSourcesNeedReconnect": "{source} muss erneut verbunden werden. Werbekonten, die nur diese Verbindung lesen kann, sind nicht enthalten."
@@ -4152,7 +4217,7 @@
       "states": {
         "notConnected": {
           "title": "Meta verbinden, um Anzeigenstatistiken zu sehen",
-          "body": "Die Statistiken werden aus deinem Werbekonto gelesen und neben den Gesprächen angezeigt, die deine Anzeigen in ChatbotX bringen."
+          "body": "Sieh Werbeausgaben und Ergebnisse neben den Gesprächen, die deine Anzeigen in ChatbotX bringen."
         },
         "notConnectedMember": {
           "title": "Meta ist nicht verbunden",
@@ -4164,7 +4229,7 @@
         },
         "adAccountNotFound": {
           "title": "Werbekonto nicht gefunden",
-          "body": "Das ausgewählte Werbekonto ist über die aktuellen Verbindungen nicht mehr erreichbar. Wähle ein anderes Konto."
+          "body": "Auf das ausgewählte Werbekonto kann nicht mehr zugegriffen werden. Wähle ein anderes Konto."
         },
         "tooLarge": {
           "title": "Bericht zu groß",
@@ -4175,13 +4240,13 @@
         },
         "unavailable": {
           "title": "Statistiken vorübergehend nicht verfügbar",
-          "body": "Facebook begrenzt die Abrufe für dieses Werbekonto. Versuche es in etwa {minutes} Minuten erneut.",
+          "body": "Facebook schränkt den Zugriff auf dieses Werbekonto ein. Versuche es in etwa {minutes} Minuten erneut.",
           "providerUnavailable": "Die Facebook-Daten konnten nicht geladen werden. Versuche es erneut.",
-          "rateLimited": "In diesem Workspace wurden in der letzten Minute zu viele Berichte erstellt. Versuche es gleich noch einmal."
+          "rateLimited": "In diesem Workspace wurden zu viele Berichte erstellt. Versuche es in ein paar Minuten erneut."
         },
         "rangeTooOld": {
           "title": "Der Zeitraum beginnt zu früh",
-          "body": "Der Zeitraum beginnt vor dem gespeicherten Verlauf. Wähle ein späteres Startdatum."
+          "body": "So weit zurück sind keine Daten gespeichert. Wähle ein späteres Startdatum."
         },
         "failed": {
           "title": "Statistiken konnten nicht geladen werden",
@@ -4189,7 +4254,6 @@
         },
         "noAds": {
           "title": "Dieses Werbekonto hat noch keine Anzeigen",
-          "body": "Sobald das Konto Anzeigen hat, erscheinen hier deren Statistiken.",
           "action": "Click-to-Message-Anzeige erstellen"
         },
         "noMatch": {
@@ -4202,18 +4266,18 @@
         },
         "inboxesUnavailable": {
           "title": "Diese Posteingänge sind nicht verfügbar",
-          "body": "Die Posteingänge in diesem Link existieren nicht mehr oder gehören zu einem anderen Kanal. Lösche den Posteingangsfilter, um wieder Anzeigen zu sehen."
+          "body": "Die Posteingänge in diesem Link wurden gelöscht oder gehören zu einem anderen Kanal. Lösche den Posteingangsfilter, um wieder Anzeigen zu sehen."
         }
       },
       "reach": {
-        "accounts": "Nicht verfügbar, wenn mehrere Werbekonten summiert werden",
+        "accounts": "Nicht verfügbar, wenn mehrere Werbekonten kombiniert werden",
         "inbox": "Nicht verfügbar bei Filterung nach Posteingang"
       },
       "accounts": {
         "excluded": "Diese Werbekonten sind in den Summen nicht enthalten:",
-        "incomplete": "Die Liste der Werbekonten ist möglicherweise unvollständig, daher fehlt in diesen Summen eventuell ein Konto.",
+        "incomplete": "Die Liste der Werbekonten ist möglicherweise unvollständig, daher fehlt in den Summen eventuell ein Konto.",
         "reasons": {
-          "throttled": "Facebook begrenzt die Aufrufe",
+          "throttled": "Facebook schränkt den Zugriff ein",
           "providerUnavailable": "Facebook war nicht erreichbar",
           "reconnectRequired": "erneute Verbindung erforderlich",
           "adAccountNotFound": "nicht mehr erreichbar"
@@ -4252,8 +4316,8 @@
         "placeholder": "Kampagnen, Anzeigengruppen, Anzeigen oder IDs suchen"
       },
       "table": {
-        "title": "Statistiken nach Anzeigen-ID",
-        "tooltip": "Jede Anzeige im Konto (außer gelöschte), auch Anzeigen ohne Auslieferung. Die Kennzahlen gelten für den gewählten Zeitraum.",
+        "title": "Statistiken nach Anzeige",
+        "tooltip": "Jede nicht gelöschte Anzeige, auch Anzeigen, die noch nicht geschaltet wurden. Die Zahlen gelten für den gewählten Zeitraum.",
         "tooltipAria": "Umfang der Daten",
         "caption": "{count} Anzeigen · {account}",
         "adId": "Anzeigen-ID",
@@ -4265,7 +4329,7 @@
         "account": "Werbekonto"
       },
       "pager": {
-        "range": "{from}–{to} von {total} Anzeigen",
+        "range": "{from}–{to} von {total} {noun}",
         "perPage": "{count} Zeilen / Seite",
         "perPageAria": "Zeilen pro Seite",
         "previous": "Zurück",
@@ -4283,12 +4347,57 @@
         "hint": "Diese Anzeigen gehören zu anderen Werbekonten oder wurden archiviert oder gelöscht."
       }
     },
+    "google": {
+      "network": {
+        "label": "Netzwerk",
+        "meta": "Meta",
+        "google": "Google"
+      },
+      "campaigns": {
+        "title": "Google-Ads-Kampagnen",
+        "total": "Gesamt",
+        "empty": "Dieses Google-Ads-Konto hat in diesem Zeitraum keine Kampagnen.",
+        "search": "Kampagnen suchen"
+      },
+      "states": {
+        "notConnected": {
+          "title": "Google Ads ist nicht verbunden",
+          "body": "Verbinde Google Ads, um Kampagnenstatistiken zu sehen."
+        },
+        "reconnectRequired": {
+          "title": "Google Ads erneut verbinden",
+          "body": "Die Google-Ads-Verbindung ist abgelaufen oder hat ihre Berechtigungen verloren. Verbinde sie erneut, um fortzufahren."
+        },
+        "adAccountNotFound": {
+          "title": "Google-Ads-Konto nicht gefunden",
+          "body": "Das verbundene Google-Konto kann dieses Google-Ads-Konto nicht mehr lesen."
+        },
+        "unavailable": {
+          "title": "Google-Ads-Statistiken sind vorübergehend nicht verfügbar",
+          "body": "Google schränkt den Zugriff auf Kampagnenstatistiken ein. Versuche es in etwa {minutes} Minuten erneut."
+        }
+      },
+      "stale": "Die Google-Ads-Statistiken konnten nicht aktualisiert werden. Angezeigt werden Daten von {time}."
+    },
+    "accountSelection": {
+      "title": "Werbekonten in Ads",
+      "description": "Berichte und Aktionen gelten nur für die ausgewählten Konten.",
+      "pickOne": "Wähle mindestens ein Konto.",
+      "saveError": "Speichern fehlgeschlagen. Versuche es erneut.",
+      "count": "{count}/{total} ausgewählt",
+      "search": "Konten suchen",
+      "noMatch": "Kein Konto gefunden.",
+      "laterNotIncluded": "Später hinzugefügte Konten sind nicht enthalten.",
+      "saved": "Gespeichert.",
+      "selectAll": "Alle auswählen",
+      "clearAll": "Auswahl aufheben"
+    },
     "connections": {
       "disconnect": {
-        "description": "{connection} wird nicht mehr verwendet, um Statistiken zu lesen und Anzeigen in ChatbotX zu verwalten.\nChatbotX entfernt diese Verbindung. Die Meta-Berechtigungen ads_management und ads_read werden für dieses Facebook-Konto nur widerrufen, wenn keine andere Verbindung sie mehr nutzt; andere Berechtigungen werden nie widerrufen.\nBereits synchronisierte Statistiken bleiben erhalten. Auf Meta laufende Anzeigen werden nicht gestoppt."
+        "description": "{connection} wird nicht mehr verwendet, um Statistiken zu lesen oder Anzeigen in ChatbotX zu verwalten.\nDie Meta-Berechtigungen ads_management und ads_read werden für dieses Facebook-Konto nur widerrufen, wenn keine andere Verbindung sie nutzt; andere Berechtigungen werden nie widerrufen.\nSynchronisierte Statistiken bleiben erhalten. Auf Meta laufende Anzeigen werden nicht gestoppt."
       },
       "joinedLabel": "{first} – {second}",
-      "askSuperAdmin": "Bitte einen Workspace-Admin mit Anzeigen-Zugriff, Werbekonten zu verbinden, erneut zu verbinden oder zu trennen.",
+      "askSuperAdmin": "Nur ein Workspace-Admin mit Anzeigen-Zugriff kann Werbekonten verbinden, erneut verbinden oder trennen.",
       "status": {
         "connected": "Verbunden",
         "reconnectRequired": "Erneute Verbindung erforderlich",
@@ -4297,12 +4406,519 @@
       "kinds": {
         "adsWide": {
           "title": "Meta Ads",
-          "description": "Liest Statistiken Ihrer Werbekonten und verwaltet Anzeigen im gesamten Workspace."
+          "description": "Liest Statistiken und verwaltet Anzeigen aus Ihren Meta-Werbekonten."
         },
         "googleAds": {
           "title": "Google Ads",
           "description": "Sendet Conversions aus Unterhaltungen an Google Ads."
+        },
+        "tiktokAds": {
+          "title": "TikTok Ads",
+          "description": "Liest Statistiken aus Ihren TikTok-Ads-Konten."
         }
+      },
+      "tiktokAds": {
+        "more": "+{count} weitere",
+        "disconnectDescription": "ChatbotX verwendet diese TikTok-Ads-Verbindung nicht mehr und widerruft ihren Zugriff. Ihre TikTok-Werbekonten und Anzeigen werden nicht verändert. Der TikTok-Kanal (Nachrichten, Kommentare, Beiträge) ist nicht betroffen."
+      },
+      "sync": {
+        "lastSynced": "Zuletzt synchronisiert {time}",
+        "neverSynced": "Noch nicht synchronisiert",
+        "syncNow": "Jetzt synchronisieren",
+        "failed": "Die Synchronisierung konnte nicht eingereiht werden. Versuche es später erneut.",
+        "cooldown": "Gerade erst synchronisiert. Versuche es in {minutes} Min. erneut.",
+        "loadFailed": "Der Synchronisierungsstatus konnte nicht geladen werden. Versuche es später erneut.",
+        "inProgress": "Dieses Konto wird bereits synchronisiert.",
+        "error": {
+          "reconnectRequired": "Verbinde diese Verbindung neu, um wieder zu synchronisieren.",
+          "throttled": "Das Netzwerk begrenzt Anfragen. Wir versuchen es bald erneut.",
+          "incomplete": "Dieses Konto ist zu groß: Nur ein Teil konnte synchronisiert werden.",
+          "other": "Synchronisierung fehlgeschlagen. Wir versuchen es später erneut."
+        },
+        "queued": "Synchronisierung eingereiht. Sie startet in wenigen Minuten.",
+        "availableIn": "Jetzt synchronisieren ist {time} wieder verfügbar.",
+        "pass": {
+          "running": "Synchronisierung läuft…",
+          "queued": "Eingereiht: Sie startet gleich.",
+          "postponed": "Verschoben auf {time}."
+        },
+        "wait": {
+          "budget": "Wartet auf freien Platz im Anfragebudget des Netzwerks. Sobald Platz ist, wird automatisch synchronisiert.",
+          "providerThrottled": "Das Netzwerk hat uns gebeten, langsamer zu machen. Wir versuchen es automatisch erneut.",
+          "storeUnavailable": "Die Synchronisierung ist bei uns kurz pausiert. Sie läuft automatisch weiter."
+        },
+        "delayed": "Verzögert. Es holt von selbst auf; wenn das länger als eine Stunde dauert, wende dich an den Support.",
+        "accessLost": "Wir haben den Zugriff auf dieses Werbekonto verloren. Verbinde es neu, damit es synchron bleibt.",
+        "refusal": {
+          "disabled": "Für dieses Netzwerk ist die Synchronisierung derzeit nicht verfügbar.",
+          "notSyncable": "Dieses Werbekonto kann jetzt nicht synchronisiert werden: Es ist nicht ausgewählt, der Zugriff ging verloren oder es wartet auf Budget.",
+          "planExpired": "Dein Tarif ist abgelaufen. Verlängere ihn, um wieder zu synchronisieren."
+        },
+        "network": {
+          "switchedOff": "Die Werbesynchronisierung ist auf dieser Plattform pausiert. Berichte lesen weiterhin live aus dem Netzwerk.",
+          "noCredential": "Für dieses Netzwerk ist auf dieser Plattform keine Hintergrundsynchronisierung eingerichtet. Berichte lesen weiterhin live aus dem Netzwerk.",
+          "discovering": "Deine Werbekonten werden gesucht…",
+          "notDiscovered": "Deine Werbekonten erscheinen hier nach der ersten Prüfung.",
+          "noAccounts": "Keine Werbekonten bei dieser Verbindung gefunden.",
+          "nextTry": "Nächster Versuch {time}.",
+          "discoveryFailed": {
+            "reconnectRequired": "Wir konnten deine Werbekonten nicht auflisten: Verbinde diese Verbindung neu.",
+            "permission": "Wir konnten deine Werbekonten nicht auflisten: Dieser Verbindung fehlt eine Berechtigung. Verbinde sie neu und erlaube alle angeforderten Berechtigungen.",
+            "throttled": "Wir konnten deine Werbekonten noch nicht auflisten: Das Netzwerk begrenzt Anfragen.",
+            "other": "Wir konnten deine Werbekonten wegen eines vorübergehenden Fehlers nicht auflisten."
+          }
+        },
+        "rediscover": {
+          "action": "Nach Werbekonten suchen",
+          "queued": "Es wird nach Werbekonten gesucht. Neue erscheinen in wenigen Minuten.",
+          "cooldown": "Gerade erst geprüft. Versuche es in {minutes} Minuten erneut.",
+          "failed": "Die Prüfung konnte nicht gestartet werden. Versuche es später erneut.",
+          "noConnection": "Verbinde zuerst ein Werbekonto."
+        },
+        "showAll": "Alle {count} Werbekonten anzeigen",
+        "showAllAccounts": "Alle Werbekonten anzeigen",
+        "showLess": "Weniger anzeigen",
+        "networkCard": {
+          "description": "Werbekonten, die deine Click-to-Message-Verbindungen erreichen, werden hier synchronisiert."
+        }
+      },
+      "unavailable": "Der Status von {connection} konnte gerade nicht geladen werden."
+    },
+    "errors": {
+      "notYetAvailable": "Noch nicht unterstützt: Die Freigabe durch TikTok steht noch aus. An Ihrem Konto wurde nichts geändert.",
+      "reconnectRequired": "Verbinde erneut, um eine weitere Berechtigung zu erteilen.",
+      "networkHidden": "Dieses Werbenetzwerk ist auf dieser Plattform nicht verfügbar."
+    },
+    "time": {
+      "filters": {
+        "network": "Werbenetzwerk",
+        "allNetworks": "Alle Netzwerke",
+        "more": "Filter ({count})",
+        "fromHour": "Ab Stunde",
+        "toHour": "Bis Stunde"
+      },
+      "bucket": {
+        "label": "Gruppieren nach",
+        "day": "Tag",
+        "hour": "Stunde",
+        "hourDisabled": "Die Stundenansicht benötigt einen Zeitraum von höchstens 31 Tagen"
+      },
+      "chart": {
+        "description": "Telefonnummern, Unterhaltungen und neue Bestellungen aus Anzeigen im Zeitverlauf",
+        "phones": "Telefonnummern aus Anzeigen",
+        "conversations": "Unterhaltungen aus Anzeigen",
+        "orders": "Neue Bestellungen"
+      },
+      "table": {
+        "caption": "Unterhaltungen, Telefonnummern und Bestellungen aus Anzeigen nach Zeit",
+        "time": "Zeit",
+        "adConversations": "Unterhaltungen aus Anzeigen",
+        "networkConversations": "Unterhaltungen von {network}",
+        "organic": "Organische Unterhaltungen",
+        "allConversations": "Alle Unterhaltungen",
+        "phones": "Telefonnummern aus Anzeigen",
+        "newOrders": "Neue Bestellungen",
+        "closedOrders": "Abgeschlossene Bestellungen",
+        "unknownOrders": "Unbekannte Bestellungen",
+        "closeRate": "Abschlussquote",
+        "revenue": "Umsatz",
+        "total": "Gesamt",
+        "helpLabel": "Info zu {column}",
+        "help": {
+          "adConversations": "Eine neue Unterhaltung eines Kunden (keine Direktnachrichten in den 7 Tagen davor), dem letzten Anzeigenklick innerhalb von 7 Tagen zugeordnet.",
+          "network": "Dasselbe, nur für Anzeigen dieses Netzwerks.",
+          "organic": "Eine neue Unterhaltung eines Kunden (keine Direktnachrichten in den 7 Tagen davor) ohne Anzeigenklick innerhalb von 7 Tagen.",
+          "phones": "Telefonnummern, die Kunden innerhalb von 7 Tagen nach einem Anzeigenklick senden. Wie sie gezählt werden, steht in der Notiz unter der Tabelle.",
+          "newOrders": "Bestellungen, die innerhalb von 7 Tagen nach dem Anzeigenklick des Kunden erstellt wurden, dem letzten Klick zugeordnet.",
+          "closed": "Neue Bestellungen, die innerhalb von 7 Tagen nach diesem Klick bestätigt und nicht storniert oder erstattet wurden.",
+          "unknown": "Bestellungen, die bestätigt, versendet oder abgeschlossen wurden, ohne bekannten Bestätigungszeitpunkt (z. B. Shopify- oder WooCommerce-Bestellungen). Nicht in der Abschlussquote enthalten.",
+          "closeRate": "Abgeschlossene Bestellungen geteilt durch (neue Bestellungen abzüglich unbekannter Bestellungen).",
+          "revenue": "Summe der abgeschlossenen Bestellungen, eine Zeile pro Währung, nie addiert."
+        },
+        "phonesNote": {
+          "perAdClick": "Ein Kunde, der nach demselben Anzeigenklick mehrmals Nummern sendet, zählt in der Summe einmal.",
+          "perContact": "Jeder Kunde zählt in der Summe einmal, egal wie viele Nummern er hinterlässt.",
+          "perMessage": "Jede Nachricht mit einer Telefonnummer wird einmal gezählt."
+        }
+      },
+      "networkOther": "Anderes Netzwerk",
+      "provisional": "Vorläufig",
+      "provisionalHint": "Diese Zahlen können sich noch ändern: Ein Klick kann bis zu 72 Stunden später erfasst werden, und eine Bestellung kann später storniert oder erstattet werden.",
+      "notCounted": "Nicht gezählt: Die Zählung beginnt {since}",
+      "notCountedYet": "Noch nicht gezählt",
+      "unavailableWithNetwork": "Nicht verfügbar beim Filtern nach Werbenetzwerk",
+      "notStarted": "Die Zählung begann erst, als diese Funktion aktiviert wurde; für frühere Tage gibt es keine Zahlen.",
+      "empty": {
+        "title": "Keine Anzeigenaktivität in diesem Zeitraum",
+        "body": "Mit diesen Filtern wurde nichts gezählt. Versuche einen größeren Zeitraum.",
+        "bodyNoFilters": "In diesem Zeitraum wurde nichts gezählt. Versuchen Sie einen größeren Zeitraum."
+      },
+      "error": {
+        "title": "Bericht konnte nicht geladen werden",
+        "body": "Etwas ist schiefgelaufen. Versuche es erneut.",
+        "retry": "Erneut versuchen"
+      }
+    },
+    "attributed": {
+      "levels": {
+        "label": "Berichtsebene",
+        "ad": "Anzeigen",
+        "campaign": "Kampagnen",
+        "adSet": "Anzeigengruppen",
+        "adGroup": "Anzeigengruppen"
+      },
+      "search": "Nach Name oder ID suchen",
+      "onlyConversations": "Nur Zeilen mit Unterhaltungen",
+      "caption": "Unsere Zahlen und die Zahlen des Werbenetzwerks je Anzeige oder Kampagne",
+      "groups": {
+        "own": "Daten von ChatbotX",
+        "network": "Daten vom Werbenetzwerk"
+      },
+      "columns": {
+        "name": "Name",
+        "conversations": "Unterhaltungen",
+        "phones": "Telefonnummern",
+        "newOrders": "Neue Bestellungen",
+        "closedOrders": "Abgeschlossene Bestellungen",
+        "unknownOrders": "Unbekannte Bestellungen",
+        "closeRate": "Abschlussquote",
+        "revenue": "Umsatz",
+        "spend": "Ausgaben",
+        "impressions": "Impressionen",
+        "clicks": "Klicks",
+        "ctr": "CTR",
+        "cpc": "CPC",
+        "cpm": "CPM",
+        "actions": "Aktionen",
+        "budget": "Budget",
+        "budgetRemaining": "Verbleibend",
+        "reach": "Reichweite",
+        "frequency": "Frequenz",
+        "newMessagingConversations": "Neue Nachrichtenkontakte",
+        "messagingConversationsStarted": "Begonnene Nachrichtenunterhaltungen",
+        "leads": "Leads (Meta)",
+        "purchases": "Käufe",
+        "purchaseValue": "Kaufwert",
+        "purchaseRoas": "ROAS",
+        "comments": "Beitragskommentare",
+        "costPerClosedOrder": "Kosten pro abgeschlossener Bestellung",
+        "revenuePerSpend": "Umsatz / Ausgaben",
+        "conversions": "Conversions (Google)",
+        "conversionsValue": "Conversion-Wert (Google)",
+        "allConversions": "Alle Conversions (Google)",
+        "tiktokDirectMessageConversations": "TikTok-DM-Unterhaltungen",
+        "tiktokMessagingAppConversations": "Unterhaltungen in Messaging-Apps (TikTok)"
+      },
+      "help": {
+        "conversations": "Eine neue Unterhaltung eines Kunden (keine Direktnachrichten in den 7 Tagen davor), dem letzten Anzeigenklick innerhalb von 7 Tagen zugeordnet.",
+        "phones": "Telefonnummern, die Kunden innerhalb von 7 Tagen nach einem Anzeigenklick senden, gezählt wie in der Notiz unter der Tabelle beschrieben. Die Summe zählt sie neu und addiert nie die Zeilen.",
+        "newOrders": "Bestellungen, die innerhalb von 7 Tagen nach dem Anzeigenklick des Kunden erstellt wurden, dem letzten Klick zugeordnet.",
+        "closedOrders": "Neue Bestellungen, die innerhalb von 7 Tagen nach diesem Klick bestätigt und nicht storniert oder erstattet wurden.",
+        "unknownOrders": "Bestellungen, die bestätigt, versendet oder abgeschlossen wurden, ohne bekannten Bestätigungszeitpunkt (z. B. Shopify- oder WooCommerce-Bestellungen). Nicht in der Abschlussquote enthalten.",
+        "closeRate": "Abgeschlossene Bestellungen geteilt durch (neue Bestellungen abzüglich unbekannter Bestellungen).",
+        "revenue": "Summe der abgeschlossenen Bestellungen, eine Zeile je Währung, nie zusammengerechnet.",
+        "spend": "Was im Zeitraum ausgegeben wurde, in Währung und Zeitzone des Werbekontos.",
+        "clicks": "Meta: Link-Klicks. Google: jeder Klick auf die Anzeige. Nur bei einem gewählten Netzwerk summiert.",
+        "ctr": "Klicks geteilt durch Impressionen (Meta: Link-Klicks). Nur bei einem gewählten Netzwerk summiert.",
+        "cpc": "Ausgaben geteilt durch Klicks (Meta: Link-Klicks). Nur bei einem gewählten Netzwerk summiert.",
+        "cpm": "Ausgaben pro 1.000 Impressionen.",
+        "budget": "Der Höchstbetrag, der ausgegeben werden kann, pro Tag oder für die gesamte Laufzeit. Anzeigengruppen und Anzeigen zeigen das Budget der Ebene, aus der sie ausgeben.",
+        "budgetRemaining": "Laufzeitbudget abzüglich der Ausgaben.",
+        "reach": "Personen, die die Anzeige mindestens einmal gesehen haben. Wird nie über Zeilen summiert.",
+        "frequency": "Impressionen pro erreichter Person. Nie über Zeilen summiert.",
+        "newMessagingConversations": "Personen, die zum ersten Mal geschrieben haben, wie Meta sie zählt. Google und TikTok haben diese Zahl nicht.",
+        "messagingConversationsStarted": "Aus der Anzeige begonnene Unterhaltungen, wie das Netzwerk sie zählt.",
+        "leads": "Leads, die Meta für die Anzeige zählt. Das ist nicht dasselbe wie die in ChatbotX gezählten Telefonnummern.",
+        "purchaseRoas": "Kaufwert geteilt durch Ausgaben, nach den Zahlen des Netzwerks.",
+        "revenuePerSpend": "Umsatz in ChatbotX geteilt durch Ausgaben, in derselben Währung.",
+        "conversions": "Conversions, wie Google sie zählt: nur die Aktionen, die in „Conversions“ einfließen. Google kann einen Teil einer Conversion anrechnen. Nur mit einem gewählten Netzwerk summiert.",
+        "conversionsValue": "Der Wert dieser Conversions laut Google, in der Währung des Werbekontos. Nur mit einem gewählten Netzwerk summiert.",
+        "allConversions": "Jede Conversion-Aktion, die Google für die Anzeige erfasst, auch die nicht in „Conversions“ gezählten. Nur mit einem gewählten Netzwerk summiert.",
+        "tiktokDirectMessageConversations": "Unterhaltungen in TikTok-Direktnachrichten, die TikTok der Anzeige zuschreibt. Nie zur Zahl der Messaging-Apps oder zu ChatbotX-Unterhaltungen addiert.",
+        "tiktokMessagingAppConversations": "In einer Messaging-App (Messenger, WhatsApp, Zalo, LINE...) begonnene Unterhaltungen, die TikTok der Anzeige zuschreibt. Nie zur TikTok-DM-Zahl addiert."
+      },
+      "row": {
+        "unknownAd": "Anzeige unbekannt",
+        "unknownCampaign": "Kampagne unbekannt",
+        "adWithId": "{network}-Anzeige {id}",
+        "googleAdWithId": "Google-Anzeige {adId} · Anzeigengruppe {adGroupId}",
+        "campaignWithId": "{network}-Kampagne {id}",
+        "noNetwork": "Werbenetzwerk unbekannt",
+        "adSetWithId": "{network}-Anzeigengruppe {id}",
+        "unknownAdSet": "Anzeigengruppe unbekannt",
+        "performanceMax": "Performance Max: Google hat dafür keine Anzeigengruppen oder Anzeigen.",
+        "unnamedAd": "{type} {id}",
+        "adGroupWithId": "Google-Anzeigengruppe {id}"
+      },
+      "missing": {
+        "noNetwork": "Der Klick enthielt keine Angabe, von welchem Werbenetzwerk er stammt.",
+        "notConnected": "{network} ist nicht verbunden, daher gibt es keine Zahlen.",
+        "unavailable": "Die Zahlen von {network} konnten gerade nicht gelesen werden.",
+        "notReturned": "{network} hat für diese Zeile im gewählten Zeitraum keine Zahlen geliefert.",
+        "acrossNetworks": "Nicht netzwerkübergreifend summiert. Wähle ein Netzwerk, um die Summe zu sehen.",
+        "noNetworkData": "Keine Zahlen des Werbenetzwerks für diese Zeile.",
+        "unsupported": "{network} hat diese Zahl nicht.",
+        "unsupportedHere": "{network} hat diese Zahl nur für: {levels}.",
+        "notReadYet": "ChatbotX kann die Zahlen von {network} noch nicht lesen.",
+        "narrowed": "{network} liefert Zahlen nur für die ganze Kampagne, daher werden sie mit einem Kanal- oder Posteingangsfilter nicht gezeigt.",
+        "summedAds": "Mit einem Kanal- oder Posteingangsfilter ist diese Zeile die Summe ihrer Anzeigen, daher sind erreichte Personen nicht verfügbar.",
+        "noBudget": "Auf dieser Ebene ist kein Budget festgelegt.",
+        "otherCurrency": "Umsatz und Ausgaben sind in verschiedenen Währungen und lassen sich daher nicht teilen.",
+        "severalCurrencies": "Die Ausgaben sind in mehreren Währungen, daher werden sie nicht durch Bestellungen geteilt.",
+        "noTotal": "Budgets werden nicht summiert.",
+        "noTotalReach": "Nicht summiert: Eine Person kann mehrere Anzeigen sehen.",
+        "reachRangeTooLong": "{network} liefert die Reichweite nur für Zeiträume bis zu 92 Tagen.",
+        "reachReadInParts": "{network} liest Zeiträume über 365 Tage in zwei Teilen, daher lassen sich erreichte Personen nicht addieren."
+      },
+      "coverage": {
+        "title": "Einige Zahlen des Werbenetzwerks fehlen. Unsere eigenen Zahlen sind vollständig.",
+        "titleSelection": "Einige Zahlen des Werbenetzwerks fehlen, daher können auch unsere eigenen Zahlen für diese Werbekonten unvollständig sein.",
+        "item": "{network}: {reason}",
+        "notConnected": "nicht verbunden",
+        "stale": "Zahlen von {time}",
+        "retryAfter": "Versuche es in {minutes} Min. erneut.",
+        "partial": "{count, plural, =0 {die Liste der Werbekonten ist unvollständig} one {# Werbekonto konnte nicht gelesen werden} other {# Werbekonten konnten nicht gelesen werden}} ({reason})",
+        "reasons": {
+          "reconnectRequired": "neu verbinden, um die Zahlen des Werbenetzwerks zu sehen",
+          "adAccountNotFound": "das Werbekonto wurde nicht gefunden",
+          "accountThrottled": "das Netzwerk schränkt den Zugriff vorerst ein",
+          "appThrottled": "das Netzwerk schränkt den Zugriff vorerst ein",
+          "rateLimited": "das Netzwerk schränkt den Zugriff vorerst ein",
+          "providerUnavailable": "das Netzwerk antwortet nicht",
+          "tooManyAds": "zu viele Anzeigen zum Lesen",
+          "tooMuchData": "zu viele Daten zum Lesen",
+          "rangeTooOld": "das Netzwerk hat keine Daten so weit zurück",
+          "notSupported": "wir können die Zahlen noch nicht lesen"
+        }
+      },
+      "wholeDays": "In ganzen Tagen gezählt: {from} – {to}.",
+      "infoTip": {
+        "title": "So zählt diese Seite",
+        "body": "Meta, Google und TikTok folgen einer Regel: Eine Unterhaltung, Telefonnummer oder Bestellung geht an den letzten Anzeigenklick des Kunden innerhalb von 7 Tagen. Tage vor Beginn der Zählung zeigen \"-\".",
+        "dismiss": "Verstanden",
+        "linkClicks": "Die Klick-Spalten von Meta verwenden jetzt Link-Klicks (weniger Klicks, niedrigere CTR, höhere CPC)."
+      },
+      "sortCurrency": "Nach Währung sortieren",
+      "noMatch": "Keine Treffer für die Filter",
+      "notCountedTitle": "Für diesen Zeitraum nicht gezählt",
+      "tooLarge": {
+        "title": "Dieser Bericht ist zu groß",
+        "tooManyRows": "Er hat mehr als 10.000 Zeilen. Grenze den Zeitraum, das Netzwerk, den Kanal oder die Postfächer ein.",
+        "rangeTooLong": "Der Zeitraum ist länger als 366 Tage. Wähle einen kürzeren Zeitraum."
+      },
+      "rowActions": {
+        "seeContacts": "Kontakte ansehen, die auf diese Anzeige geklickt haben",
+        "seeContactsUnavailable": "Kontakte, die geklickt haben, können nicht angezeigt werden: Diese Anzeige hat zu viele Creatives"
+      },
+      "budget": {
+        "daily": "Täglich",
+        "lifetime": "Gesamte Laufzeit",
+        "of": {
+          "campaign": "Kampagnenbudget",
+          "adSet": "Anzeigengruppenbudget"
+        },
+        "shared": "Gemeinsames Budget · {count, plural, one {# Kampagne} other {# Kampagnen}}"
+      },
+      "status": {
+        "delivery": "Auslieferung: {status}",
+        "review": "{count, plural, one {# Prüfhinweis} other {# Prüfhinweise}}"
+      },
+      "drill": {
+        "label": "Gefiltert nach",
+        "clear": "Löschen"
+      },
+      "summedAdsNote": "Mit einem Kanal- oder Posteingangsfilter sind die Netzwerkzahlen einer Kampagne oder Anzeigengruppe die Summe ihrer passenden Anzeigen, daher werden Reichweite und Frequenz nicht gezeigt.",
+      "performanceMaxNote": "Google-Performance-Max-Kampagnen ({count}) haben keine Anzeigengruppen oder Anzeigen, daher ergibt dieser Tab weniger als Kampagnen.",
+      "tiktokNote": "TikTok: GMV-Max-Kampagnen sind nicht enthalten (TikTok meldet sie getrennt), und Käufe sind nur Website-Käufe.",
+      "adTypes": {
+        "RESPONSIVE_SEARCH_AD": "Responsive Suchanzeige",
+        "EXPANDED_TEXT_AD": "Erweiterte Textanzeige",
+        "TEXT_AD": "Textanzeige",
+        "EXPANDED_DYNAMIC_SEARCH_AD": "Dynamische Suchanzeige",
+        "CALL_AD": "Anrufanzeige",
+        "RESPONSIVE_DISPLAY_AD": "Responsive Displayanzeige",
+        "SHOPPING_PRODUCT_AD": "Shopping-Anzeige",
+        "APP_AD": "App-Anzeige"
+      },
+      "nouns": {
+        "ad": "{count, plural, one {Anzeige} other {Anzeigen}}",
+        "campaign": "{count, plural, one {Kampagne} other {Kampagnen}}",
+        "adSet": "{count, plural, one {Anzeigengruppe} other {Anzeigengruppen}}",
+        "adGroup": "{count, plural, one {Anzeigengruppe} other {Anzeigengruppen}}"
+      }
+    },
+    "columnsDrawer": {
+      "open": "Spalten anpassen",
+      "title": "Spalten anpassen",
+      "description": "Wähle die Spalten, die in der Anzeigentabelle angezeigt werden. Änderungen werden automatisch gespeichert.",
+      "presets": "Vorlagen",
+      "preset": {
+        "performance": "Leistung",
+        "leads": "Leads",
+        "sales": "Verkäufe",
+        "messages": "Nachrichten",
+        "delivery": "Auslieferung"
+      },
+      "shown": "Angezeigt ({count})",
+      "reorderHint": "Zum Umsortieren ziehen. Mit der Tastatur: Griff fokussieren, Leertaste drücken, dann die Pfeiltasten verwenden.",
+      "move": "{column} verschieben",
+      "search": "Spalten suchen"
+    },
+    "viewPreferences": {
+      "reset": "Zurücksetzen",
+      "done": "Fertig",
+      "saveError": "Deine Ansicht konnte nicht gespeichert werden. Versuche es erneut."
+    },
+    "overviewCards": {
+      "label": "Übersichtskarten",
+      "edit": "Karten bearbeiten",
+      "networkLeftOut": "Ohne Zahlen von {networks}.",
+      "networkNone": "Noch keine Zahlen von einem Werbenetzwerk."
+    },
+    "output": {
+      "download": "CSV herunterladen",
+      "downloading": "Wird heruntergeladen…",
+      "print": "Drucken",
+      "downloadFailed": "Die Datei konnte nicht heruntergeladen werden. Versuche es erneut.",
+      "tooLarge": {
+        "tooManyRows": "Der Bericht hat mehr als 10.000 Zeilen. Schränke Zeitraum, Netzwerk, Kanal oder Posteingänge ein, um ihn herunterzuladen.",
+        "rangeTooLong": "Der Zeitraum ist länger als 366 Tage. Wähle einen kürzeren, um ihn herunterzuladen.",
+        "fileTooLarge": "Die Datei wäre größer als 8 MB. Wähle weniger Spalten oder einen kürzeren Zeitraum."
+      },
+      "printSummary": {
+        "dates": "Zeitraum",
+        "search": "Suche",
+        "allInboxes": "Alle Posteingänge"
+      }
+    },
+    "entity": {
+      "statusColumn": "An/Aus",
+      "select": "{name} auswählen",
+      "turnOnRow": "{name} einschalten",
+      "turnOffRow": "{name} ausschalten",
+      "wait": "{seconds} s warten, bevor es erneut geändert wird",
+      "status": {
+        "failed": "Die Änderung konnte nicht gesendet werden. Erneut versuchen."
+      },
+      "result": {
+        "updated": "Geändert",
+        "unchanged": "Bereits in diesem Zustand",
+        "rejected": "Nicht geändert",
+        "unverified": "Nicht bestätigt: Status prüfen, bevor du es erneut versuchst"
+      },
+      "code": {
+        "invalidId": "ungültige ID",
+        "notFound": "nicht in deinen verbundenen Werbekonten",
+        "notConnected": "kein Werbenetzwerk verbunden",
+        "notSupported": "dieses Netzwerk kann das hier noch nicht",
+        "inventoryUnavailable": "das Werbekonto kann gerade nicht gelesen werden",
+        "tooSoon": "vor weniger als 30 Sekunden geändert",
+        "throttled": "das Netzwerk schränkt den Zugriff ein: später erneut versuchen",
+        "permissionMissing": "der Verbindung fehlt die Berechtigung",
+        "reconnectRequired": "Werbenetzwerk neu verbinden",
+        "providerRejected": "das Netzwerk hat die Änderung abgelehnt",
+        "providerUnavailable": "das Netzwerk antwortet nicht",
+        "writeUnconfirmed": "das Netzwerk hat die Änderung nicht bestätigt",
+        "readBackFailed": "der neue Status konnte nicht geprüft werden"
+      },
+      "bulk": {
+        "label": "Ausgewählte Zeilen",
+        "selected": "{count, plural, one {# Zeile ausgewählt} other {# Zeilen ausgewählt}}",
+        "max": "Höchstens {max} Zeilen auf einmal",
+        "turnOn": "Einschalten",
+        "turnOff": "Ausschalten",
+        "clear": "Auswahl aufheben"
+      },
+      "confirm": {
+        "title": "{count} {noun} einschalten?",
+        "body": "Eingeschaltet kann es sofort dein Werbebudget ausgeben.",
+        "action": "Einschalten"
+      },
+      "advice": {
+        "label": "{count, plural, one {Verbesserung nötig} other {Verbesserung nötig (#)}}",
+        "open": "Hinweise des Werbenetzwerks für {name} ({count})",
+        "title": "Verbesserung nötig",
+        "openInNetwork": "Im Werbenetzwerk öffnen",
+        "source": "Hinweise des Werbenetzwerks, nicht von uns.",
+        "noText": "Das Werbenetzwerk hat zu diesem Hinweis keine Beschreibung gesendet."
+      }
+    },
+    "trackingLinks": {
+      "create": "Link erstellen",
+      "note": "Für Netzwerke, die wir noch nicht anbinden können: Zalo Ads, LINE Ads, Telegram Ads.",
+      "empty": "Noch keine Tracking-Links.",
+      "deleted": "Link gelöscht",
+      "deleteTitle": "Diesen Link löschen?",
+      "deleteBody": "Seine Kosteneinträge werden ebenfalls gelöscht. Bereits gezählte Kunden bleiben im Bericht, ohne Anzeigennamen.",
+      "linkUnavailable": "Dieser Posteingang kann den Link nicht mehr erzeugen (getrennt oder Seite, Nummer oder Bot-Name fehlt).",
+      "columns": {
+        "ad": "Anzeige",
+        "network": "Netzwerk",
+        "inbox": "Empfangender Posteingang",
+        "actions": "Aktionen"
+      },
+      "actions": {
+        "copy": "Link kopieren",
+        "costs": "Kosten",
+        "viewReport": "Im Ads-Bericht ansehen",
+        "menuAria": "Aktionen für {name}"
+      },
+      "form": {
+        "title": "Tracking-Link erstellen",
+        "description": "Füge den Link in deine Anzeige ein, um zu sehen, von welcher Anzeige aus jeder Kunde schreibt.",
+        "name": "Name der Anzeige",
+        "namePlaceholder": "Banner Zalo Januar",
+        "campaign": "Kampagnenname",
+        "network": "Werbenetzwerk",
+        "inbox": "Empfangender Posteingang",
+        "inboxPlaceholder": "Posteingang auswählen",
+        "noInbox": "Noch kein Posteingang kann einen Tracking-Link tragen. Verbinde zuerst einen Messenger-, Instagram-, WhatsApp-, Telegram-, LINE- oder Zalo-Posteingang.",
+        "noTelegramInbox": "Telegram Ads kann nur auf einen Telegram-Bot verlinken. Verbinde zuerst einen Telegram-Posteingang.",
+        "greeting": "Begrüßung",
+        "greetingHint": "Wird automatisch im Zalo-Chatfeld des Kunden eingetragen, wenn er den Link öffnet. Höchstens {max} Zeichen.",
+        "greetingPreview": "Link-Vorschau"
+      },
+      "ready": {
+        "title": "Link bereit",
+        "paste": "Füge diesen Link in die Anzeige ein:",
+        "counted": "Kunden, die auf den Link tippen und dann eine Nachricht senden, werden dieser Anzeige zugerechnet.",
+        "visibleRef": "Im Nachrichtenfeld des Kunden steht „/ref-…“. Der Kunde muss es unverändert senden.",
+        "telegramBot": "Telegram Ads müssen auf einen Telegram-Bot verlinken.",
+        "done": "Fertig"
+      },
+      "cost": {
+        "title": "Kosten eintragen",
+        "from": "Von Datum",
+        "to": "Bis Datum",
+        "amount": "Betrag",
+        "currency": "Währung",
+        "hint": "Der Betrag wird gleichmäßig auf die gewählten Tage verteilt, der Rest kommt auf den letzten Tag.",
+        "saved": "Kosten gespeichert"
+      },
+      "costs": {
+        "title": "Kosten",
+        "empty": "Noch keine Kosten eingetragen.",
+        "range": "{from} bis {to}",
+        "deleted": "Kosteneintrag gelöscht",
+        "deleteTitle": "Diesen Kosteneintrag löschen?",
+        "deleteBody": "Die Kosten dieser Tage werden aus dem Bericht entfernt."
+      },
+      "errors": {
+        "channelUnsupported": "Dieser Kanal kann keinen Tracking-Link tragen.",
+        "nameTaken": "Ein anderer Link hat bereits diesen Namen.",
+        "limit": "Das Limit für Tracking-Links ist erreicht.",
+        "invalidDates": "Die Daten sind ungültig: Das Enddatum darf nicht vor dem Startdatum liegen.",
+        "invalidAmount": "Der Betrag ist ungültig.",
+        "overlap": "Ein Kosteneintrag deckt bereits einige dieser Tage ab.",
+        "currencyMismatch": "Die Kosten dieses Links sind in einer anderen Währung. Verwende dieselbe Währung.",
+        "generic": "Etwas ist schiefgelaufen. Versuche es erneut.",
+        "telegramNeedsBot": "Telegram Ads kann nur auf einen Telegram-Bot verlinken. Wähle einen Telegram-Posteingang.",
+        "invalidDate": "Gib ein gültiges Datum ein.",
+        "greetingNeedsZalo": "Nur ein Link zu einem Zalo-Posteingang hat eine Begrüßung."
+      },
+      "edit": {
+        "title": "Tracking-Link bearbeiten",
+        "saved": "Link gespeichert"
       }
     }
   },
@@ -4738,7 +5354,7 @@
     },
     "missingScopes": {
       "generic": "Verbindung abgebrochen: Einige Berechtigungen wurden nicht erteilt. Bitte verbinde erneut und akzeptiere alle angeforderten Berechtigungen.",
-      "tiktok": "TikTok-Verbindung abgebrochen: Einige Berechtigungen wurden nicht erteilt. Bitte verbinde erneut und akzeptiere alle angeforderten Berechtigungen."
+      "tiktok": "Verbindung zu TikTok fehlgeschlagen. Es können nur TikTok-Business-Konten verbunden werden. Wenn dies ein persönliches oder Creator-Konto ist, wechsle in der TikTok-App zu einem Business-Konto (Profil → ≡ → Einstellungen und Datenschutz → Konto → Zu Business-Konto wechseln) und verbinde dich dann erneut."
     },
     "channelLimitReached": {
       "generic": "Dein Tarif hat keinen Platz für einen weiteren Kanal."
@@ -4750,7 +5366,8 @@
         "pageNotFound": "Das autorisierte Facebook-Konto hat keinen Zugriff auf diese Seite. Melden Sie sich mit dem richtigen Konto an und erteilen Sie alle angeforderten Berechtigungen.",
         "accountNotFound": "Das autorisierte Konto stimmt nicht mit dem verbundenen Konto überein. Melden Sie sich mit dem richtigen Konto an.",
         "cancelled": "Die erneute Verbindung wurde abgebrochen. Versuchen Sie es erneut und erteilen Sie die angeforderten Berechtigungen.",
-        "failed": "Erneute Verbindung fehlgeschlagen. Versuchen Sie es erneut."
+        "failed": "Erneute Verbindung fehlgeschlagen. Versuchen Sie es erneut.",
+        "systemUserPage": "Diese Seite ist mit einem System-User-Token verbunden und kann daher nicht per Login neu verbunden werden. Nutze Update token auf der Messenger-Einstellungsseite."
       }
     },
     "tokenRefreshErrorDialog": {
@@ -5042,6 +5659,7 @@
     "leaveEmptyToKeepSecret": "Leer lassen, um das aktuelle Geheimnis beizubehalten",
     "needToAddSettings": "Sie müssen Einstellungen hinzufügen, um diese Integration zu verwenden",
     "noDataAvailable": "Keine Daten verfügbar",
+    "noSavedReplyMatches": "Keine gespeicherte Antwort beginnt mit „{shortcut}“",
     "noResults": "Keine Ergebnisse.",
     "savedSuccessfully": "Erfolgreich gespeichert",
     "syncedSuccessfully": "Erfolgreich synchronisiert",
@@ -5495,6 +6113,130 @@
         "cancelledDescription": "The Facebook login was cancelled. Open the link again to retry.",
         "failedTitle": "Could not add the account"
       }
+    },
+    "systemUser": {
+      "badge": "System User",
+      "connectedWithLabel": "Verbunden über",
+      "connectedWithFacebookLogin": "Facebook-Login",
+      "updateToken": "Token aktualisieren",
+      "switchToSystemUser": "Zu System User wechseln",
+      "connect": {
+        "manualOption": "Manuell verbinden mit System-User-Zugriffstoken",
+        "assignPages": "Accounts → Pages → deine Seite → Assign people. Wähle den System User aus und aktiviere Messages and calls und Community activity (plus Content, wenn du Beiträge aus {brand} veröffentlichst).",
+        "generateToken": "System users → Generate token. Wähle die App, setze Expiration auf Never und hake an:",
+        "pasteToken": "Kopiere das Token (Meta zeigt es nur einmal) und füge es unten ein.",
+        "selectPages": "Seiten auswählen",
+        "guideTitle": "In Meta Business Suite einrichten (business.facebook.com → Settings)",
+        "guideStep1": "Users → System users → Add. Erstelle einen System-User mit Admin-Rolle (oder wähle einen vorhandenen) und gehe dann zu Assign assets → Apps → deine Meta-App."
+      },
+      "permissions": {
+        "copy": "Berechtigungen kopieren",
+        "advancedTitle": "Erweitert: weitere Berechtigungen (optional)",
+        "advancedDescription": "Hake diese ebenfalls an, damit du später kein neues Token brauchst. Wenn du eine auslässt, wird nur die jeweilige Funktion deaktiviert.",
+        "recommended": "Empfohlen · wie beim Facebook-Login",
+        "addOns": "Zusatzfunktionen · nur wenn du sie nutzt",
+        "notListed": "Nicht in der Liste von Meta? Füge sie zuerst zum Anwendungsfall deiner App hinzu."
+      },
+      "features": {
+        "readComments": "Kommentare lesen",
+        "manageComments": "Kommentare beantworten, liken und ausblenden",
+        "publishPosts": "Beiträge veröffentlichen",
+        "pageAds": "Seitenanzeigen",
+        "utilityMessages": "Utility-Nachrichten",
+        "businessAssets": "Business-Assets",
+        "leadAds": "Lead Ads",
+        "conversionsApi": "Conversions API",
+        "marketingMessages": "Marketing Messages",
+        "catalog": "Meta-Katalog"
+      },
+      "ownApp": {
+        "webhookHint": "Lege in developers.facebook.com → deine App → Use cases → Messenger → Webhooks diese zwei Werte fest. Das Senden funktioniert sofort; der Webhook holt die eingehenden Nachrichten.",
+        "callbackUrl": "Callback-URL",
+        "verifyToken": "Verifizierungstoken",
+        "subscribeFields": "Diese Felder abonnieren",
+        "webhookTitle": "Lege diesen Webhook in deiner Meta-App fest",
+        "unsignedWebhookNotice": "{brand} prüft die Signatur von Meta bei den Webhooks dieser App nicht, halte die Callback-URL daher privat."
+      },
+      "token": {
+        "label": "System-User-Zugriffstoken",
+        "placeholder": "Token einfügen",
+        "verify": "Token prüfen"
+      },
+      "preview": {
+        "app": "App",
+        "type": "Typ",
+        "expires": "Läuft ab",
+        "expiresNever": "Never",
+        "expiresUnknown": "Von Meta nicht angegeben",
+        "expiresWarning": "Dieses Token läuft ab. Danach funktionieren seine Seiten nicht mehr, und es lässt sich nicht verlängern. Erstelle eines mit Expiration auf Never.",
+        "required": "Erforderliche Berechtigungen",
+        "allGranted": "Alle erteilt",
+        "permissionsUnknown": "Meta hat die Berechtigungen nicht gemeldet",
+        "notGranted": "Optionale Berechtigungen nicht erteilt",
+        "notGrantedHint": "Nicht erforderlich: Die Seite wird verbunden und Nachrichten funktionieren normal. Nur die zusätzlichen Funktionen unten bleiben aus; um eine zu nutzen, erstelle ein neues Token mit ihrer Berechtigung und wähle Token aktualisieren."
+      },
+      "pages": {
+        "title": "Seiten, auf die dieser System User zugreifen kann",
+        "empty": "Diesem System User ist noch keine Seite zugewiesen. Weise die Seite zu (Schritt 2) und prüfe dann erneut.",
+        "hint": "Eine Seite, die hier fehlt, ist dem System User noch nicht zugewiesen (Schritt 2).",
+        "ready": "Bereit zum Verbinden",
+        "thisWorkspace": "Hier bereits verbunden",
+        "otherWorkspace": "In einem anderen Workspace verbunden",
+        "missingTask": "Weise die Seite mit Messages and calls zu",
+        "missingPageToken": "Meta hat kein Seiten-Token geliefert"
+      },
+      "update": {
+        "title": "System-User-Token aktualisieren",
+        "description": "{page}. Füge ein neues Token aus Business Suite → System users → Generate token ein. Die Seite bleibt verbunden; nur das Token ändert sich.",
+        "switchTitle": "Zu System User wechseln",
+        "switchDescription": "{page} ist per Facebook-Login verbunden. Füge ein System-User-Token für dieselbe Meta-App ein, um sie ohne Trennen umzustellen, damit ein eingeschränktes Profil sie nicht mehr lahmlegt.",
+        "moreFeaturesHint": "Mehr Funktionen nötig? Hake beim Erstellen zusätzliche Berechtigungen an.",
+        "sameApp": "Dieselbe App",
+        "appMatches": "{appId} · stimmt überein",
+        "pageAssigned": "Diese Seite ist weiterhin zugewiesen",
+        "yes": "Ja",
+        "no": "Nein",
+        "newlyGranted": "Neu erteilt",
+        "noLongerGranted": "Nicht mehr erteilt",
+        "stillMissing": "Fehlt weiterhin",
+        "permissions": "Berechtigungen",
+        "permissionsUnknown": "Meta hat die Berechtigungen dieses Tokens nicht gemeldet, daher lassen sie sich nicht vergleichen.",
+        "alsoOthers": "Dieses Token auch für {count, plural, one {# weitere Seite} other {# weitere Seiten}} verwenden, die mit demselben System User verbunden sind",
+        "save": "Token speichern",
+        "saved": "Token aktualisiert",
+        "close": "Schließen"
+      },
+      "outcomes": {
+        "quotaExceeded": "Nicht aktualisiert. Das Kanallimit deines Tarifs hat diese Seite gestoppt; die anderen Seiten wurden trotzdem aktualisiert.",
+        "failed": "Nicht aktualisiert. Bei dieser Seite ist ein unerwarteter Fehler aufgetreten; die anderen Seiten wurden trotzdem aktualisiert.",
+        "updated": "Aktualisiert",
+        "subscriptionFailed": "Token gespeichert, aber das Webhook-Abonnement bei Meta ist fehlgeschlagen, daher kommen Nachrichten eventuell nicht an. Speichere dasselbe Token erneut, um es noch einmal zu versuchen.",
+        "notListed": "Diese Seite steht nicht in der Seitenliste des Tokens. Weise sie dem System User zu.",
+        "missingTask": "Weise die Seite dem System User mit Messages and calls zu.",
+        "missingPageToken": "Meta hat für diese Seite kein Seiten-Token geliefert.",
+        "conflict": "Nicht aktualisiert. Die Seite hat sich beim Speichern geändert; versuche es erneut."
+      },
+      "conflicts": {
+        "gone": "Nicht aktualisiert. Die Seite wurde getrennt.",
+        "appChanged": "Nicht aktualisiert. Die Meta-App hat sich geändert; trenne die Seite und verbinde sie erneut.",
+        "systemUserChanged": "Nicht aktualisiert. Diese Seite nutzt einen anderen System User.",
+        "credentialChanged": "Nicht aktualisiert. Die Zugangsdaten der Meta-App haben sich beim Speichern geändert; versuche es erneut.",
+        "modified": "Nicht aktualisiert. Die Seite hat sich beim Speichern geändert; versuche es erneut."
+      },
+      "errors": {
+        "tokenForAnotherApp": "Dieses Token gehört zu einer anderen Meta-App als der, die diese Seite oder dieses Konto nutzt. Erstelle es für die richtige App.",
+        "tokenInvalid": "Meta hat dieses Token abgelehnt. Es ist ungültig, abgelaufen oder widerrufen: Erstelle ein neues und füge es erneut ein.",
+        "tokenNotSystemUser": "Das ist kein System-User-Token. Erstelle das Token in Business Suite → System users für einen System User.",
+        "tokenMissingScopes": "Dem Token fehlen erforderliche Berechtigungen: {scopes}. Erstelle ein neues Token mit diesen Häkchen.",
+        "appCredentialsInvalid": "Die Meta-App, die {brand} für diesen Workspace verwendet, ist falsch konfiguriert. Wende dich an den Support.",
+        "providerUnavailable": "Meta antwortet gerade nicht. Es wurde nichts geändert; versuche es gleich noch einmal.",
+        "systemUserMismatch": "Diese Seite wurde mit einem anderen System User verbunden. Trenne sie und verbinde sie erneut mit diesem Token.",
+        "ownAppChanged": "Die Meta-App hat sich geändert, während diese Seite verbunden wurde. Versuche es erneut.",
+        "ownAppInUse": "Deine Meta-App wird von {count, plural, one {# Seite} other {# Seiten}} verwendet. Trenne sie, bevor du ein Token einer anderen Meta-App verbindest.",
+        "manualTokenUpdateRequired": "Diese Seite nutzt ein eingefügtes System-User-Token. Aktualisiere das Token, statt dich erneut anzumelden.",
+        "connectSessionLimitReached": "In diesem Workspace warten zu viele Verbindungen. Schließe zuerst eine ab oder brich sie ab.",
+        "tokenForAnotherAppNamed": "Dieses Token gehört zur Meta-App {appName} (ID {appId}), nicht zu der App, die dieses Konto oder diese Seite verwendet. Bitte den Workspace-Eigentümer, dieses Token einmal zu verifizieren, um die App hinzuzufügen."
+      }
     }
   },
   "omnichannel": {
@@ -5838,6 +6580,11 @@
       "moreSettings": "Weitere Einstellungen",
       "goToInbox": "Zum Posteingang",
       "multipleTitle": "Ihre WhatsApp-Postfächer sind bereit!"
+    },
+    "manualWebhook": {
+      "title": "Diesen Webhook in deiner Meta-App eintragen",
+      "subscribeFields": "Diese Felder abonnieren",
+      "unsignedNotice": "Für diese Nummer ist kein Meta App Secret konfiguriert, daher prüft {brand} die Signatur eingehender Webhooks nicht. Halte die Callback-URL geheim."
     },
     "phoneVerification": {
       "title": "WhatsApp-Telefonnummer verifizieren",
@@ -6559,6 +7306,151 @@
     },
     "signedOutScanQr": "Zalo hat dieses Konto abgemeldet. Scanne den QR-Code, um dich erneut anzumelden."
   },
+  "tiktokPersonal": {
+    "connected": "TikTok-Konto verbunden",
+    "renewed": "TikTok-Anmeldung erneuert",
+    "reconnected": "TikTok-Konto erneut verbunden",
+    "reconnect": "Erneut verbinden",
+    "statusLabel": "Status",
+    "status": {
+      "connected": "Verbunden",
+      "needsReauth": "Neu verbinden nötig",
+      "paused": "Pausiert",
+      "disconnected": "Getrennt"
+    },
+    "lastError": {
+      "sessionExpired": "TikTok akzeptiert diese Anmeldung nicht mehr (abgemeldet oder abgelaufen). Klicke auf Erneut verbinden und scanne den QR-Code mit der TikTok-App.",
+      "proxyUnreachable": "None of this channel's proxies works, so messages stopped. The channel keeps retrying and resumes by itself when a proxy answers; or fix the proxies."
+    },
+    "errors": {
+      "generic": "Etwas ist schiefgelaufen. Bitte versuche es erneut."
+    },
+    "qr": {
+      "title": "Persönliches TikTok-Konto verbinden",
+      "description": "Scanne den QR-Code mit der TikTok-App auf deinem Handy.",
+      "imageAlt": "TikTok-Anmelde-QR-Code",
+      "expiresIn": "Der Code läuft in {seconds} s ab",
+      "step1": "Öffne die TikTok-App auf deinem Handy",
+      "step2": "Tap the search bar, then the scan icon",
+      "step3": "Scanne diesen Code und bestätige die Anmeldung",
+      "noteReplyOnly": "Messages arrive only from people who already chat with this account.",
+      "noteContent": "Text and photos are supported; videos and voice messages are not sent.",
+      "noteRisk": "Dies ist eine inoffizielle Verbindung. Viele Nachrichten oder Nachrichten an Fremde können dazu führen, dass TikTok das Konto einschränkt.",
+      "newCode": "Neuen QR-Code erstellen",
+      "expired": "Der QR-Code ist abgelaufen. Erstelle einen neuen.",
+      "cancelled": "Die Anmeldung wurde abgebrochen.",
+      "preparing": "QR-Code wird vorbereitet…",
+      "scanned": "Gescannt. Bestätige die Anmeldung auf deinem Handy.",
+      "confirmWithin": "Waiting for you to confirm on the phone ({seconds}s left). If the app shows no Confirm button, close this and scan a new code.",
+      "errors": {
+        "channelDuplicated": "Dieses TikTok-Konto ist bereits mit einem anderen Workspace verbunden.",
+        "channelLimitReached": "Dein Tarif hat keinen Platz für einen weiteren Kanal.",
+        "qrNotReady": "Der QR-Code konnte nicht erstellt werden. Bitte versuche es in ein paar Minuten erneut.",
+        "browserMissing": "The server has no Chrome browser to show TikTok's QR code. Ask the administrator to install it.",
+        "ticketGuardMissing": "TikTok did not finish the login. Please scan a new QR code.",
+        "unknown": "Das TikTok-Konto konnte nicht verbunden werden. Bitte versuche es erneut.",
+        "proxyFailed": "None of the proxies answered, so TikTok's QR page could not load. Check the proxies and try again.",
+        "captchaRequired": "TikTok asked for a captcha after the scan, which cannot be solved here. Wait a while, or try through other proxies.",
+        "verifyUnsupported": "TikTok asked for a check that cannot be done here. Wait a while, or try through other proxies."
+      },
+      "proxyStepDescription": "Step 1 of 2: add the proxies this account goes out through.",
+      "proxyWhy": "TikTok holds logins from foreign servers for review, and they never complete. With proxies in your country (e.g. Vietnam), TikTok sees the login, and every message later, come from there.",
+      "continue": "Continue",
+      "changeProxies": "Change proxies",
+      "verify": {
+        "title": "TikTok wants to make sure it's you",
+        "description": "TikTok sees this login from a new device or address, so it asks for one more check before letting it in. Pick a method; what you type is passed to TikTok once and not stored.",
+        "timeLeft": "Time left: {time}",
+        "chooseMethod": "Choose how to verify:",
+        "unsupportedMethod": "Cannot be done here",
+        "codeSentTo": "TikTok sent a code to {target}. Enter it below.",
+        "codeNotSent": "TikTok has not sent a code yet. Tap Resend code.",
+        "codeLabel": "Verification code",
+        "totpLabel": "Code from your authenticator app",
+        "pinLabel": "PIN",
+        "passwordLabel": "TikTok password",
+        "passwordNote": "Used once to answer TikTok, then forgotten: it is not saved.",
+        "submit": "Verify",
+        "resend": "Resend code",
+        "back": "Other method",
+        "accepted": "Verified. Finishing the login…",
+        "tiktokSays": "TikTok says: {message}",
+        "errors": {
+          "tooManyAttempts": "TikTok refuses more tries for now. Wait a while (up to a few hours), then create a new QR code.",
+          "rejected": "TikTok did not accept it. Check and try again.",
+          "notSent": "TikTok could not send the code. Try Resend code, or another method.",
+          "timeout": "TikTok did not answer in time. Try again.",
+          "unsupported": "This method cannot be done here. Choose another one.",
+          "pageChanged": "TikTok's page did not respond as expected. Choose another method or create a new QR code."
+        }
+      },
+      "skipProxies": "Skip proxies (local testing only)",
+      "phoneProxyConfirm": "I connected this proxy on my phone and opened TikTok through it",
+      "phoneProxyHint": "Set the same proxy in the phone's Wi-Fi or proxy settings, then open the TikTok app and make sure you are logged in. TikTok then already knows this address, so the QR login is not held for an identity check.",
+      "phoneProxyFirst": "Confirm first that the phone uses this proxy and is logged in to TikTok."
+    },
+    "proxy": {
+      "title": "Proxy für dieses TikTok-Konto",
+      "description": "Everything this channel does on TikTok goes through a proxy: receiving and sending messages, photos and login checks. Use proxies in your country. List spares too: when the proxy in use stops working, the channel moves to the next working one.",
+      "column": "Proxy",
+      "edit": "Proxy",
+      "missing": "No proxy",
+      "spares": "+{count} spare",
+      "none": "No proxy saved: this channel goes out through the server's address. Add proxies below.",
+      "savedList": "Gespeicherte Proxys:",
+      "inUse": "Aktiv",
+      "listLabel": "Proxy-Adressen (eine pro Zeile)",
+      "listPlaceholder": "http://user:password@IP:port\nhttp://user:password@IP:port",
+      "listHint": "In Reihenfolge der Priorität: Der erste funktionierende wird verwendet, die anderen sind Ersatz. Bis zu 10.",
+      "tooMany": "Bis zu {max} Proxys.",
+      "test": "Testen",
+      "lineOk": "Zeile {line}: TikTok ist erreichbar ({ms} ms).",
+      "lineFailed": "Zeile {line}: {reason}",
+      "reasons": {
+        "invalidUrl": "Keine gültige Proxy-Adresse. Verwende http://benutzer:passwort@IP:port.",
+        "blocked": "Diese Adresse ist privat oder intern und kann nicht verwendet werden.",
+        "unreachable": "Unter dieser Adresse antwortet nichts. Prüfe IP und Port.",
+        "authFailed": "Falscher Benutzername oder falsches Passwort.",
+        "rejected": "Der Proxy hat die Verbindung zu TikTok abgelehnt.",
+        "tiktokUnreachable": "Der Proxy konnte TikTok nicht erreichen.",
+        "timeout": "Der Proxy hat nicht rechtzeitig geantwortet."
+      },
+      "testFirst": "Teste die Proxys vor dem Speichern: Mindestens einer muss funktionieren.",
+      "save": "Speichern",
+      "saved": "Proxies saved",
+      "needsRescan": "TikTok hat dieses Konto nach der Adressänderung abgemeldet. Scanne den QR-Code erneut.",
+      "singleLabel": "Proxy address",
+      "singlePlaceholder": "http://user:password@IP:port",
+      "singleHint": "One proxy in your country. Everything this account does on TikTok goes through it.",
+      "singleOk": "TikTok can be reached through this proxy ({ms} ms)."
+    },
+    "historySync": {
+      "open": "Alte Nachrichten",
+      "title": "Alte Nachrichten synchronisieren",
+      "description": "Importiert die 1:1-TikTok-Chats dieses Kontos mit den Kontakten und den ursprünglichen Zeiten in den Posteingang.",
+      "noteWindow": "Reicht bis zu 90 Tage zurück, höchstens die 500 neuesten Chats. Gruppenchats werden übersprungen.",
+      "noteNoAutomation": "Alte Nachrichten starten nie Flows, Schlüsselwortregeln, KI-Antworten oder Benachrichtigungen, und Nachrichten, die schon im Posteingang sind, werden nicht doppelt gespeichert.",
+      "noteListener": "Sie startet innerhalb einer Minute, solange das Konto verbunden ist, und pausiert zwischen TikTok-Aufrufen, damit das Konto nicht auffällt; viele Chats können daher eine Weile dauern. Du kannst dieses Fenster schließen.",
+      "aiReads": "KI darf die alten Nachrichten lesen",
+      "start": "Synchronisierung starten",
+      "startAgain": "Erneut synchronisieren",
+      "stop": "Synchronisierung stoppen",
+      "close": "Schließen",
+      "started": "Synchronisierung alter Nachrichten gestartet",
+      "stopped": "Synchronisierung alter Nachrichten gestoppt",
+      "progress": "{done} von {total} Chats",
+      "counts": "{contacts} Kontakte und {messages} Nachrichten importiert",
+      "sessionExpired": "TikTok akzeptiert die Anmeldung dieses Kontos nicht mehr. Scanne den QR-Code erneut und synchronisiere dann noch einmal.",
+      "status": {
+        "waiting": "Warte auf die Verbindung des Kontos",
+        "listing": "Chatliste wird gelesen",
+        "running": "Nachrichten werden importiert",
+        "succeeded": "Fertig",
+        "partial": "Fertig, einige Chats sind fehlgeschlagen",
+        "failed": "Fehlgeschlagen"
+      }
+    }
+  },
   "telegram": {
     "description": "Mit dieser Integration können Sie Telegram-Bots erstellen.",
     "title": "Telegram"
@@ -6585,7 +7477,109 @@
     "title": "Persistente Benutzermenüs"
   },
   "webhooks": {
-    "title": "Webhooks"
+    "title": "Webhooks",
+    "list": {
+      "inboxes": "Posteingänge",
+      "allInboxes": "Alle Posteingänge (automatisch)",
+      "inboxCount": "{count, plural, one {# Posteingang} other {# Posteingänge}}"
+    },
+    "messages": {
+      "title": "Nachrichten",
+      "group": "Unterhaltungen",
+      "events": {
+        "label": "Ereignisse",
+        "placeholder": "Ereignisse auswählen",
+        "required": "Wähle mindestens ein Ereignis aus.",
+        "received": "Nachricht empfangen",
+        "sent": "Nachricht gesendet",
+        "read": "Nachricht gelesen",
+        "failed": "Nachricht fehlgeschlagen"
+      },
+      "inboxes": {
+        "label": "Posteingänge",
+        "all": "Alle Posteingänge",
+        "allHint": "Enthält auch Posteingänge, die du später verbindest.",
+        "selected": "Nur ausgewählte Posteingänge",
+        "selectedHint": "Posteingänge, die du später verbindest, sind nicht enthalten.",
+        "placeholder": "Posteingänge auswählen",
+        "required": "Wähle mindestens einen Posteingang aus.",
+        "removed": "Entfernter Posteingang"
+      },
+      "summary": {
+        "all": "Sendet {events} aus allen Posteingängen, auch aus denen, die du später verbindest.",
+        "selected": "{count, plural, one {Sendet {events} aus 1 ausgewählten Posteingang.} other {Sendet {events} aus # ausgewählten Posteingängen.}}"
+      },
+      "receipts": {
+        "read": {
+          "some": "Gelesen-Ereignisse werden nur für Kanäle gesendet, die Lesebestätigungen melden: {channels}.",
+          "none": "Keiner der Kanäle dieser Posteingänge meldet Lesebestätigungen, daher werden keine Gelesen-Ereignisse gesendet."
+        },
+        "failed": {
+          "some": "Fehler, die ein Kanal nach dem Senden meldet, kommen von: {channels}. Sofort abgelehnte Sendungen werden für jeden Posteingang gemeldet.",
+          "none": "Sofort abgelehnte Sendungen werden gemeldet. Keiner dieser Kanäle meldet Fehler zu einem späteren Zeitpunkt."
+        }
+      }
+    },
+    "security": {
+      "title": "Signaturgeheimnis",
+      "description": "Jede Zustellung wird mit diesem Geheimnis signiert, damit dein Server prüfen kann, dass sie wirklich von uns stammt.",
+      "reveal": "Geheimnis anzeigen",
+      "hide": "Geheimnis ausblenden",
+      "rotate": "Geheimnis rotieren",
+      "rotateTitle": "Signaturgeheimnis rotieren?",
+      "rotateBody": "Jetzt wird ein neues Geheimnis erstellt. Das aktuelle Geheimnis funktioniert noch 24 Stunden weiter, sodass du Zeit hast, deinen Server zu aktualisieren. Danach werden Zustellungen nur noch mit dem neuen Geheimnis signiert.",
+      "rotateConfirm": "Geheimnis rotieren",
+      "rotated": "Neues Signaturgeheimnis erstellt. Das vorherige funktioniert noch 24 Stunden.",
+      "rotateFailed": "Das Signaturgeheimnis konnte nicht rotiert werden.",
+      "rotateGraceActive": "Das vorherige Signaturgeheimnis ist noch gültig und kann daher noch nicht erneut rotiert werden. Du kannst es nach {date} erneut rotieren.",
+      "revealFailed": "Das Signaturgeheimnis konnte nicht geladen werden.",
+      "helpLabel": "Über das Signaturgeheimnis",
+      "help": "<h>Wofür dient das Signaturgeheimnis?</h><p>Damit kann dein Server bestätigen, dass eine Anfrage wirklich von uns stammt und nicht gefälscht oder verändert wurde.</p><h>So überprüfst du eine Anfrage</h><ol><li>Lies die Header <code>webhook-id</code>, <code>webhook-timestamp</code> und <code>webhook-signature</code>.</li><li>Berechne HMAC-SHA256 von <code>webhook-id.webhook-timestamp.body</code> mit diesem Geheimnis (entferne <code>whsec_</code> und dekodiere es dann per Base64) und kodiere das Ergebnis per Base64.</li><li>Der Header <code>webhook-signature</code> sieht so aus: <code>v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=</code>. <code>v1</code> ist die Signaturversion, der Teil nach dem Komma ist die Signatur. Stimmt sie mit deinem Ergebnis aus Schritt 2 überein, ist die Anfrage echt, andernfalls ignoriere sie. Während ein Geheimnis rotiert wird, enthält der Header zwei durch ein Leerzeichen getrennte Signaturen: Eine Übereinstimmung genügt.</li></ol>",
+      "adminOnly": "Nur Workspace-Admins können das Signaturgeheimnis sehen oder rotieren."
+    },
+    "status": {
+      "disabledTitle": "Zustellungen sind ausgeschaltet",
+      "disabledBody": "Dein Endpunkt hat mit HTTP 410 (Gone) geantwortet, daher wurden die Zustellungen ausgeschaltet. Ereignisse werden weiterhin aufgezeichnet. Korrigiere oder ersetze die URL und setze die Zustellungen dann fort.",
+      "pausedTitle": "Zustellungen sind pausiert",
+      "pausedBody": "Dein Endpunkt ist wiederholt fehlgeschlagen, daher sind die Zustellungen bis {time} pausiert. Ereignisse werden weiterhin aufgezeichnet und gesendet, sobald die Zustellungen fortgesetzt werden.",
+      "resumed": "Zustellungen wurden fortgesetzt.",
+      "resumeFailed": "Die Zustellungen konnten nicht fortgesetzt werden."
+    },
+    "history": {
+      "filterStatus": "Nach Status filtern",
+      "filterEvent": "Nach Ereignis filtern",
+      "allStatuses": "Alle Status",
+      "allEvents": "Alle Ereignisse",
+      "retention": "Es werden die letzten 3 Tage angezeigt.",
+      "adminOnlyHint": "Nur Workspace-Admins können sehen, was gesendet wurde, und es erneut senden.",
+      "empty": "Noch keine Zustellungen.",
+      "emptyHint": "Zustellungen erscheinen hier, sobald ein Nachrichtenereignis zu diesem Webhook passt.",
+      "error": "Die Zustellungen konnten nicht geladen werden.",
+      "attempts": "{count, plural, one {# Versuch} other {# Versuche}}",
+      "lastError": "Letzter Fehler",
+      "responseStatus": "Dein Endpunkt hat mit HTTP {status} geantwortet.",
+      "payload": "Was gesendet wurde",
+      "payloadError": "Das Gesendete konnte nicht geladen werden.",
+      "resent": "Zustellung zum erneuten Senden eingereiht.",
+      "resendFailed": "Die Zustellung konnte nicht erneut gesendet werden. Der Webhook ist möglicherweise ausgeschaltet oder eine Kopie wartet bereits.",
+      "status": {
+        "pending": "Wartet",
+        "processing": "Wird gesendet",
+        "succeeded": "Zugestellt",
+        "failed": "Fehlgeschlagen",
+        "skipped": "Übersprungen"
+      },
+      "title": "Zustellungsverlauf",
+      "description": "Was in den letzten 3 Tagen an diesen Webhook gesendet wurde.",
+      "back": "Zurück zum Webhook",
+      "resendErrors": {
+        "webhookDeliveryInProgress": "Diese Zustellung wird noch gesendet. Warte, bis sie abgeschlossen ist, und sende sie dann erneut.",
+        "webhookUnavailable": "Dieser Webhook ist ausgeschaltet, deaktiviert oder wurde gelöscht. Schalte ihn ein oder setze ihn fort und sende dann erneut.",
+        "webhookDeliveryAlreadyQueued": "Eine Kopie dieser Zustellung wartet bereits auf das Senden.",
+        "notFound": "Diese Zustellung ist nicht mehr verfügbar. Zustellungen werden 3 Tage lang aufbewahrt."
+      }
+    },
+    "editorDescription": "Wähle aus, welche Ereignisse wohin gesendet werden. Jede Zustellung wird signiert."
   },
   "reflinks": {
     "title": "Einstiegspunkt-Links",
@@ -7287,7 +8281,8 @@
     "deepseek": "DeepSeek",
     "muse": "Muse",
     "openrouter": "OpenRouter",
-    "openaiCompatible": "OpenAI-kompatibel"
+    "openaiCompatible": "OpenAI-kompatibel",
+    "aiPlatform": "AI Platform"
   },
   "smtp": {
     "setting": {
@@ -8537,7 +9532,11 @@
       "ownerEmail": "Owner email",
       "memberEmails": "Member emails",
       "membersHint": "Jedes Mitglied erhält die unten ausgewählten Berechtigungen. Neue E-Mail-Adressen erhalten ein temporäres Passwort per E-Mail.",
-      "createdSummary": "Arbeitsbereich für {ownerEmail} erstellt – {memberCount} Mitglied(er) hinzugefügt, {newAccountCount} neue(s) Konto/Konten mit temporärem Passwort per E-Mail benachrichtigt."
+      "createdSummary": "Arbeitsbereich für {ownerEmail} erstellt – {memberCount} Mitglied(er) hinzugefügt, {newAccountCount} neue(s) Konto/Konten mit temporärem Passwort per E-Mail benachrichtigt.",
+      "deleteDescription": "Alle Kontakte, Einstellungen und Daten dieses Arbeitsbereichs werden etwa 24 Stunden nach Ihrer Bestätigung dauerhaft gelöscht. Sie können dies rückgängig machen, bis die Löschung beginnt. Der Arbeitsbereich-Platz im Tarif des Inhabers wird erst nach Abschluss der Löschung wieder frei, nach etwa 24 Stunden.",
+      "ownerDeletionPending": "Der Inhaber dieses Arbeitsbereichs hat die Löschung seines Kontos beantragt, daher kann die Löschung des Arbeitsbereichs nicht separat rückgängig gemacht werden.",
+      "deletionRequestFailed": "Die Anfrage konnte nicht abgeschlossen werden. Bitte versuche es erneut.",
+      "deleteConfirmHint": "Geben Sie <code>{name}</code> zur Bestätigung ein."
     },
     "admins": {
       "title": "Platform administrators",
@@ -8766,7 +9765,8 @@
     "description": "Wähle eine Funktion aus, um sie für Workspaces dieses Mandanten auszublenden.",
     "hint": "Lass alle Funktionen abgewählt, um alle anzuzeigen.",
     "hiddenByPlatform": "Vom Plattform-Admin ausgeblendet – du kannst diese Funktion nicht wieder aktivieren.",
-    "metaAds": "Meta Ads"
+    "metaAds": "Meta Ads",
+    "tiktokAds": "TikTok Ads"
   },
   "platformDefaultTemplate": {
     "title": "Standardvorlage",
@@ -8835,11 +9835,14 @@
     "portalWorkspaces": "Arbeitsbereiche",
     "portalPlans": "Tarife",
     "portalBilling": "Abrechnungseinrichtung",
+    "portalCustomers": "Kunden",
+    "portalUnappliedPayments": "Nicht zugeordnete Zahlungen",
     "portalTopUpPacks": "Aufladepakete",
     "portalUsage": "Nutzung",
     "portalCustomDomain": "Benutzerdefinierte Domain",
     "portalPaymentProcessor": "Zahlungsdienstleister",
     "portalSmtp": "SMTP-Einstellungen",
+    "portalResellerApi": "Reseller-API",
     "portalPricingPage": "Preise",
     "billingGroup": "Billing",
     "settingsGroup": "Settings",
@@ -8872,7 +9875,8 @@
       "connectLinks": "Verbindungslinks verwalten",
       "rename": "Workspaces umbenennen",
       "delete": "Workspaces löschen",
-      "workspaceData": "Auf Workspace-Daten zugreifen (Posteingang, Kontakte, Flows …)"
+      "workspaceData": "Auf Workspace-Daten zugreifen (Posteingang, Kontakte, Flows …)",
+      "aiCreditUsage": "Persönlichen KI-Credit-Kontostand und Nutzung lesen"
     }
   },
   "connectLinkDialog": {
@@ -8918,7 +9922,12 @@
     "errorDuplicated": "Dieses Konto ist bereits mit dem Arbeitsbereich verbunden.",
     "errorUnavailable": "Dieser Link kann nicht mehr verwendet werden. Bitte bitten Sie die Person, die ihn gesendet hat, um einen neuen.",
     "errorProviderRejected": "Der Anbieter hat dieses Konto nicht akzeptiert. Bitte versuchen Sie ein anderes Konto oder fordern Sie einen neuen Link an.",
-    "errorInternal": "Bei uns ist ein Fehler aufgetreten. Bitte versuchen Sie es gleich erneut."
+    "errorInternal": "Bei uns ist ein Fehler aufgetreten. Bitte versuchen Sie es gleich erneut.",
+    "autoConnectDescription": "Dein Konto wird verbunden. Diese Seite aktualisiert sich automatisch.",
+    "noSelectableTarget": "Keines dieser Konten kann mit diesem Link verbunden werden.",
+    "targetConnectedHere": "Bereits mit diesem Workspace verbunden",
+    "targetConnectedElsewhere": "Bereits mit einem anderen Workspace verknüpft",
+    "targetUnavailable": "Dieses Konto kann nicht verbunden werden"
   },
   "connectSessionPage": {
     "metadataTitle": "Connecting…",
@@ -9353,7 +10362,7 @@
   },
   "contactAdReferrals": {
     "title": "Anzeigenverlauf",
-    "empty": "Für diesen Kontakt wurden noch keine Anzeigenklicks erfasst."
+    "empty": "Dieser Kontakt hat noch auf keine Anzeige geklickt."
   },
   "contactTouchpoints": {
     "title": "Angemeldet über",
@@ -9383,10 +10392,10 @@
   },
   "adsReferralStats": {
     "title": "Kontakte nach Anzeige",
-    "description": "Kontakte, die jede Anzeige erreicht hat, und die ihren Klicks zugeordneten Conversions. Gezählt werden Klicks seit Beginn der Erfassung.",
+    "description": "Kontakte und Conversions, die jeder Anzeige seit Beginn der Erfassung zugeordnet wurden.",
     "ad": "Anzeige",
     "contacts": "Kontakte",
-    "firstTouch": "Erster Kontakt",
+    "firstTouch": "Erster Klick",
     "leads": "Leads",
     "purchases": "Käufe",
     "revenue": "Umsatz",
@@ -10954,11 +11963,11 @@
       "cleared": "Testcode gelöscht. Künftige Ereignisse werden ohne ihn gesendet.",
       "send": "Testereignis senden",
       "sent": "Testereignis gesendet. Es erscheint innerhalb einer Minute unter Test events im Events Manager.",
-      "sendHint": "Sendet ein Beispiel-Purchase-Ereignis (100 USD) an eine von dir eingegebene Messaging-ID. Es wird kein gespeicherter Kontakt verwendet.",
+      "sendHint": "Sendet ein ViewContent-Beispielereignis an eine von Ihnen eingegebene Messaging-ID. Es wird kein gespeicherter Kontakt verwendet.",
       "activeNotice": "Der Testmodus ist aktiv. Meta nutzt diese Ereignisse weiterhin. Schalte ihn nach dem Test aus.",
       "openTestEvents": "Test events öffnen",
       "dialogTitle": "Testereignis senden",
-      "dialogDescription": "Sendet einen Beispielkauf (100 USD) an Meta. Er erscheint unter Test-Events, und Meta kann ihn nutzen.",
+      "dialogDescription": "Sendet ein ViewContent-Beispielereignis an Meta. Es erscheint unter Test-Ereignisse, und Meta zählt es in Berichten.",
       "messagingIdLabel": {
         "messenger": "Kontakt-ID (page_scoped_user_id)",
         "instagram": "Kontakt-ID (ig_sid)",
@@ -10997,7 +12006,7 @@
       "orderIdLabel": "Bestell-ID (Order ID)",
       "identifierLabel": "E-Mail oder Telefon",
       "currencyLabel": "Währung",
-      "testMode": "Testmodus ist aktiv: Ereignisse gehen an Events Manager → Test-Ereignisse, nicht an Ihre Anzeigen.",
+      "testMode": "Testmodus ist aktiv: Ereignisse erscheinen auch in Events Manager → Test-Ereignisse. Meta zählt sie weiterhin in Berichten und Anzeigen.",
       "noPermission": "Bitte einen Administrator des Arbeitsbereichs um die Berechtigung „Conversions“, um Signale zu senden.",
       "loadFailed": "Der Conversions-API-Status konnte nicht geladen werden.",
       "sendFailed": "Das Signal konnte nicht gesendet werden. Versuchen Sie es erneut.",
@@ -11706,7 +12715,7 @@
       "dailyBudget": {
         "label": "Tagesbudget",
         "placeholder": "z. B. 2000",
-        "description": "Gib den Betrag in der kleinsten Währungseinheit deines Werbekontos ein (z. B. Cent bei EUR)."
+        "description": "In der kleinsten Währungseinheit: Dong bei VND (50000 = 50.000 ₫), Cent bei USD (1000 = 10 USD)."
       },
       "countries": {
         "label": "Länder"
@@ -11837,6 +12846,44 @@
       "refresh": "Aktualisieren",
       "whatsappPageRequiredNote": "Click-to-WhatsApp-Anzeigen erfordern weiterhin eine verknüpfte Facebook-Seite (eine Anforderung von Meta) — du wählst sie beim Erstellen einer Anzeige aus.",
       "emptyDashboardNote": "Hier erstellte Anzeigen erscheinen automatisch in der Anzeigenübersicht und Statistik."
+    },
+    "partnership": {
+      "cta": "Partnerschaftsanzeige",
+      "title": "Partnerschaftsanzeige",
+      "description": "Wähle den Beitrag eines Creators, der deine Marke markiert, um ihn als Anzeige zu schalten. Die Anzeige wird deaktiviert erstellt und läuft erst, wenn du sie aktivierst.",
+      "postsLabel": "Creator-Beiträge",
+      "emptyTitle": "Noch keine Beiträge",
+      "emptyHint": "Beiträge erscheinen hier, sobald ein Creator dein Instagram-Konto als bezahlten Partner markiert oder dich zur Zusammenarbeit einlädt und Werbung für den Beitrag erlaubt.",
+      "viewPost": "Beitrag ansehen",
+      "ready": "Bereit für Anzeigen",
+      "notReady": "Für Anzeigen nicht verfügbar",
+      "reasons": {
+        "pending": "Der Creator hat Werbung für diesen Beitrag noch nicht genehmigt.",
+        "revoked": "Der Creator hat die Werbeerlaubnis für diesen Beitrag zurückgezogen.",
+        "other": "Meta erlaubt für diesen Beitrag noch keine Werbung.",
+        "copyrightedMusic": "Dieser Beitrag enthält urheberrechtlich geschützte Musik und kann nicht als Anzeige laufen."
+      },
+      "loadMore": "Mehr laden",
+      "loadFailed": "Creator-Beiträge konnten nicht geladen werden.",
+      "businessMissing": "Dieses Werbekonto gehört zu keinem Meta Business Manager und kann daher keine Partnerschaftsanzeigen schalten. Wähle ein anderes Werbekonto.",
+      "postRequired": "Wähle zuerst einen Beitrag.",
+      "validation": {
+        "adAccountRequired": "Wähle ein Werbekonto aus.",
+        "nameRequired": "Gib einen Namen für die Anzeige ein.",
+        "nameTooLong": "Verwende höchstens 120 Zeichen.",
+        "budgetRequired": "Gib ein Budget über 0 ein.",
+        "countriesRequired": "Wähle mindestens ein Land aus.",
+        "budgetDecimals": "Zu viele Dezimalstellen für {currency}."
+      },
+      "createDraft": "Anzeige erstellen",
+      "created": "Partnerschaftsanzeige erstellt. Sie ist deaktiviert und läuft erst, wenn du sie aktivierst.",
+      "lookup": {
+        "placeholder": "Beitragslink oder Anzeigencode",
+        "find": "Suchen",
+        "invalid": "Gib einen Instagram-Beitragslink oder einen Anzeigencode ein.",
+        "notFound": "Kein Beitrag gefunden. Prüfe Link oder Code und ob der Creator Werbung für den Beitrag erlaubt."
+      },
+      "defaultName": "Partnerschaft @{creator} {date}"
     },
     "insights": {
       "title": "Leistung",
@@ -14649,6 +15696,13 @@
     "previewLabel": "Vorschau der Designfarbe",
     "previewPlaceholder": "Tag-Name"
   },
+  "tagPosition": {
+    "column": "Nr.",
+    "label": "Anzeigereihenfolge",
+    "placeholder": "Nicht festgelegt",
+    "hint": "Tags mit einer Nummer werden zuerst in dieser Reihenfolge angezeigt. Leer lassen, um das Tag danach anzuzeigen (farbige Tags zuerst).",
+    "invalid": "Gib eine ganze Zahl von 1 bis {max} ein oder lass das Feld leer."
+  },
   "composerTags": {
     "title": "Tags",
     "searchLabel": "Tags suchen",
@@ -15822,8 +16876,7 @@
       "failed": "{kind, select, video {Dieses Video kann nicht gelesen werden} other {Dieses Bild kann nicht gelesen werden}}",
       "retry": "Erneut versuchen",
       "uploadAnother": "{kind, select, video {Anderes Video hochladen} other {Anderes Bild hochladen}}",
-      "publishWait": "{kind, select, video {Warte, bis das Video optimiert ist} other {Warte, bis das Bild optimiert ist}}",
-      "scheduleHint": "{kind, select, video {Der Beitrag wird veröffentlicht, sobald das Video optimiert ist} other {Der Beitrag wird veröffentlicht, sobald das Bild optimiert ist}}"
+      "originalHint": "{kind, select, video {Wird noch optimiert: Ist es beim Veröffentlichen nicht fertig, wird das Originalvideo gepostet} other {Wird noch optimiert: Ist es beim Veröffentlichen nicht fertig, wird das Originalbild gepostet}}"
     },
     "changedElsewhere": {
       "title": "Dieser Beitrag wurde anderswo geändert",
@@ -15849,7 +16902,10 @@
     "removedOn": "Entfernt {time}",
     "dueOn": "Geplant {time}",
     "viewOnNetwork": "Auf {network} ansehen",
-    "settingsTitle": "Beitragseinstellungen"
+    "settingsTitle": "Beitragseinstellungen",
+    "backToSharedTitle": "Wieder den gemeinsamen Inhalt verwenden?",
+    "backToSharedBody": "Eigener Text und eigene Dateien dieses Kanals werden entfernt und er veröffentlicht den gemeinsamen Inhalt. Wenn du das Anpassen wieder einschaltest, beginnt es mit dem gemeinsamen Inhalt.",
+    "backToSharedConfirm": "Gemeinsamen Inhalt verwenden"
   },
   "postCommentVariables": {
     "group": "Beitragskommentar",
@@ -16970,6 +18026,14 @@
       "notFound": "Dieser Beitrag ist noch nicht in deiner Beitragsliste.",
       "error": "Dieser Beitrag konnte nicht gefunden werden."
     },
+    "inboxShortcut": {
+      "label": "Unterhaltungen aus diesem Posteingang filtern",
+      "alreadyApplied": "Es wird bereits nach diesem Posteingang gefiltert.",
+      "limitReached": "Der Posteingangsfilter ist voll ({max} Posteingänge).",
+      "confirmTitle": "Diesen Posteingang zum Filter hinzufügen?",
+      "confirmDescription": "Der Posteingangsfilter enthält bereits andere Posteingänge ({count}). {name} wird hinzugefügt, die bereits gewählten Posteingänge bleiben im Filter.",
+      "confirm": "Zum Filter hinzufügen"
+    },
     "empty": "Keine Unterhaltungen",
     "invalid": "Diese Filter können nicht angewendet werden.",
     "invalidFilter": "Der Filter \"{filter}\" verweist auf etwas, das nicht mehr existiert.",
@@ -17262,7 +18326,7 @@
       },
       "step1": {
         "title": "Worüber möchtest du posten?",
-        "description": "Wähle eine Idee. Die KI schlägt vor, was zu deiner Seite, früheren Beiträgen, Produkten und Kundenfragen passt.",
+        "description": "Wähle eine Idee. Die KI schlägt vor, was zu deiner Seite, früheren Beiträgen und Kundenfragen passt.",
         "more": "Andere Ideen ansehen",
         "haveOwn": "Du hast schon etwas?",
         "ownIdea": "Meine Idee",
@@ -17295,7 +18359,10 @@
         "doneEditing": "Fertig",
         "replaceTitle": "Einen anderen Einstieg verwenden?",
         "replaceDescription": "Der Beitrag wird mit diesem Einstieg neu geschrieben, und deine Änderungen gehen verloren.",
-        "replaceConfirm": "Neu schreiben"
+        "replaceConfirm": "Neu schreiben",
+        "askLabel": "KI bitten, den Beitrag zu ändern",
+        "askPlaceholder": "Zum Beispiel: länger schreiben, die Öffnungszeiten ergänzen",
+        "ask": "KI fragen"
       },
       "step3": {
         "title": "Bild wählen",
@@ -17476,7 +18543,6 @@
       "voice": "Sprecherstimme",
       "voiceHint": "Liest jeden Satz laut vor",
       "noVoiceAi": "Keine Sprach-KI verbunden, daher hat das Video keinen Ton. Verbinden Sie OpenAI oder ElevenLabs für eine Stimme.",
-      "unavailable": "Auf diesem Server können noch keine Videos erstellt werden. Lade dein eigenes Video hoch.",
       "render": "Video erstellen",
       "drawsMissing": "Die KI zeichnet ein Bild für jede Szene ohne Bild.",
       "dialogTitle": "Video aus diesem Beitrag erstellen",
@@ -17726,7 +18792,6 @@
       "topicLabel": "Worüber soll geschrieben werden?",
       "topicPlaceholder": "Zum Beispiel: Tipps für Kaffee zu Hause",
       "topicIdeas": {
-        "product": "Ein Produkt vorstellen",
         "questions": "Eine häufige Kundenfrage beantworten",
         "behindScenes": "Hinter den Kulissen"
       },
@@ -17743,7 +18808,7 @@
       "datesCount": "{count} von {max} Daten gewählt",
       "datesRemove": "{date} entfernen",
       "imageTitle": "Bild für jeden Beitrag",
-      "imageNote": "Ein Produktfoto, falls vorhanden, sonst zeichnet die KI eines.",
+      "imageNote": "Die KI zeichnet für jeden Beitrag ein Bild.",
       "leadNote": "Die KI schreibt 1 Tag vor der Veröffentlichungszeit fertig und benachrichtigt dich. Wenn du bis dahin nicht genehmigt hast, wird der Beitrag nicht veröffentlicht.",
       "cost": "Etwa {count} KI-Schreibaufrufe und bis zu {count} KI-gezeichnete Bilder pro Monat, abgerechnet über dein KI-Konto.",
       "costTotal": "Etwa {count} KI-Schreibaufrufe und bis zu {count} KI-gezeichnete Bilder insgesamt, abgerechnet über dein KI-Konto.",
@@ -17851,6 +18916,388 @@
       "hint": "Die KI schreibt Beitrag, Slides und Video in dieser Sprache."
     }
   },
+  "aiPlatform": {
+    "callBilling": "Jeder erfolgreiche KI-Aufruf kann Credits kosten. Eine Aktion kann mehrere Aufrufe auslösen.",
+    "feedBilling": "Geplante Feeds mit der Beitrags-KI können pro Beitrag und Netzwerk Credits kosten, auch für Testentwürfe.",
+    "imageCount": "Zu erstellende Bilder: {count}",
+    "speechEstimate": "Vertonung von {count} Szenen: ca. {price} Credits. Fertige Szenen werden auch bei späteren Fehlern berechnet.",
+    "voiceCreditsExhausted": "Das Video ist ohne Ton, weil die KI-Credits aufgebraucht sind.",
+    "title": "AI Platform",
+    "description": "Die KI-Schlüssel, Modelle und Einkaufspreise, die ChatbotX-Workspaces über AI Platform nutzen, sowie der Aufschlag.",
+    "resellerDescription": "Die KI-Schlüssel, Modelle und Einkaufspreise, die die Workspaces Ihrer Kunden über AI Platform nutzen, sowie Ihr Aufschlag.",
+    "tabs": {
+      "providers": "Anbieter & Preise",
+      "transactions": "Transaktionen"
+    },
+    "transactions": {
+      "history": "Tagesverlauf",
+      "settled": "Abgerechnet",
+      "paid": "Kostenpflichtig",
+      "feature": "Funktion",
+      "id": "Transaktions-ID",
+      "viewSummary": "Zusammenfassung anzeigen",
+      "cost": "Geschätzte Kosten (USD)",
+      "unknownCost": "Aufrufe mit unbekannten Kosten: {count}",
+      "notFound": "Transaktion nicht gefunden.",
+      "failure": "Fehlergrund",
+      "keyOwner": "Schlüsselinhaber",
+      "responseModel": "Antwortmodell",
+      "providerOutcome": "Ergebnis des Anbieters",
+      "businessOutcome": "Vorgangsergebnis",
+      "finish": "Abschlussgrund",
+      "audio": "Audio (ms)",
+      "cacheRead": "Aus Cache gelesene Token",
+      "cacheWrite": "In Cache geschriebene Token",
+      "runId": "Ausführungs-ID",
+      "step": "Schrittindex",
+      "attempt": "Versuch",
+      "jobId": "Auftrags-ID",
+      "conversationId": "Konversations-ID",
+      "outcomes": {
+        "interrupted": "Unterbrochen",
+        "filtered": "Inhalt gefiltert",
+        "empty": "Leere Antwort",
+        "operationFailed": "Vorgang fehlgeschlagen",
+        "sendFailed": "Zustellung fehlgeschlagen",
+        "notStored": "Ergebnis nicht gespeichert",
+        "invalidVector": "Ungültige Vektordimension",
+        "settlementFailed": "Abrechnung fehlgeschlagen",
+        "missingUsage": "Nutzungsdaten fehlen",
+        "numericOverflow": "Betrag überschreitet den speicherbaren Wert",
+        "evidenceUnavailable": "Abrechnungsnachweis fehlt",
+        "job": "Hintergrundauftrag",
+        "timeout": "Zeitüberschreitung",
+        "stored": "Ergebnis gespeichert"
+      },
+      "requestId": "Anfrage-ID des Anbieters"
+    },
+    "markup": {
+      "title": "Aufschlag",
+      "description": "Wird auf den Einkaufspreis jedes Modells aufgeschlagen. 1 Credit = 0,001 $.",
+      "label": "Aufschlag (%)",
+      "invalid": "Geben Sie einen Prozentsatz von 0 bis 1000 mit höchstens 2 Dezimalstellen ein.",
+      "example": "Ein Kunde nutzt <strong>{cost}</strong> Einkaufspreis → abgerechnet <strong>{charged}</strong> = <strong>{credits} Credits</strong>",
+      "appliesNext": "Das Speichern gilt ab dem nächsten KI-Aufruf. Bisherige Nutzung wird nicht neu berechnet.",
+      "current": "Aktuell: {percent}",
+      "margin": "Bruttomarge: <strong>{margin}</strong> je {cost}"
+    },
+    "provider": {
+      "active": "Aktiv",
+      "keySaved": "Schlüssel gespeichert",
+      "noKey": "Kein Schlüssel",
+      "setKey": "Schlüssel festlegen",
+      "replaceKey": "Schlüssel ersetzen",
+      "removeKey": "Schlüssel entfernen",
+      "setActive": "Diesen Anbieter verwenden",
+      "activated": "{provider} ist jetzt der aktive Anbieter.",
+      "activeHint": "Workspaces auf AI Platform nutzen diesen Anbieter.",
+      "keyHidden": "Ein gespeicherter Schlüssel wird verschlüsselt abgelegt und nie angezeigt.",
+      "keyDialogTitle": "{provider} API-Schlüssel",
+      "listTitle": "Anbieter",
+      "statusActive": "Aktiv",
+      "statusHasKey": "Schlüssel gespeichert",
+      "statusEmpty": "Kein Schlüssel",
+      "updatedOn": "Zuletzt gespeichert am {date}",
+      "keyAndModels": "Schlüssel gespeichert · {enabled}/{total} Modelle aktiv",
+      "noKeyNoticeTitle": "Für {provider} gibt es noch keinen Schlüssel",
+      "noKeyNotice": "Sie können schon Modelle wählen und Preise festlegen; sie werden gespeichert. Der Anbieter läuft erst, wenn Sie seinen API-Schlüssel hinzufügen.",
+      "removeKeyTitle": "Aktiven Schlüssel für {provider} entfernen?",
+      "removeKeyDescription": "{provider} wird deaktiviert. AI Platform pausiert für alle betroffenen Arbeitsbereiche, bis Sie einen Anbieter aktivieren. Modelle, Preise und Standardwerte bleiben erhalten."
+    },
+    "models": {
+      "model": "Modell",
+      "enabled": "An",
+      "credits": "Verkaufspreis (Credits)",
+      "inputPer1M": "Eingabe / 1M",
+      "outputPer1M": "Ausgabe / 1M",
+      "perCall": "Pro Aufruf",
+      "save": "Modelle speichern",
+      "saveFailed": "Die Modelle konnten nicht gespeichert werden.",
+      "invalidPrice": "Geben Sie gültige USD-Preise (höchstens 6 Dezimalstellen) für {model} ein.",
+      "creditToken": "{input} Eingabe / {output} Ausgabe pro 1M Token",
+      "creditEmbedding": "{input} pro 1M Token",
+      "creditPerCall": "{perCall} pro Aufruf",
+      "typeImage": "Bild",
+      "filterAll": "Alle",
+      "filterLabel": "Modelltyp",
+      "onlyEnabled": "Nur aktivierte Modelle",
+      "emptyFilter": "Keine Modelle passen zu diesem Filter.",
+      "issuesTitle": "Handlungsbedarf",
+      "noChatModel": "Dieser Anbieter ist aktiv, hat aber kein Chat-Modell aktiviert: KI-Agenten und KI-Schritte schlagen fehl.",
+      "unsavedChanges": "{count, plural, one {# ungespeicherte Änderung} other {# ungespeicherte Änderungen}}",
+      "noChanges": "Keine ungespeicherten Änderungen",
+      "typeStt": "STT",
+      "typeTts": "TTS",
+      "groups": {
+        "chat": "Chat",
+        "embedding": "Embedding",
+        "image": "Bilder",
+        "speech": "Sprache"
+      },
+      "groupWithUnit": "{group} · {unit}",
+      "unitPer1M": "USD / 1 Mio. Tokens",
+      "billingUnit": "Abrechnungseinheit",
+      "unitPerMinute": "USD / min",
+      "unitPerCall": "USD / Aufruf",
+      "searchPlaceholder": "Modelle suchen, z. B. gpt-5",
+      "costIn": "Eingabe",
+      "costOut": "Ausgabe",
+      "exampleCall": "Aufruf → Credits",
+      "exampleCallHint": "{input} Eingabe- + {output} Ausgabe-Tokens",
+      "defaultColumn": "Standard für",
+      "off": "Aus",
+      "notPriced": "Noch nicht berechenbar",
+      "unusable": "Nicht nutzbar",
+      "exampleCredits": "{credits} Credits",
+      "enterPrice": "Preis eingeben",
+      "discard": "Änderungen verwerfen",
+      "saveBarErrors": "{count, plural, one {# Fehler} other {# Fehler}}: {model} ist aktiviert, hat aber keinen Einkaufspreis",
+      "setDefault": "{model} als Standardmodell für {capability} festlegen",
+      "optionalPrice": "optional",
+      "providerCost": "Preis · Anbieter (USD)",
+      "providerCostHint": "Preise vor Aufschlag je Million Tokens, Aufruf oder Minute.",
+      "versionOrder": "Das erste aktive Modell je Funktion ist Standard. Mit Pfeilen sortieren.",
+      "sellInput": "Preis · Eingabe",
+      "sellOutput": "Preis · Ausgabe",
+      "exampleInputUsd": "Eingabe · {tokens} tokens · {price}",
+      "exampleOutputUsd": "Ausgabe · {tokens} tokens · {price}",
+      "exampleTotalUsd": "Σ {price}",
+      "remove": "Entfernen",
+      "removeModel": "Entfernen {model}?",
+      "restoreModel": "Wiederherstellen {model}",
+      "removeHint": "Beim Speichern werden Modell und Preis entfernt. Erneutes Hinzufügen ist möglich.",
+      "editName": "Name · {model}",
+      "editKey": "Schlüssel · {model}",
+      "invalidIdentity": "Gültigen Namen und Schlüssel eingeben. Erlaubte Zeichen · A–Z a–z 0–9 . - _ : /",
+      "embeddingKeyFixed": "Fester Embedding-Schlüssel für vorhandene Indexdaten.",
+      "retirementDate": "Auslaufdatum · {date}",
+      "saveFirst": "Änderungen vor dem Hinzufügen speichern oder verwerfen.",
+      "emptyTitle": "Keine Modelle",
+      "emptyHint": "Vorschlag wählen oder Modell manuell hinzufügen.",
+      "moveUp": "↑ {model}",
+      "moveDown": "↓ {model}",
+      "suggest": "Vorschläge",
+      "suggestTitle": "Vorschläge",
+      "suggestDescription": "Modelle werden in dieser Reihenfolge deaktiviert hinzugefügt. Empfohlene Standards gelten ab der ersten Aktivierung.",
+      "suggestNone": "Alle Vorschläge wurden hinzugefügt.",
+      "suggestUse": "Funktionen",
+      "suggestAdded": "Hinzugefügt",
+      "suggestDefaultFor": "Standard · {capabilities}",
+      "suggestAdd": "{count, plural, =0 {Hinzufügen} one {Hinzufügen (#)} other {Hinzufügen (#)}}",
+      "suggestFailed": "Hinzufügen fehlgeschlagen.",
+      "addModel": "Hinzufügen · Modell",
+      "addTitle": "Hinzufügen · Modell",
+      "addDescription": "Vorschlag wählen oder Modell manuell hinzufügen. Embedding-Modelle nur aus Vorschlägen hinzufügen.",
+      "addId": "Modell ID",
+      "addIdHint": "Feste ID für Abläufe, Nutzung und Preise.",
+      "addName": "Name",
+      "addKey": "Schlüssel · Anbieter",
+      "addKeyHint": "Änderbarer Modellname für die API.",
+      "addCapabilities": "Funktionen",
+      "addSubmit": "Hinzufügen · Modell",
+      "addFailed": "Hinzufügen fehlgeschlagen.",
+      "reload": "Verwerfen und neu laden"
+    },
+    "capabilities": {
+      "chat": "Chat",
+      "imageInput": "Bildeingabe",
+      "fileInput": "Dateieingabe",
+      "imageGenerate": "Bilderzeugung",
+      "imageEdit": "Bildbearbeitung",
+      "speechToText": "Sprache zu Text",
+      "textToSpeech": "Text zu Sprache",
+      "embedding": "Embedding"
+    },
+    "credits": {
+      "title": "KI-Credits",
+      "limit": "Limit",
+      "used": "Verbraucht",
+      "remaining": "Verbleibend"
+    },
+    "workspace": {
+      "enableLabel": "AI Platform verwenden",
+      "enableDescription": "KI-Agenten und KI-Schritte über die KI der Plattform ausführen, bezahlt mit AI-Credits. Kein eigener API-Schlüssel nötig.",
+      "provider": "Anbieter",
+      "creditsDescription": "1 Credit = 0,001 $ KI-Nutzung. Credits gehören dem Workspace-Inhaber und werden von allen seinen Workspaces geteilt. Ohne Credits stoppt die KI.",
+      "models": "Verfügbare Modelle",
+      "capabilities": "Kann",
+      "price": "Preis (Credits)",
+      "defaultHint": "Hervorgehoben: das Standardmodell für diesen Zweck, verwendet wenn ein KI-Agent oder KI-Schritt das Modell auf Standard lässt.",
+      "autoReplyLabel": "Automatische KI-Antwort",
+      "autoReplyDescription": "Alle Agenten dieses Arbeitsbereichs verwenden zuerst AI Platform. Ohne Modellauswahl gilt das Standard-Chatmodell."
+    },
+    "errors": {
+      "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+      "notConfigured": "AI Platform ist nicht konfiguriert.",
+      "credentialUnreadable": "Der gespeicherte Schlüssel kann nicht gelesen werden. Speichern Sie ihn erneut.",
+      "callReplayed": "Diese KI-Anfrage wurde bereits verarbeitet.",
+      "platformBusy": "Die KI-Plattform ist ausgelastet. Bitte versuche es gleich noch einmal.",
+      "requestTooLarge": "Diese Anfrage überschreitet die Modellgrenzen.",
+      "creditsExhausted": "Keine KI-Credits mehr.",
+      "capabilityUnavailable": "Der aktive Anbieter bietet dies nicht an.",
+      "modelNotInCatalog": "Ein Modell oder seine Preisart ist für diesen Anbieter ungültig.",
+      "noChatModel": "Aktivieren Sie mindestens ein Chat-Modell, bevor Sie diesen Anbieter verwenden.",
+      "keyNotFound": "Speichern Sie zuerst einen API-Schlüssel für diesen Anbieter.",
+      "tenantNotFound": "Tenant nicht gefunden.",
+      "modelInUse": "Modell deaktivieren, Standards löschen und vor dem Entfernen speichern.",
+      "configurationChanged": "Konfiguration geändert. Bitte neu laden und erneut versuchen."
+    },
+    "usage": {
+      "from": "Von",
+      "to": "Bis",
+      "workspaceId": "Workspace-ID",
+      "empty": "Keine Nutzung in diesem Zeitraum.",
+      "day": "Tag",
+      "account": "Konto",
+      "workspace": "Workspace",
+      "calls": "Aufrufe",
+      "inputTokens": "Eingabe-Tokens",
+      "outputTokens": "Ausgabe-Tokens",
+      "cost": "Kosten (USD)",
+      "credits": "Credits",
+      "deletedAccount": "Gelöschtes Konto",
+      "deletedWorkspace": "Gelöschter Workspace",
+      "loadMore": "Mehr laden",
+      "provider": "Anbieter",
+      "allProviders": "Alle Anbieter",
+      "apply": "Anwenden",
+      "clearFilters": "Filter zurücksetzen",
+      "range7": "7 Tage",
+      "range30": "30 Tage",
+      "range90": "90 Tage",
+      "rangeCustom": "Benutzerdefiniert",
+      "rangeLabel": "Zeitraum",
+      "utcNote": "{from} – {to}, Tage in UTC",
+      "margin": "Marge (USD)",
+      "kpi": {
+        "calls": "Aufrufe",
+        "tokens": "Tokens",
+        "tokensHint": "{input} Eingabe / {output} Ausgabe",
+        "cost": "Einkaufspreis",
+        "credits": "Abgerechnete Credits",
+        "margin": "Bruttomarge"
+      }
+    },
+    "flow": {
+      "defaultModel": "Standard",
+      "defaultModelNamed": "Standard ({model})",
+      "tokenPrice": "{input} / {output} Credits pro 1 Mio. Tokens (Eingabe / Ausgabe)",
+      "embeddingPrice": "{input} Credits pro 1 Mio. Tokens",
+      "perMinutePrice": "{price} Credits / min",
+      "perCallPrice": "{price} Credits pro Aufruf",
+      "modelDescription": "Standard nutzt das Modell, das deine Plattform dafür gewählt hat. Preise in AI-Credits (1 Credit = 0,001 $).",
+      "warnings": {
+        "workspaceDisabled": "AI Platform ist für diesen Workspace ausgeschaltet. Dieser Schritt schlägt fehl.",
+        "notAvailable": "AI Platform ist für diesen Workspace nicht verfügbar. Dieser Schritt schlägt fehl.",
+        "capabilityUnavailable": "Der aktuelle KI-Anbieter kann das nicht. Dieser Schritt schlägt fehl, ohne Credits abzubuchen.",
+        "modelNotEnabled": "Das gewählte Modell ist nicht mehr aktiviert. Das Standardmodell wird verwendet."
+      },
+      "imageSize": {
+        "square": "Quadratisch (1:1)",
+        "landscape": "Querformat (3:2)",
+        "portrait": "Hochformat (2:3)",
+        "description": "Gilt für den KI-Anbieter, den die Plattform gerade nutzt."
+      }
+    },
+    "agent": {
+      "use": "AI Platform verwenden",
+      "description": "Zuerst mit der KI der Plattform antworten, bezahlt mit den AI-Credits des Inhabers. Sind die Credits aufgebraucht oder ist AI Platform aus, nutzt der Agent das nächste Modell unten.",
+      "warnings": {
+        "workspaceDisabled": "AI Platform ist für diesen Workspace ausgeschaltet. Der Agent überspringt sie und nutzt das nächste Modell.",
+        "notAvailable": "AI Platform ist für diesen Workspace nicht verfügbar. Der Agent überspringt sie und nutzt das nächste Modell.",
+        "capabilityUnavailable": "Der aktuelle KI-Anbieter kann nicht chatten. Der Agent überspringt ihn und nutzt das nächste Modell.",
+        "modelNotEnabled": "Das gewählte Modell ist nicht mehr aktiviert. Das Standardmodell wird verwendet."
+      }
+    },
+    "header": {
+      "scopePlatform": "ChatbotX",
+      "scopeReseller": "Reseller",
+      "scopeResellerNamed": "Reseller: {name}",
+      "runningProvider": "Aktiv: {provider}",
+      "noRunningProvider": "Kein aktiver Anbieter"
+    },
+    "deactivateDialog": {
+      "title": "{provider} deaktivieren?",
+      "description": "Neue AI Platform-Anfragen sind erst wieder verfügbar, wenn ein Anbieter aktiviert wird. Der gespeicherte Schlüssel, die Modelle und Preise bleiben erhalten."
+    },
+    "switchDialog": {
+      "title": "Zu {provider} wechseln?",
+      "description": "Workspaces auf AI Platform wechseln sofort von {from} zu {to}.",
+      "descriptionFirst": "Workspaces auf AI Platform nutzen sofort {provider}.",
+      "filesWarning": "Mit dem aktuellen Anbieter eingebettete KI-Dateien müssen neu verarbeitet werden. Das verbraucht die KI-Credits Ihrer Kunden.",
+      "confirm": "Zu {provider} wechseln"
+    },
+    "summary": {
+      "runningProvider": "Aktiver Anbieter",
+      "keySavedOn": "Schlüssel gespeichert am {date}",
+      "markup": "Aufschlag",
+      "enabledModels": "Aktivierte Modelle",
+      "enabledOf": "von {total} beim aktiven Anbieter",
+      "needsAttention": "Handlungsbedarf",
+      "allGood": "Alles ist eingerichtet",
+      "typeCount": "{type} {count}",
+      "modelCount": "{count, plural, one {# Modell} other {# Modelle}}",
+      "missingPriceHint": "Aktiviert, aber ohne Einkaufspreis",
+      "noRunningHint": "Kein Anbieter aktiv",
+      "noChatHint": "Der aktive Anbieter hat kein Chat-Modell",
+      "markupExample": "{cost} Einkauf → {credits} Credits"
+    },
+    "rules": {
+      "title": "Preisregeln",
+      "noPriceNoUse": "Ein Modell ohne Einkaufspreis ist nicht nutzbar und gilt nie als kostenlos.",
+      "needChat": "Mindestens ein Chat-Modell muss aktiviert sein.",
+      "cachedTokens": "Gecachte Tokens werden zum Eingabepreis berechnet.",
+      "costOnly": "Admins geben nur den Einkaufspreis ein (umrandete Felder). Verkaufspreis und Credits werden berechnet."
+    },
+    "priceSuggestions": {
+      "trigger": "Preise abrufen",
+      "title": "Preis · Anbieter",
+      "description": "Preise auswählen und Modelle speichern.",
+      "loadFailed": "Abruf fehlgeschlagen. Preise unverändert. Erneut versuchen.",
+      "loading": "Preise abrufen…",
+      "source": "Quelle · {name}",
+      "officialPricing": "Offizielle Preise",
+      "fetchedAt": "Abgerufen {date}",
+      "select": "Anwenden",
+      "currentPrice": "Aktuell (USD)",
+      "suggestedPrice": "Anbieter (USD)",
+      "selectModel": "Anwenden · {model}",
+      "missing": "Preis fehlt",
+      "changed": "Abweichend",
+      "same": "Unverändert",
+      "unavailable": "—",
+      "tiered": "Basistarif. Kontextstufen vor Übernahme prüfen.",
+      "tokenPrice": "{input} / {output} · 1M tokens",
+      "embeddingPrice": "{input} / 1M tokens · Eingabe",
+      "longContext": "Über 272K Eingabe → Eingabe ×2, Ausgabe ×1.5",
+      "flash": "Gemini 3.6 Flash SKU · Modell und Preis prüfen. USD / 1M ≤ 2026-12-31: 0.75 / 3.75 → 1.50 / 7.50.",
+      "peak": "USD / 1M (Lesen / Eingabe / Ausgabe) 0.003 / 0.15 / 0.60. Werktags außer chinesischen Feiertagen 01–04, 06–10 UTC ×2.",
+      "cache": "Lesen ×0.1, Schreiben 5 min ×1.25, 1 h ×2.",
+      "minutePrice": "{price} / min (Schätzung)",
+      "embeddingUsage": "Für bezahlte Aufrufe fehlt die Anzahl der Embedding-Tokens.",
+      "imageUsage": "Bildausgabe nicht separat messbar. Festpreis pro Aufruf für feste Größe und Anzahl bestätigen.",
+      "wrongUnit": "Abrechnungseinheit nicht unterstützt.",
+      "modelReview": "Modell und Preis prüfen.",
+      "callPrice": "{price} / Aufruf",
+      "apply": "Anwenden ({count})",
+      "manual": "Preis / Aufruf",
+      "manualHint": "Festpreis pro Aufruf separat eingeben. Der Anbieter nutzt die obigen Einheiten.",
+      "rates": {
+        "input": "Eingabe · {price} / 1M tokens",
+        "output": "Ausgabe · {price} / 1M tokens",
+        "imageInput": "Bild · Eingabe · {price} / 1M tokens",
+        "imageOutput": "Bild · Ausgabe · {price} / 1M tokens",
+        "textInput": "Text · Eingabe · {price} / 1M tokens",
+        "textOutput": "Text · Ausgabe · {price} / 1M tokens",
+        "audioInput": "Audio · Eingabe · {price} / 1M tokens",
+        "audioOutput": "Audio · Ausgabe · {price} / 1M tokens",
+        "perMinute": "Schätzung · {price} / min",
+        "per1MCharacters": "{price} / 1M Zeichen"
+      },
+      "tokenOrder": "Eingabe / Ausgabe",
+      "sharedInputHint": "Bei Tokenpreisen gilt der Bild- bzw. Audiotarif auch für Texteingaben. Ausgaben werden separat berechnet."
+    }
+  },
   "botPauseDuration": {
     "label": "Bot pausieren für",
     "presets": {
@@ -17869,5 +19316,138 @@
     "pausedIndefinitely": "Bot unbefristet pausiert",
     "pause": "Bot pausieren",
     "invalidAmount": "Gib eine ganze Zahl ab 1 ein, insgesamt höchstens 365 Tage."
+  },
+  "channelHealth": {
+    "tab": "Integrationsinfo",
+    "open": "Integrationsinfo",
+    "title": "Integrationsinfo",
+    "description": "Konto-, Token- und Webhook-Status, wie ihn der Kanal meldet.",
+    "refresh": "Infos aktualisieren",
+    "refreshing": "Wird aktualisiert…",
+    "refreshed": "Kanalinfos aktualisiert",
+    "refreshFailed": "Kanalinfos konnten nicht aktualisiert werden",
+    "refreshHint": "Liest das Konto erneut vom Kanal und aktualisiert den Namen. Das Zugriffstoken bleibt unverändert.",
+    "loadFailed": "Kanalstatus konnte nicht geladen werden",
+    "checkedAt": "Aktualisiert {time}",
+    "source": {
+      "live": "Aus der API des Kanals",
+      "database": "Im System gespeichert"
+    },
+    "databaseOnly": "Dieser Kanal bietet keine API zum Auslesen des Kontos, daher werden gespeicherte Daten angezeigt.",
+    "error": {
+      "authorization": "Der Kanal hat das gespeicherte Token abgelehnt. Verbinde den Kanal erneut.",
+      "api": "Der Kanal konnte gerade nicht gelesen werden. Gespeicherte Daten werden angezeigt; versuche es später erneut."
+    },
+    "status": {
+      "ok": "In Ordnung",
+      "warning": "Aufmerksamkeit nötig",
+      "error": "Problem",
+      "unknown": "Unbekannt"
+    },
+    "sections": {
+      "checks": "Prüfungen",
+      "details": "Details"
+    },
+    "account": {
+      "externalId": "ID",
+      "openProfile": "Profil öffnen"
+    },
+    "never": "Läuft nie ab",
+    "tokenValid": "Gültig",
+    "tokenInvalid": "Ungültig",
+    "webhookUrlNotVerifiable": "Für deine eigene App nicht prüfbar. Kommen Nachrichten an, zeigt der Webhook hierher.",
+    "items": {
+      "connection": "Verbindungsstatus",
+      "totalContacts": "Kontakte insgesamt",
+      "token": "Zugriffstoken",
+      "tokenExpiresAt": "Token läuft ab",
+      "dataAccessExpiresAt": "Datenzugriff läuft ab",
+      "scopes": "Erteilte Berechtigungen",
+      "webhook": "Webhook-Abonnement",
+      "webhookUrl": "Webhook-URL",
+      "webhookError": "Letzter Webhook-Fehler",
+      "pendingUpdates": "Ausstehende Updates",
+      "followers": "Follower",
+      "mediaCount": "Beiträge",
+      "category": "Kategorie",
+      "verified": "Verifiziert",
+      "accountType": "Kontotyp",
+      "phoneNumber": "Telefonnummer",
+      "qualityRating": "Qualitätsbewertung",
+      "messagingLimit": "Nachrichtenlimit",
+      "nameStatus": "Status des Anzeigenamens",
+      "chatMode": "Chat-Modus",
+      "provider": "Anbieter",
+      "accountStatus": "Kontostatus",
+      "lastPolledAt": "Letzte Postfachprüfung",
+      "lastPollError": "Letzter Postfachfehler",
+      "connectedAt": "Verbunden am"
+    }
+  },
+  "aiCreditUsage": {
+    "title": "KI-Credits",
+    "balance": "Kontostand",
+    "monthlyBalance": "Monatliche Credits",
+    "lifetimeBalance": "Lifetime-Credits",
+    "balanceLeft": "{remaining} von {limit} übrig",
+    "credits": "KI-Credits",
+    "creditsUsed": "Berechnete Credits im Zeitraum",
+    "calls": "Erfasste KI-Aufrufe",
+    "pending": "Ausstehend",
+    "settled": "Abgerechnet",
+    "failed": "Nicht berechnet",
+    "free": "Kostenlos",
+    "unsettled": "Noch nicht abgerechnet",
+    "quotaHint": "Aktuelle Monthly- und Lifetime-Credits, gemeinsam für Ihre Workspaces. Berichtsfilter ändern dieses Kontingent nicht.",
+    "noQuota": "Kein Credit-Kontingent",
+    "overLimit": "Die Nutzung überschreitet das Kontingent. Der negative Kontostand wird unverändert angezeigt.",
+    "balanceError": "Kontostand konnte nicht geladen werden.",
+    "loadingBalance": "KI-Credits werden geladen…",
+    "loading": "Nutzung wird geladen…",
+    "loadError": "Bericht konnte nicht geladen werden. Prüfen Sie Ihre Berechtigungen und den UTC-Zeitraum und aktualisieren Sie.",
+    "empty": "Keine erfassten KI-Aufrufe entsprechen diesen Filtern.",
+    "pendingOnly": "Alle Aufrufe im Zeitraum stehen noch aus. Die Gebühren sind noch nicht endgültig.",
+    "freeOnly": "Alle erfassten Aufrufe im Zeitraum wurden kostenlos abgerechnet.",
+    "coverage": "Alle Zeiten in UTC. Abgeschlossene Einträge werden 400 Tage aufbewahrt. Der Verlauf vor Einführung des Gebührenjournals kann unvollständig sein; ein Vollständigkeitsdatum ist nicht bestätigt. Altdaten und BYOK-Nutzung werden nicht hinzugefügt.",
+    "semantics": "Ein Aufruf ist ein erfasster Anbieterversuch, keine Nachricht. Abgerechnet bedeutet endgültige Gebühren, nicht den Erfolg der Aufgabe. Eine spätere Abrechnung kann einen früheren Tag ändern.",
+    "noSourceSplit": "Der Eintrag enthält nur die Gesamtgebühr; die Aufteilung auf Monthly/Lifetime je Transaktion ist nicht verfügbar.",
+    "workspace": "Workspace",
+    "unavailableWorkspace": "Workspace nicht mehr zugänglich",
+    "otherWorkspaces": "Weitere Workspaces",
+    "allocation": "Verteilung nach Workspace",
+    "feature": "Funktion",
+    "status": "Gebührenstatus",
+    "chargeType": "Abrechnungsmodus",
+    "freeGrant": "Kostenlose Freigabe",
+    "paidGrant": "Credit-finanzierte Freigabe",
+    "all": "Alle",
+    "from": "Von (UTC)",
+    "to": "Bis (UTC)",
+    "apply": "Anwenden",
+    "reset": "Filter zurücksetzen",
+    "lastDays": "Letzte {days} Tage",
+    "chart": "Credit-Nutzung (UTC)",
+    "byDay": "Nach Tag",
+    "byFeature": "Nach Funktion",
+    "bars": "Balken",
+    "line": "Linie",
+    "history": "Aufrufverlauf",
+    "createdAt": "Erstellt (UTC)",
+    "completedAt": "Abgerechnet (UTC)",
+    "details": "Details",
+    "openDetails": "Aufruf {id} ansehen",
+    "callId": "Aufruf-ID",
+    "notFound": "Dieser Aufruf ist im aktuellen Berechtigungsbereich und mit diesen Filtern nicht verfügbar.",
+    "export": "CSV exportieren",
+    "exporting": "Export läuft…",
+    "exportHint": "CSV enthält alle gefilterten Einträge, maximal 5.000 Zeilen und 31 UTC-Tage. Grenzen Sie größere Berichte ein.",
+    "exportError": "Export nicht möglich. Prüfen Sie die Berechtigungen und begrenzen Sie auf 31 Tage und 5.000 Zeilen.",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "refresh": "Aktualisieren",
+    "advancedFilters": "Erweiterte Filter",
+    "featureHint": "Enthält unterstützte KI-Funktionen. Ohne aufgezeichnete Aufrufe werden keine Daten angezeigt.",
+    "statusHint": "Dies ist der Gebührenstatus, nicht das Aufgabenergebnis. Abgeschlossene Gebühren bedeuten nicht, dass die Aufgabe erfolgreich war.",
+    "reportNotes": "Über diesen Bericht"
   }
 }

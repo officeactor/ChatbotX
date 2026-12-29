@@ -1,4 +1,5 @@
 import type {
+  AdvertisingNetwork,
   HiddenFeature,
   WorkspaceMemberPermissions,
 } from "@chatbotx.io/database/partials"
@@ -17,7 +18,14 @@ const paths = (
     group.items.map((item) => item.url.replace("/space/w1/ads/", "")),
   )
 
-const BUILT = ["overview", "ad-performance", "click-to-message", "leads"]
+const BUILT = [
+  "overview",
+  "ad-performance",
+  "time",
+  "click-to-message",
+  "leads",
+  "tracking-links",
+]
 const SOON = ["campaigns", "creatives", "audiences", "automation-rules"]
 
 describe("buildAdsMenu", () => {
@@ -36,9 +44,16 @@ describe("buildAdsMenu", () => {
         group.items.map((item) => item.url.replace("/space/w1/ads/", "")),
       ),
     ).toEqual([
-      ["overview", "ad-performance", "campaigns", "click-to-message", "leads"],
+      [
+        "overview",
+        "ad-performance",
+        "time",
+        "campaigns",
+        "click-to-message",
+        "leads",
+      ],
       ["creatives", "audiences"],
-      ["conversions", "automation-rules"],
+      ["conversions", "tracking-links", "automation-rules"],
       ["connections"],
     ])
   })
@@ -62,12 +77,14 @@ describe("buildAdsMenu", () => {
     expect(paths(only({ ads: true }))).toEqual([
       "overview",
       "ad-performance",
+      "time",
       "campaigns",
       "click-to-message",
       "leads",
       "creatives",
       "audiences",
       "conversions",
+      "tracking-links",
       "automation-rules",
       "connections",
     ])
@@ -77,14 +94,22 @@ describe("buildAdsMenu", () => {
     expect(paths(only({ analytics: true }))).toEqual([
       "overview",
       "ad-performance",
+      "time",
       "campaigns",
       "leads",
       "creatives",
       "audiences",
       "conversions",
+      "tracking-links",
       "automation-rules",
       "connections",
     ])
+  })
+
+  test("Tracking links are open to a member who may read Ads, and to nobody else", () => {
+    expect(paths(only({ analytics: true }))).toContain("tracking-links")
+    expect(paths(only({ ads: true }))).toContain("tracking-links")
+    expect(paths(NONE)).not.toContain("tracking-links")
   })
 
   test("an absent ads key is false: analytics never grants Click to Message", () => {
@@ -98,7 +123,7 @@ describe("buildAdsMenu", () => {
     expect(paths(only({ flows: true, conversions: true }))).toEqual(["leads"])
   })
 
-  test("hiding ads.meta drops the Meta pages and every announced page, and their groups, but keeps Conversions and Connections", () => {
+  test("hiding ads.meta drops the Meta pages and every announced page, and their groups, but keeps Overview, Ads, Time, Conversions and Connections", () => {
     const menu = buildAdsMenu(
       "w1",
       only({ superAdmin: true }),
@@ -106,11 +131,16 @@ describe("buildAdsMenu", () => {
     )
 
     expect(menu.groups.map((group) => group.labelKey)).toEqual([
+      undefined,
       "ads.nav.groupTracking",
       "ads.nav.groupSettings",
     ])
     expect(paths(only({ superAdmin: true }), ["ads.meta"])).toEqual([
+      "overview",
+      "ad-performance",
+      "time",
       "conversions",
+      "tracking-links",
       "connections",
     ])
   })
@@ -123,12 +153,46 @@ describe("buildAdsMenu", () => {
     expect(visible).toEqual(expect.arrayContaining(BUILT))
   })
 
-  test("Connections needs Meta or Google visible: with both hidden the page would be empty", () => {
+  test("Connections and Overview need one ad network visible: with every network hidden they would be empty", () => {
     expect(paths(only({ ads: true }), ["ads.google"])).toContain("connections")
     expect(paths(only({ ads: true }), ["ads.meta"])).toContain("connections")
+    // A TikTok-only tenant still reaches Overview and Connections.
     expect(
       paths(only({ superAdmin: true }), ["ads.meta", "ads.google"]),
-    ).toEqual([])
+    ).toEqual(
+      expect.arrayContaining(["overview", "connections", "tracking-links"]),
+    )
+    // Tracking links count Zalo, LINE and Telegram: they need no ad network.
+    expect(
+      paths(only({ superAdmin: true }), [
+        "ads.meta",
+        "ads.google",
+        "ads.tiktok",
+      ]),
+    ).toEqual(["tracking-links"])
+  })
+
+  test("a hidden network the workspace still has a connection of keeps its management pages, nothing else", () => {
+    const menuPaths = (
+      hidden: HiddenFeature[],
+      connected: AdvertisingNetwork[],
+    ) =>
+      buildAdsMenu(
+        "w1",
+        only({ superAdmin: true }),
+        new Set(hidden),
+        new Set(connected),
+      )
+        .groups.flatMap((group) => group.items)
+        .map((item) => item.url.replace("/space/w1/ads/", ""))
+    expect(menuPaths(["ads"], ["meta"])).toEqual([
+      "click-to-message",
+      "connections",
+    ])
+    expect(menuPaths(["ads"], [])).toEqual([])
+    expect(
+      menuPaths(["ads.meta", "ads.google", "ads.tiktok"], ["google"]),
+    ).toEqual(["tracking-links", "connections"])
   })
 
   test("hiding ads removes the whole menu", () => {

@@ -36,6 +36,8 @@ export const integrationTypes = z.enum([
   "telegram",
   "voice",
   "tiktok",
+  "tiktokAds",
+  "tiktokPersonal",
   "webchat",
   "whatsapp",
   "zalo",

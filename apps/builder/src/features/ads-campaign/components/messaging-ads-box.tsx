@@ -24,15 +24,19 @@ import { mapWithConcurrency } from "@chatbotx.io/utils"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   AlertTriangleIcon,
+  HandshakeIcon,
   Loader2Icon,
   PlusIcon,
   UnplugIcon,
 } from "lucide-react"
 import { useTranslations } from "next-intl"
+import { useAction } from "next-safe-action/hooks"
 import { useMemo, useState } from "react"
+import { toast } from "sonner"
 import { DisconnectIntegrationDialog } from "@/features/common/components/disconnect-integration-dialog"
 import { client } from "@/lib/orpc/orpc"
 import { orpc } from "@/lib/orpc/query"
+import { connectPartnershipAdsAction } from "../actions/connect.action"
 import { useMessagingAdsConnection } from "../hooks/use-messaging-ads-connection"
 import { MESSAGING_ADS_TOOL_CHANNEL_LABEL_KEY } from "../lib/tool-channels"
 import type { MessagingAdInsightResource } from "../schema/resource"
@@ -40,6 +44,7 @@ import type { MessagingAdsInsightsDatePreset } from "../schema/wizard"
 import { CampaignListTable } from "./campaign-list-table"
 import { CreateAdWizardDialog } from "./create-ad-wizard/create-ad-wizard-dialog"
 import type { WizardMessagingAdChannel } from "./create-ad-wizard/wizard-form-schema"
+import { PartnershipAdDialog } from "./partnership-ad-dialog"
 
 const INSIGHTS_DATE_PRESETS: MessagingAdsInsightsDatePreset[] = [
   "maximum",
@@ -145,6 +150,18 @@ export function MessagingAdsBox({
 }: Props) {
   const t = useTranslations()
   const [wizardOpen, setWizardOpen] = useState(false)
+  const [partnershipOpen, setPartnershipOpen] = useState(false)
+  const { execute: reconnectPartnership, isPending: isReconnecting } =
+    useAction(
+      connectPartnershipAdsAction.bind(null, workspaceId, integrationId),
+      {
+        onError: ({ error }) => {
+          if (error.serverError) {
+            toast.error(error.serverError)
+          }
+        },
+      },
+    )
   const [disconnectOpen, setDisconnectOpen] = useState(false)
   const [datePreset, setDatePreset] = useState<MessagingAdsInsightsDatePreset>(
     DEFAULT_INSIGHTS_DATE_PRESET,
@@ -251,12 +268,13 @@ export function MessagingAdsBox({
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <CardTitle>{t(labelKeys.title)}</CardTitle>
             <CardDescription>{t(labelKeys.description)}</CardDescription>
           </div>
           {hasConnection && (
-            <div className="flex items-center gap-2">
+            // Wraps on phones: the three buttons are wider than a 375 px screen.
+            <div className="flex flex-wrap items-center gap-2">
               {isLoading && (
                 <Loader2Icon
                   aria-label={t("actions.loading")}
@@ -274,11 +292,24 @@ export function MessagingAdsBox({
                   {t("adsCampaign.createCta")}
                 </Button>
               )}
+              {initialConnectionState.connected && channel === "instagram" && (
+                <Button
+                  onClick={() => setPartnershipOpen(true)}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
+                  <HandshakeIcon className="size-4" />
+                  {t("adsCampaign.partnership.cta")}
+                </Button>
+              )}
+              {/* Outline, red text only: a solid red button out-shouted Create ad; the confirm dialog guards it. */}
               <Button
+                className="text-destructive hover:text-destructive"
                 onClick={() => setDisconnectOpen(true)}
                 size="sm"
                 type="button"
-                variant="destructive"
+                variant="outline"
               >
                 <UnplugIcon className="size-4" />
                 {t("actions.disconnect")}
@@ -375,11 +406,26 @@ export function MessagingAdsBox({
             insightsByAdId={insights.data?.byAdId}
             insightsLoading={insights.isLoading}
             onChanged={invalidateList}
+            onReconnectPartnership={
+              channel === "instagram" ? () => reconnectPartnership() : undefined
+            }
             rows={list.data?.data ?? []}
             workspaceId={workspaceId}
           />
         )}
       </CardContent>
+
+      {initialConnectionState.connected && channel === "instagram" && (
+        <PartnershipAdDialog
+          integrationId={integrationId}
+          isReconnecting={isReconnecting}
+          onCreated={invalidateList}
+          onOpenChange={setPartnershipOpen}
+          onReconnect={() => reconnectPartnership()}
+          open={partnershipOpen}
+          workspaceId={workspaceId}
+        />
+      )}
 
       {initialConnectionState.connected && (
         <CreateAdWizardDialog

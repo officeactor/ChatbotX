@@ -17,7 +17,7 @@ import {
   contactSearchWords,
   normalizeContactSearchKeyword,
 } from "../../contact-search-expressions"
-import { operatorTypes } from "../../partials"
+import { operatorTypes, profileSnapshotFilterChannels } from "../../partials"
 import { isContactActivityFilterField } from "../../partials/contact-activity"
 import { relationsFilterToSQL } from "../../relations-filter"
 import {
@@ -158,6 +158,7 @@ import {
   tiktokAdConversationPredicate,
 } from "../ad-referral"
 import { googleClickPredicate } from "../google-click"
+import { buildClickedAdSelectorWhere } from "./clicked-ad"
 
 const hasWhereParts = (where: ContactWhere): boolean =>
   Object.keys(where).length > 0
@@ -354,12 +355,13 @@ export const buildSmartKeywordWhere = (
   // keyword and render a fully unfiltered list.
   //
   // A multi-word keyword ("Nguyen Van") often spans firstName and lastName, so
-  // every word must match one of the two columns, in any order.
+  // every word must match one of the name columns, in any order.
   const namesWhere: ContactWhere = {
     RAW: (table: RawTable): SQL =>
       contactNamesMatch(
         table.firstName,
         table.lastName,
+        table.displayName,
         contactSearchWords(searchKeyword),
       ),
   }
@@ -622,6 +624,7 @@ function buildConditionWhere(
         contactInboxModel.followsBusiness,
         operator,
         value,
+        profileSnapshotFilterChannels.followsBusinessOnInstagram,
       )
 
     case "businessFollowsUserOnInstagram":
@@ -629,6 +632,7 @@ function buildConditionWhere(
         contactInboxModel.businessFollowsContact,
         operator,
         value,
+        profileSnapshotFilterChannels.businessFollowsUserOnInstagram,
       )
 
     case "verifiedAccountOnInstagram":
@@ -636,6 +640,7 @@ function buildConditionWhere(
         contactInboxModel.accountVerified,
         operator,
         value,
+        profileSnapshotFilterChannels.verifiedAccountOnInstagram,
       )
 
     case "followerCountOnInstagram":
@@ -643,6 +648,7 @@ function buildConditionWhere(
         contactInboxModel.followerCount,
         operator,
         value,
+        profileSnapshotFilterChannels.followerCountOnInstagram,
       )
 
     case "commentedOnPost":
@@ -716,6 +722,13 @@ function buildConditionWhere(
         operator,
         value,
       )
+
+    // With an exact `adClick` selector, the clicks of one ad of one network;
+    // without one, the saved numeric ad ids of the activity store.
+    case "clickedAd":
+      return condition.adClick === undefined
+        ? buildContactActivityWhere(field, operator, value, context.workspaceId)
+        : buildClickedAdSelectorWhere(condition.adClick, context.workspaceId)
 
     case "ctwaRetarget": {
       const segment = condition.segment

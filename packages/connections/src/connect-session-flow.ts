@@ -1,7 +1,3 @@
-import {
-  type RecordConnectionAuthorizationInput,
-  userService,
-} from "@chatbotx.io/business"
 import { connectLinkService } from "@chatbotx.io/business/connect-link"
 import {
   type ConnectSessionActor,
@@ -12,7 +8,6 @@ import {
   authExpiresAtOf,
   type ConnectionQuotaConsumption,
   connectionStateService,
-  isActiveConnectionStatus,
   resolveForeignKey,
   resolveOwnerId,
   saveOrInsertSatellite,
@@ -32,9 +27,14 @@ import {
   notFoundException,
   toPublicErrorMessage,
 } from "@chatbotx.io/business/errors"
+import {
+  type RecordConnectionAuthorizationInput,
+  userService,
+} from "@chatbotx.io/business/user"
 import type { WorkspaceQuotaConsumption } from "@chatbotx.io/business/workspace"
 import { type DatabaseClient, db } from "@chatbotx.io/database/client"
 import type {
+  ConnectSessionErrorCode,
   ConnectSessionPurpose,
   IntegrationType,
 } from "@chatbotx.io/database/partials"
@@ -57,9 +57,12 @@ import type {
 import { createId } from "@chatbotx.io/utils"
 import { connectFailureCauseOf } from "@chatbotx.io/utils/connection"
 import { failSession } from "./connect-targets"
+import { activeConnectionScope } from "./connected-where"
 import {
   encryptedAuthorizationSchema,
+  guardAuthWrite,
   providerFailureStatus,
+  requestAdSyncDiscoveryAfterConnect,
   resolveAdapter,
   subscribeWebhookBestEffort,
   toConnectionProviderError,
@@ -119,6 +122,29 @@ const KEEP_ROW_GLOBALLY_UNIQUE_PROVIDERS: ReadonlySet<string> = new Set([
   "whatsapp",
   "line",
 ])
+
+/**
+ * `keep_row` channels leave their satellite row behind on disconnect, and its
+ * identity column is unique across ALL workspaces. A connection in ANOTHER
+ * workspace that is still in use (active, needs_reauth or paused) owns the
+ * target: offering it would end in a unique violation reported as
+ * "duplicated". A `disconnected` one does not: the connect releases its
+ * leftover satellite (`releaseIdentityHeldByDisconnected`), so the account
+ * can move to this workspace.
+ */
+const findSourceIdsHeldByOtherWorkspace = (
+  connections: ConnectionModel[],
+  workspaceId: string,
+): Set<string> =>
+  new Set(
+    connections
+      .filter(
+        (connection) =>
+          connection.workspaceId !== workspaceId &&
+          connection.status !== "disconnected",
+      )
+      .map((connection) => connection.sourceId),
+  )
 
 export const actorRefOf = (actor: ConnectSessionActor): ConnectSessionActor =>
   isUserActor(actor)
@@ -410,7 +436,21 @@ export const listAndAttachCandidates = async (
     connectSessionErrorCode: hasNoCandidates ? "no_candidates" : null,
   })
 
-  if (hasNoCandidates) {
+  return await attachCandidates(session, candidates)
+}
+
+/**
+ * Turns already-listed candidates into the session's `awaiting_selection`
+ * targets and stores the selectable ones encrypted. The single attach path:
+ * `listAndAttachCandidates` reaches it after calling the provider, and a
+ * caller that built the candidates itself (a pasted System User token) calls
+ * it directly.
+ */
+export const attachCandidates = async (
+  session: ConnectSessionModel,
+  candidates: ConnectionCandidate[],
+): Promise<ConnectSessionModel> => {
+  if (candidates.length === 0) {
     await failSession(session, "no_candidates")
     throw connectionNoCandidatesException()
   }
@@ -429,6 +469,14 @@ export const listAndAttachCandidates = async (
       existingBySourceId.set(existing.sourceId, existing)
     }
   }
+  const heldByOtherWorkspaceSourceIds = KEEP_ROW_GLOBALLY_UNIQUE_PROVIDERS.has(
+    session.provider,
+  )
+    ? findSourceIdsHeldByOtherWorkspace(
+        existingConnections,
+        session.workspaceId,
+      )
+    : new Set<string>()
 
   // `instagram` (native login) and `instagramFacebook` (linked via Facebook)
   // share one physical `IntegrationInstagram.igId` identity column but are
@@ -473,21 +521,22 @@ export const listAndAttachCandidates = async (
     const crossProviderWorkspaceId = crossProviderWorkspaceByIgId.get(
       candidate.sourceId,
     )
-    // `keep_row` channels leave their satellite row behind on disconnect, and
-    // its identity column is unique across ALL workspaces. A disconnected
-    // connection in ANOTHER workspace therefore still owns the target: offering
-    // it would end in a unique violation reported as "duplicated".
-    const heldByOtherWorkspaceSatellite =
-      existing !== undefined &&
-      existing.workspaceId !== session.workspaceId &&
-      KEEP_ROW_GLOBALLY_UNIQUE_PROVIDERS.has(session.provider)
+    const heldByOtherWorkspaceSatellite = heldByOtherWorkspaceSourceIds.has(
+      candidate.sourceId,
+    )
+    const activeExisting = activeConnectionScope(existing, session.workspaceId)
+      ? existing
+      : undefined
     if (
-      (existing && isActiveConnectionStatus(existing.status)) ||
+      activeExisting ||
       heldByOtherWorkspaceSatellite ||
       crossProviderWorkspaceId
     ) {
+      // The first row is this workspace's own disconnected one when another
+      // workspace holds the account: report where the account is held.
       const connectedWorkspaceId =
-        existing?.workspaceId ?? crossProviderWorkspaceId
+        activeExisting?.workspaceId ??
+        (heldByOtherWorkspaceSatellite ? undefined : crossProviderWorkspaceId)
       const scope: "this_workspace" | "other_workspace" =
         connectedWorkspaceId === session.workspaceId
           ? "this_workspace"
@@ -535,6 +584,23 @@ export const listAndAttachCandidates = async (
     encryptedAuth,
     targets,
   })
+}
+
+/**
+ * How a failed reconnect commit ends its session. A link revoked or rebound
+ * while the browser round trip ran is an expected end for a link, and a pasted
+ * token the login may not replace is a refusal; neither is an internal failure.
+ */
+const reconnectFailureCode = (err: unknown): ConnectSessionErrorCode => {
+  if (!(err instanceof ChatbotXException)) {
+    return "internal_error"
+  }
+  if (err.code === "connectLinkUnavailable") {
+    return "expired"
+  }
+  return err.code === "connectionManualTokenUpdateRequired"
+    ? "provider_denied"
+    : "internal_error"
 }
 
 /**
@@ -659,6 +725,16 @@ const completeReconnect = async (input: {
         },
         async () =>
           await db.transaction(async (tx) => {
+            // Checked here, with the satellite row locked, not only when the
+            // reconnect started: the session may have been opened before the
+            // Page was converted to a pasted token.
+            await guardAuthWrite({
+              adapter,
+              connection,
+              workspaceId: connection.workspaceId,
+              incoming: reconnectAuth,
+              tx,
+            })
             const integrationId = await saveOrInsertSatellite({
               tx,
               workspaceId: connection.workspaceId,
@@ -729,15 +805,10 @@ const completeReconnect = async (input: {
       connection: updatedConnection,
       ownerId,
     })
+    await requestAdSyncDiscoveryAfterConnect(updatedConnection)
     return updatedSession
   } catch (err) {
-    // Revoked, expired or rebound while the browser round trip ran: an
-    // expected end for a link, not an internal failure.
-    const linkGone =
-      err instanceof ChatbotXException && err.code === "connectLinkUnavailable"
-    await failSession(session, linkGone ? "expired" : "internal_error", [
-      "authorized",
-    ])
+    await failSession(session, reconnectFailureCode(err), ["authorized"])
     throw err
   }
 }

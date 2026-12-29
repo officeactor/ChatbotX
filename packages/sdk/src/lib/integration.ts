@@ -1,4 +1,5 @@
 import type { MetadataPayload } from "@chatbotx.io/flow-config"
+import type { RateUsage } from "@chatbotx.io/utils/meta-usage"
 import type { SendFrom } from "@chatbotx.io/utils/send-from"
 import type { AuthValue, Oauth2AuthValue } from "./auth"
 import type { ConnectionProvider } from "./connection"
@@ -145,6 +146,13 @@ export type OutgoingSendResult = {
   }
   /** Number of discrete channel messages accepted by the provider. */
   sentCount: number
+  /**
+   * The worst budget reading over the provider calls of this send, read from
+   * the response headers. Only channels that report one set it (Messenger,
+   * Instagram); omitted when no response carried a reading. A failed send
+   * carries its reading on `ChannelError.rateUsage`.
+   */
+  rateUsage?: RateUsage
 }
 
 export type MessageHandlers<
@@ -824,11 +832,14 @@ export class Integration<
   /**
    * Run a top-level integration action (e.g. Google Sheets `insertRow`) with
    * the same auth-refresh handling as {@link runChannelHandler}. If `props.ctx`
-   * is absent the call is forwarded as-is.
+   * is absent the call is forwarded as-is. `replayOnAuthFailure: false` keeps
+   * the proactive refresh but never sends the call a second time after an
+   * `AuthException` (a non-idempotent write): the exception is rethrown.
    */
   async runAction<ActionName extends keyof T["actions"]>(
     actionName: ActionName,
     props: Parameters<Exclude<T["actions"][ActionName], undefined>>[0],
+    options?: { replayOnAuthFailure?: boolean },
   ): Promise<ReturnType<Exclude<T["actions"][ActionName], undefined>>> {
     const action = this.actions?.[actionName]
     if (!action) {
@@ -837,6 +848,7 @@ export class Integration<
     return (await this.invokeWithRefresh(
       action as (input: unknown) => Promise<unknown>,
       props,
+      options?.replayOnAuthFailure ?? true,
     )) as ReturnType<Exclude<T["actions"][ActionName], undefined>>
   }
 
@@ -905,6 +917,7 @@ export class Integration<
   private async invokeWithRefresh(
     handler: (input: unknown) => Promise<unknown>,
     props: unknown,
+    replayOnAuthFailure = true,
   ): Promise<unknown> {
     const initialCtx = (props as { ctx?: Context<AuthValue> } | undefined)?.ctx
     if (!initialCtx?.auth) {
@@ -919,7 +932,11 @@ export class Integration<
     try {
       return await handler({ ...(props as object), ctx })
     } catch (error) {
-      if (error instanceof AuthException && this.props.refreshAuth) {
+      if (
+        replayOnAuthFailure &&
+        error instanceof AuthException &&
+        this.props.refreshAuth
+      ) {
         ctx = await this.refreshAndPersist(ctx, { force: true })
         // Without this line a token the provider rejected and the refresh that
         // recovered it leave no trace, so operators cannot tell a self-healed

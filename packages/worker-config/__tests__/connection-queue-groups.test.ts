@@ -147,11 +147,14 @@ describe("getRedisConnection queue-group routing", () => {
       marketingMessage: "bulk",
       template: "bulk",
       contactInfoCapture: "bulk",
+      adsAttribution: "bulk",
+      adsSync: "bulk",
       postPublish: "bulk",
       channelPostExport: "bulk",
       temporaryFileDelivery: "bulk",
       postStudio: "bulk",
       mediaNormalize: "bulk",
+      webhookDelivery: "bulk",
     })
   })
 })

@@ -21,6 +21,7 @@ import {
   type VideoModelCapability,
 } from "@chatbotx.io/utils/video-models"
 import { postStudioActionByMediaKind } from "@chatbotx.io/worker-config"
+import { mediaActionOf } from "../ai-media-job/media-action"
 import { publishDestinationService } from "../publish-destination/service"
 import {
   type PostAiResolved,
@@ -37,6 +38,7 @@ export type PostAiPageProfileState = PageProfileStatus
 
 /** The AI one task uses right now (`null` when nothing connected can do it). */
 export type PostAiInUse = {
+  creditsPerCall?: number
   integrationId: string
   model: string
   /** True when the AI the seller chose is gone and the default replaced it. */
@@ -191,6 +193,9 @@ const aiVideoStatusOf = (props: {
 const inUseOf = (resolved: PostAiResolved | null): PostAiInUse =>
   resolved
     ? {
+        ...(resolved.platformModel?.creditPrice.type === "perCall"
+          ? { creditsPerCall: resolved.platformModel.creditPrice.perCall }
+          : {}),
         integrationId: resolved.choice.integrationId,
         model: resolved.choice.model,
         replaced: Boolean(resolved.replaced),
@@ -230,7 +235,7 @@ class SocialPostAiStatusService {
         perDay: statusLimits.aiVideosPerDay,
       }),
       canDrawImages: hasImageHandler && inUse.image !== null,
-      canMakeVideo: Boolean(postStudioActionByMediaKind.video),
+      canMakeVideo: mediaActionOf("video") !== undefined,
       canSearchWeb: inUse.search !== null,
       canSpeak: inUse.voice !== null,
       canWrite: inUse.write !== null,

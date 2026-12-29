@@ -40,16 +40,17 @@ import {
   limitReachedFor,
   notFoundException,
 } from "../errors"
-import { projectIntegrationSms } from "../integration-sms/resource"
 import { projectIntegrationSmtp } from "../integration-smtp/resource"
 import { logger } from "../logger"
 import { quotaEnforcementService } from "../quota-enforcement/service"
 import { type IdLabel, selectLabelsByIds } from "../select-labels-by-ids"
 import { workspaceUsageService } from "../workspace-usage/service"
+import { projectIntegrationSecrets } from "./project-integration-secrets"
 import type {
   AnalyticsFilterOption,
   ListAllConnectedInboxesRequest,
   ListAllConnectedInboxesResponse,
+  ListInboxContactCountsResponse,
   ListInboxesRequest,
   ListInboxesResponse,
 } from "./schema"
@@ -89,6 +90,7 @@ class InboxService extends BaseService {
     integrationZalo: true,
     integrationLine: true,
     integrationZaloPersonal: true,
+    integrationTiktokPersonal: true,
     integrationTelegram: true,
     integrationSmtp: true,
     integrationTiktok: true,
@@ -99,7 +101,7 @@ class InboxService extends BaseService {
   /**
    * `withIntegrations` plus the SMS number's Messaging Service row, which holds
    * the encrypted Twilio Auth Token. Only workspace teardown needs it; the
-   * result must never reach a client (use `withIntegrations` + `projectIntegrationSms`).
+   * result must never reach a client (use `withIntegrations` + `projectIntegrationSecrets`).
    */
   static readonly withIntegrationsAndSmsService = {
     ...InboxService.withIntegrations,
@@ -141,7 +143,7 @@ class InboxService extends BaseService {
     const pageCount = Math.ceil(totalRows / limit)
 
     return {
-      data: projectIntegrationSms(projectIntegrationSmtp(data)),
+      data: projectIntegrationSecrets(projectIntegrationSmtp(data)),
       pageCount,
     }
   }
@@ -162,7 +164,16 @@ class InboxService extends BaseService {
       with: InboxService.integrationsWith(input.includes),
     })
 
-    return { data: projectIntegrationSms(projectIntegrationSmtp(data)) }
+    return { data: projectIntegrationSecrets(projectIntegrationSmtp(data)) }
+  }
+
+  /** Contact total per inbox of the workspace (inboxes with none are left out). */
+  async listContactCounts(
+    workspaceId: string,
+  ): Promise<ListInboxContactCountsResponse> {
+    return {
+      data: await inboxRepository.listContactCountsByWorkspace(workspaceId),
+    }
   }
 
   /**

@@ -2,7 +2,7 @@ import type {
   AssistantMessage,
   AssistantProposalInput,
   AssistantTools,
-} from "@chatbotx.io/business"
+} from "@chatbotx.io/business/social-post-ai/assistant"
 import { generateText, type LanguageModel, stepCountIs, tool } from "ai"
 import { z } from "zod"
 import { textOfAnswer } from "../post-writer"
@@ -67,7 +67,8 @@ export async function answerAssistant(props: {
           inputSchema: z.object({ destinationId: z.string() }),
         }),
         getPost: tool({
-          description: "One post of the seller by id, or null.",
+          description:
+            "One post of the seller by id, with its whole text, or null.",
           execute: async (input) => await tools.getPost(input),
           inputSchema: z.object({ id: z.string() }),
         }),

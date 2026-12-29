@@ -32,6 +32,7 @@ import {
   integrationTelegramModel,
   integrationThreadsModel,
   integrationTiktokModel,
+  integrationTiktokPersonalModel,
   integrationVoiceModel,
   integrationWebchatModel,
   integrationWhatsappModel,
@@ -72,13 +73,19 @@ const withSmsServiceCredentials = (
   binding: ConnectionStoreBinding,
 ): ConnectionStoreBinding => ({
   ...binding,
-  loadAuthByForeignKey: async (inboxId, workspaceId, tx = db) => {
-    const pointer = await binding.loadAuthByForeignKey(inboxId, workspaceId, tx)
+  loadAuthByForeignKey: async (inboxId, workspaceId, tx, options) => {
+    const client = tx ?? db
+    const pointer = await binding.loadAuthByForeignKey(
+      inboxId,
+      workspaceId,
+      tx,
+      options,
+    )
     const serviceId = (pointer as { serviceId?: unknown }).serviceId
     if (typeof serviceId !== "string") {
       return pointer
     }
-    const [service] = await tx
+    const [service] = await client
       .select({ auth: integrationSmsServiceModel.auth })
       .from(integrationSmsServiceModel)
       .where(
@@ -418,6 +425,15 @@ export const buildConnectionStoreBindings = (
     identityColumn: "zaloUserId",
     onDisconnect: "keep_row",
     duplicateConstraint: "IntegrationZaloPersonal_zaloUserId_key",
+  }),
+  // Connected only by the QR scan (`integrationTiktokPersonalService`); the
+  // account uid comes from the validated auth, never from client config.
+  tiktokPersonal: makeChannelBinding({
+    table: integrationTiktokPersonalModel,
+    tableName: "IntegrationTiktokPersonal",
+    identityColumn: "tiktokUserId",
+    onDisconnect: "keep_row",
+    duplicateConstraint: "IntegrationTiktokPersonal_tiktokUserId_key",
   }),
   telegram: makeChannelBinding({
     table: integrationTelegramModel,

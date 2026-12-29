@@ -54,12 +54,21 @@ export const queueGroupByName: Record<QueueName, QueueGroup> = {
   // Broadcast "left a phone/email" attribution: bounded, rate-limited, and the
   // statistic may be late, so it must never compete with chat/integration.
   contactInfoCapture: "bulk",
+  // Ad attribution facts (conversation starts, phone numbers): reads message
+  // history, never latency-critical, and a late fact only delays a statistic.
+  adsAttribution: "bulk",
+  // Ad inventory sync: provider reads paced by the cost model, never latency-critical.
+  adsSync: "bulk",
   // Composed posts published to social networks: one job per destination.
   postPublish: "bulk",
   // Channel comment exports: long reads that wait on the channel, never latency-critical.
   channelPostExport: "bulk",
   // Temporary-file deliveries: long streamed destination calls, rate limited, never latency-critical.
   temporaryFileDelivery: "bulk",
+  // Outbound message webhook deliveries: I/O to customer endpoints, bursty
+  // (a broadcast fans out one row per message), so they never queue behind the
+  // receipts of `low`. Its own bulk connection keeps a backlog off the hot one.
+  webhookDelivery: "bulk",
   // ffmpeg re-encodes of uploaded media: minutes of CPU, never latency-critical.
   mediaNormalize: "bulk",
   // AI images, videos and drafts for Posts: model calls and renders that run
@@ -130,6 +139,10 @@ export const fakeQueue = {
   add: () => Promise.resolve(""),
   addBulk: () => Promise.resolve(""),
   getJob: () => Promise.resolve(undefined),
+  toKey: (type: string) => type,
+  get client(): Promise<never> {
+    return Promise.reject(new Error("No queue connection in this build"))
+  },
   remove: () => Promise.resolve(0),
   getWaitingCount: () => Promise.resolve(0),
   getPrioritizedCount: () => Promise.resolve(0),

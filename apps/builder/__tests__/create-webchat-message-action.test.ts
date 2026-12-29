@@ -122,7 +122,14 @@ vi.mock("@chatbotx.io/automated-response", () => ({
     ["image", "gif", "video", "audio"].includes(fileType),
 }))
 
+const mockAdsAttributionHints = vi.hoisted(() => vi.fn())
+const mockRecordWebhookEvent = vi.hoisted(() =>
+  vi.fn().mockResolvedValue(undefined),
+)
+
 vi.mock("@chatbotx.io/business", async () => ({
+  adsAttributionHints: mockAdsAttributionHints,
+  recordMessageWebhookEventBestEffort: mockRecordWebhookEvent,
   queueWorkspaceRealtimeEvent: mockQueueWorkspaceRealtimeEvent,
   queueMessageCreatedEvent: (
     workspaceId: string,
@@ -686,6 +693,57 @@ describe("handleCreateWebchatMessage", () => {
     expect(order).toEqual(["record", "postback"])
   })
 
+  describe("message_received webhook event", () => {
+    const send = (extra: Record<string, unknown>) =>
+      handleCreateWebchatMessage({
+        parsedInput: {
+          text: "hello",
+          workspaceId: "ws-1",
+          webchatId: "webchat-1",
+          guestConversationId: "guest-1",
+          ...extra,
+        },
+      })
+
+    test("a typed message is announced once, with no tap", async () => {
+      await send({})
+
+      expect(mockRecordWebhookEvent).toHaveBeenCalledTimes(1)
+      expect(mockRecordWebhookEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: "received",
+          channelType: "webchat",
+          tap: undefined,
+        }),
+      )
+    })
+
+    test("a button tap with a visible title is a button_reply by its title only", async () => {
+      await send({ text: "Yes", postback: "button-a" })
+
+      expect(mockRecordWebhookEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ tap: { title: "Yes" } }),
+      )
+    })
+
+    test("a Skip tap stays plain text", async () => {
+      await send({
+        text: "Skip",
+        postback: "STEP_INPUT_SKIP|11612473309626368",
+      })
+
+      expect(mockRecordWebhookEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ tap: undefined }),
+      )
+    })
+
+    test("a postback with no message announces nothing", async () => {
+      await send({ text: undefined, postback: "button-a" })
+
+      expect(mockRecordWebhookEvent).not.toHaveBeenCalled()
+    })
+  })
+
   describe("step input Skip tap", () => {
     const CHALLENGE_ID = "11612473309626368"
     const skipPostback = `STEP_INPUT_SKIP|${CHALLENGE_ID}`
@@ -1178,7 +1236,33 @@ describe("handleCreateWebchatMessage — contact info capture event", () => {
 
   beforeEach(() => {
     resetCommonMocks()
+    mockAdsAttributionHints.mockReturnValue({})
     mockContactInboxFindLatest.mockResolvedValue(contactInbox)
+  })
+
+  test("carries the attribution hints, read from the contact inbox as it was before the message", async () => {
+    const lastIncomingMessageAt = new Date("2026-11-01T00:00:00.000Z")
+    mockContactInboxFindLatest.mockResolvedValue({
+      ...contactInbox,
+      lastIncomingMessageAt,
+    })
+    mockAdsAttributionHints.mockReturnValue({
+      mayStartConversation: true,
+      hasPhone: true,
+    })
+
+    await send("0901234567", "VN")
+
+    expect(mockAdsAttributionHints).toHaveBeenCalledWith(
+      expect.objectContaining({
+        lastIncomingMessageAt,
+        infoTypes: ["phone"],
+      }),
+    )
+    expect(receivedPayload()).toMatchObject({
+      mayStartConversation: true,
+      hasPhone: true,
+    })
   })
 
   test("carries the kinds, conversation and its creation time, never the values", async () => {

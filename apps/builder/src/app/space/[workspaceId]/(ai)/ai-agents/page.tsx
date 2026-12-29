@@ -6,9 +6,8 @@ import {
   workspaceMemberService,
   workspaceService,
 } from "@chatbotx.io/business"
+import { aiPlatformWorkspaceService } from "@chatbotx.io/business/ai-platform"
 import { isWorkspaceAdminMember } from "@chatbotx.io/business/workspace-member/predicates"
-import { getIdFromParams } from "@chatbotx.io/utils"
-import { notFound } from "next/navigation"
 import type { SearchParams } from "nuqs/server"
 import { Suspense } from "react"
 import { AIAgentsTable } from "@/features/ai-agents/ai-agent-table"
@@ -17,6 +16,7 @@ import { listAIAgents } from "@/features/ai-agents/queries"
 import { listAIAgentsRequest } from "@/features/ai-agents/schema/query"
 import { AITab } from "@/features/ai-hub/ai-hub-breadcrumb"
 import { listIntegrationOpenaiCompatible } from "@/features/integration-openai-compatible/queries"
+import { resolveGuardedWorkspaceId } from "@/lib/auth/require-workspace-permission"
 
 type AIAgentsPageProps = {
   params: Promise<{ workspaceId: string }>
@@ -24,10 +24,7 @@ type AIAgentsPageProps = {
 }
 
 export default async function AIAgentsPage(props: AIAgentsPageProps) {
-  const workspaceId = getIdFromParams(await props.params, "workspaceId")
-  if (!workspaceId) {
-    return notFound()
-  }
+  const workspaceId = await resolveGuardedWorkspaceId(props.params, "flows")
 
   const searchParams = await props.searchParams
 
@@ -37,7 +34,10 @@ export default async function AIAgentsPage(props: AIAgentsPageProps) {
       ...listAIAgentsRequest.parse(searchParams),
     }),
     listIntegrationOpenaiCompatible({ workspaceId }),
-    workspaceService.findById({ id: workspaceId }),
+    aiPlatformWorkspaceService.getStatus({ workspaceId }),
+    workspaceService
+      .findById({ id: workspaceId })
+      .then(({ smartResponseDelaySeconds }) => ({ smartResponseDelaySeconds })),
     Promise.all([
       flowService.listPublishedOptions({ workspaceId }),
       tagService.listActive({ workspaceId }),

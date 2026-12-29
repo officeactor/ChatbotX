@@ -9,6 +9,7 @@ import type {
   PLAN_START_INVALID_CODE,
   PLAN_START_PAST_CODE,
 } from "@chatbotx.io/business"
+import type { adsSyncErrors } from "@chatbotx.io/business/ads-sync/errors"
 import { conversionsErrors } from "@chatbotx.io/business/conversions/error-table"
 import { BROADCAST_PLAN_LIMIT_CODE } from "@chatbotx.io/business/errors"
 import { metaConversionsErrors } from "@chatbotx.io/business/meta-conversions/error-table"
@@ -175,17 +176,27 @@ export const STRUCTURED_ERROR_CODES: ReadonlySet<string> = new Set([
   // A refused sample row of an import carries its outcome and the stable code of why.
   "conversionImportSampleRowRefused",
   "mediaJobInProgress",
+  // The ad network that needs a reconnect: `data.network`.
+  "adsReconnectRequired",
   "aiVideoDailyLimit",
   "aiVideoDisabled",
   "aiVideoNotConnected",
-  // A refused "publish now" lists the files still being optimized in `data.fileIds`.
-  "mediaProcessing",
   "pageProfileRebuildTooSoon",
   "mediaKindUnavailable",
   "aiNotConnected",
   "factsChanged",
   "approvalRequired",
   "aiSeriesLimitReached" satisfies typeof AI_SERIES_LIMIT_REACHED_CODE,
+  // A System User token the caller can fix: Meta's code, the missing permissions, the app id.
+  "metaTokenForAnotherApp",
+  "metaTokenInvalid",
+  "metaTokenMissingScopes",
+  "metaAppCredentialsInvalid",
+  "metaOwnAppInUse",
+  // An ad sync or rediscovery asked too soon, or a sync while one runs: `data.retryAfterSeconds`.
+  "adsSyncCooldown" satisfies typeof adsSyncErrors.syncCooldown.code,
+  "adsSyncInProgress" satisfies typeof adsSyncErrors.syncInProgress.code,
+  "adsRediscoveryCooldown" satisfies typeof adsSyncErrors.rediscoveryCooldown.code,
 ])
 
 /**
@@ -529,6 +540,7 @@ const postAiCallErrors = {
   businessError,
   ...workspaceBlockedError,
   ...possibleIdempotencyErrors,
+  aiPlatformCreditsExhausted: { status: 402, message: "No AI credits left." },
   aiNeedsReconfiguration: {
     message:
       "The AI integration was refused: it is missing or disabled, its key is invalid, or its account has no credit or reached a spend limit",
@@ -1028,18 +1040,6 @@ export const possibleErrorsOnChangingSocialPost = {
     message: "Only a draft or scheduled post can be published",
     status: 409,
   },
-  mediaProcessing: {
-    message:
-      "A file of this post is still being optimized; publish when it is ready, or schedule the post",
-    status: 409,
-    data: z.object({
-      fileIds: z
-        .string()
-        .describe(
-          "Comma-separated ids of the Media Library files still `processing`, such as `12,34`: wait until `mediaLibrary.getFile` shows them `ready`.",
-        ),
-    }),
-  },
   socialPostContentInvalid: {
     message: "A destination cannot publish the post as composed",
     status: 422,
@@ -1146,9 +1146,29 @@ export const possibleErrorsOnSchedulingAccountDeletion = {
   ...possibleErrorsOnMutatingResource,
 } satisfies ErrorMap
 
+/** What an AI file call that embeds (create, reindex, search) can refuse with. */
+const aiFileEmbeddingErrors = {
+  noEmbeddingProvider: {
+    message:
+      "No embedding provider: connect OpenAI or Gemini, or turn on AI Platform with an OpenAI or Gemini provider",
+    status: 400,
+  },
+  aiPlatformCreditsExhausted: {
+    message:
+      "AI Platform would embed and the workspace owner has run out of AI credits",
+    status: 402,
+  },
+} satisfies ErrorMap
+
+export const possibleErrorsOnCreatingAIFile = {
+  ...possibleErrorsOnCreatingResource,
+  ...aiFileEmbeddingErrors,
+} satisfies ErrorMap
+
 /** Reindex with parameters while a processing run is already active. */
 export const possibleErrorsOnReindexingResource = {
   ...possibleErrorsOnMutatingResource,
+  ...aiFileEmbeddingErrors,
   conflict: {
     message:
       "File is being processed; parameters were not applied. Retry when processingRun finishes.",
@@ -1352,6 +1372,7 @@ export const possibleErrorsOnStartingProductImport = {
 
 /** Generating a call summary: no transcript / provider not connected (422), concurrent run (409). */
 export const possibleErrorsOnGeneratingCallSummary = {
+  aiPlatformCreditsExhausted: { message: "No AI credits left.", status: 402 },
   notFound,
   businessError,
   callTranscriptEmpty: {
@@ -1363,7 +1384,7 @@ export const possibleErrorsOnGeneratingCallSummary = {
     status: 422,
   },
   callSummaryProviderRequired: {
-    message: "Several AI providers are connected: pass `provider`.",
+    message: "Choose an AI provider explicitly: pass `provider`.",
     status: 422,
   },
   summaryAlreadyGenerating: {
@@ -2083,6 +2104,13 @@ const connectionNotRefreshable = {
   status: 400,
 }
 
+/** The connection holds a pasted token (a Meta System User page token): refresh and OAuth reconnect refuse it; paste a new token instead — see `connectionManualTokenUpdateRequiredException`. */
+const connectionManualTokenUpdateRequired = {
+  message:
+    "This connection uses a pasted token that cannot be refreshed or reconnected with a login",
+  status: 409,
+}
+
 export const possibleErrorsOnDisconnectingConnection = {
   connectionProviderDedicatedOnly,
   notFound,
@@ -2096,6 +2124,7 @@ export const possibleErrorsOnRefreshingConnection = {
   connectionInactive,
   connectionNotConfigured,
   connectionNotRefreshable,
+  connectionManualTokenUpdateRequired,
   ...possibleIdempotencyErrors,
 } satisfies ErrorMap
 
@@ -2163,6 +2192,76 @@ export const possibleErrorsOnCreatingConnection = {
   ...possibleIdempotencyErrors,
 } satisfies ErrorMap
 
+/** The pasted System User token cannot be used; each is fixed by another token or permission set, except a misconfigured platform app (contact support). */
+const metaSystemUserTokenErrors = {
+  metaTokenForAnotherApp: {
+    message:
+      "This token belongs to a different Meta app than the one available for this account or Page.",
+    status: 400,
+    data: z
+      .object({ appId: z.string(), appName: z.string().optional() })
+      .optional(),
+  },
+  metaTokenInvalid: {
+    message: "Meta rejected this token: it is invalid or expired.",
+    status: 400,
+    data: z
+      .object({
+        metaCode: z.number().optional(),
+        metaSubcode: z.number().optional(),
+      })
+      .optional(),
+  },
+  metaTokenNotSystemUser: {
+    message: "This is not a System User token.",
+    status: 400,
+  },
+  metaTokenMissingScopes: {
+    message: "The token is missing required permissions.",
+    status: 400,
+    data: z.object({ missingScopes: z.string() }).optional(),
+  },
+  metaAppCredentialsInvalid: {
+    message:
+      "The Meta app this workspace uses is misconfigured. Contact support.",
+    status: 400,
+    data: z.object({ appId: z.string() }).optional(),
+  },
+  connectionProviderUnavailable,
+} satisfies ErrorMap
+
+/** `messengerChannels.connectWithSystemUserToken`: the token checks, the channel gates and the session cap. */
+export const possibleErrorsOnConnectingWithSystemUserToken = {
+  businessError,
+  notFound,
+  channelHidden,
+  ...metaSystemUserTokenErrors,
+  /** The token's app was added as the owner's own app while another one is held by connected Pages. */
+  metaOwnAppInUse: {
+    message: "This Meta app is used by connected Pages. Disconnect them first.",
+    status: 409,
+    data: z.object({ connectedPageCount: z.number() }).optional(),
+  },
+  connectSessionLimitReached: {
+    message:
+      "Too many pending connect sessions for this workspace. Complete or cancel an existing one first.",
+    status: 429,
+  },
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+/** `messengerChannels.updateSystemUserToken`: the token checks plus the Page's own System User and app. */
+export const possibleErrorsOnUpdatingSystemUserToken = {
+  businessError,
+  notFound,
+  ...metaSystemUserTokenErrors,
+  messengerSystemUserMismatch: {
+    message: "This Page was connected with a different System User.",
+    status: 409,
+  },
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
 /** `POST /v1/workspaces`: the owner's workspace quota, trial or MAC gate refused the create. */
 export const possibleErrorsOnCreatingWorkspace = {
   businessError,
@@ -2224,6 +2323,84 @@ const zaloPersonalErrors = {
   zaloPersonalRequestFailed: {
     message: "Zalo refused the request",
     status: 400,
+  },
+} satisfies ErrorMap
+
+/** A TikTok personal call (reconnect) TikTok answered. */
+const tiktokPersonalErrors = {
+  tiktokPersonalSessionExpired: {
+    message:
+      "TikTok no longer accepts this account's login. Scan a new QR code.",
+    status: 409,
+  },
+  tiktokPersonalUnavailable: {
+    message: "Could not reach TikTok. Try again shortly.",
+    status: 503,
+  },
+  tiktokPersonalRequestFailed: {
+    message: "TikTok refused the request",
+    status: 400,
+  },
+} satisfies ErrorMap
+
+const tiktokPersonalProxyErrors = {
+  tooManyRequests: {
+    message: "Too many proxy tests. Wait a minute.",
+    status: 429,
+  },
+  tiktokPersonalProxyFailed: {
+    message: "The proxy does not work. Check it with tiktokPersonal.testProxy.",
+    status: 400,
+  },
+  tiktokPersonalProxyRequired: {
+    message:
+      "A TikTok personal account connects through proxies: give proxyUrls.",
+    status: 400,
+  },
+} satisfies ErrorMap
+
+export const possibleErrorsOnStartingTiktokPersonalQrLogin = {
+  notFound,
+  businessError,
+  channelHidden,
+  ...tiktokPersonalProxyErrors,
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+export const possibleErrorsOnTiktokPersonalRequest = {
+  notFound,
+  businessError,
+  ...tiktokPersonalErrors,
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+export const possibleErrorsOnTestingTiktokPersonalProxy = {
+  businessError,
+  tooManyRequests: tiktokPersonalProxyErrors.tooManyRequests,
+  ...possibleIdempotencyErrors,
+} satisfies ErrorMap
+
+export const possibleErrorsOnVerifyingTiktokPersonalQrLogin = {
+  ...possibleErrorsOnMutatingResource,
+  tiktokPersonalQrVerifyUnavailable: {
+    message:
+      "The QR login is not waiting for this step: check its status and verify.step with tiktokPersonal.getQrLogin (or the previous step is still running).",
+    status: 409,
+  },
+} satisfies ErrorMap
+
+export const possibleErrorsOnSettingTiktokPersonalProxy = {
+  ...possibleErrorsOnTiktokPersonalRequest,
+  ...tiktokPersonalProxyErrors,
+} satisfies ErrorMap
+
+/** TikTok personal old message sync: a contact import still holds the inbox (409). */
+export const possibleErrorsOnSettingTiktokPersonalHistorySync = {
+  ...possibleErrorsOnMutatingResource,
+  coexistContactImportRunning: {
+    message:
+      "This account's contacts are still importing and its old message sync follows by itself: wait for it.",
+    status: 409,
   },
 } satisfies ErrorMap
 
@@ -2321,6 +2498,7 @@ export const possibleErrorsOnReconnectingConnection = {
   connectionNotOAuth,
   connectionNotConfigured,
   connectionProviderUnavailable,
+  connectionManualTokenUpdateRequired,
   ...possibleIdempotencyErrors,
 } satisfies ErrorMap
 
@@ -2360,11 +2538,12 @@ export const possibleErrorsOnCancelingConnectSession = {
 /**
  * Messaging ads: every route that reads or writes through the Meta Graph API
  * resolves the integration's messaging-ads connection first and refuses with
- * 409 when it is missing or no longer valid (reconnect in the builder).
+ * 409 when it is missing, dead or undecryptable (reconnect in the builder).
+ * A connection that works but lacks a permission is `adsReconnectRequired`.
  */
 const messagingAdsReconnectRequired = {
   message:
-    "The messaging-ads connection for this integration is missing or invalid: reconnect it in the builder.",
+    "The messaging-ads connection for this integration is missing, dead or undecryptable: reconnect it in the builder.",
   status: 409,
 }
 
@@ -2417,9 +2596,22 @@ export const possibleErrorsOnChangingMessagingAd = {
   },
 } satisfies ErrorMap
 
-/** Retry re-runs channel-asset resolution and media preflight, so it can fail like create. */
+/**
+ * The connection works but the ad network asked for a permission it lacks (its
+ * own answer): reconnect, asking only for that permission. `data.network` names
+ * the network. A dead connection is `messagingAdsReconnectRequired` instead.
+ */
+const adsReconnectRequired = {
+  message:
+    "The connection works but the ad network needs one more permission: reconnect it and try again.",
+  status: 409,
+  data: z.object({ network: z.string() }),
+}
+
+/** Retry re-runs channel-asset resolution and media preflight, so it can fail like create. A partnership ad's retry calls Meta with the permission it needs. */
 export const possibleErrorsOnRetryingMessagingAd = {
   ...possibleErrorsOnChangingMessagingAd,
+  adsReconnectRequired,
   invalidRequest: messagingAdInvalidRequest,
   messagingAdPageMissing:
     possibleErrorsOnCreatingMessagingAd.messagingAdPageMissing,
@@ -2429,6 +2621,45 @@ export const possibleErrorsOnRetryingMessagingAd = {
     possibleErrorsOnCreatingMessagingAd.messagingAdWhatsappPageRequired,
   messagingAdWhatsappPhoneMissing:
     possibleErrorsOnCreatingMessagingAd.messagingAdWhatsappPhoneMissing,
+} satisfies ErrorMap
+
+/** Creator partnership ads: the Content Discovery read and the creative need `instagram_branded_content_ads_brand`. */
+const partnershipAdsErrors = {
+  adsReconnectRequired,
+  messagingAdsReconnectRequired,
+  messagingAdPageMissing:
+    possibleErrorsOnCreatingMessagingAd.messagingAdPageMissing,
+  messagingAdInstagramActorMissing:
+    possibleErrorsOnCreatingMessagingAd.messagingAdInstagramActorMissing,
+  partnershipBusinessMissing: {
+    message:
+      "The ad account is not owned by a Meta Business Manager, which creator posts need.",
+    status: 422,
+  },
+} satisfies ErrorMap
+
+export const possibleErrorsOnListingPartnershipContent = {
+  ...possibleErrorsOnFindingResource,
+  ...partnershipAdsErrors,
+} satisfies ErrorMap
+
+export const possibleErrorsOnCreatingPartnershipAd = {
+  ...possibleErrorsOnCreatingResource,
+  notFound,
+  ...partnershipAdsErrors,
+  partnershipContentNotAdvertisable: {
+    message: "Meta does not allow this creator post to be used in an ad.",
+    status: 422,
+  },
+  partnershipBudgetInvalid: {
+    message:
+      "`dailyBudgetAmount` is not a plain decimal, or has more decimals than the ad account's currency has.",
+    status: 422,
+  },
+  partnershipIdempotencyKeyReused: {
+    message: "This idempotency key was used for a different request.",
+    status: 409,
+  },
 } satisfies ErrorMap
 
 export const possibleErrorsOnDeletingMessagingAd = {
@@ -3071,4 +3302,20 @@ export const possibleErrorsOnMetaBusinessAgentStoreConnection = {
     message: "Add at least one product to the store first",
     status: 409,
   },
+} satisfies ErrorMap
+
+/** AI Platform: turning it on while the workspace's platform has not set it up. */
+export const possibleErrorsOnUpdatingAiPlatform = {
+  ...possibleErrorsOnMutatingResource,
+  aiPlatformNotConfigured: {
+    message:
+      "AI Platform is not set up for this workspace (`available` is false), so it cannot be turned on.",
+    status: 422,
+  },
+} satisfies ErrorMap
+
+/** AI file search: reads with a body and embeds the query. */
+export const possibleErrorsOnSearchingAIFiles = {
+  ...possibleErrorsOnReadingWithBody,
+  ...aiFileEmbeddingErrors,
 } satisfies ErrorMap

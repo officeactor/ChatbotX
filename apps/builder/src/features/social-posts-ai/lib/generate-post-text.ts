@@ -15,11 +15,13 @@ import {
   type PostAiFailureCode,
   PostAiProviderFailure,
   type PostAiResult,
+  pageWritingContextOf,
   resolvePostAiModel,
   shortestLimit,
   socialPostAiService,
 } from "@chatbotx.io/business"
 import { ChatbotXException } from "@chatbotx.io/business/errors"
+import { postTextLimitsFor } from "@chatbotx.io/business/social-post-ai/text-limits"
 import { getChildLogger, toLogSafeError } from "@chatbotx.io/logger"
 import { socialProviders } from "@chatbotx.io/utils/social-account"
 import type { z } from "zod"
@@ -48,6 +50,12 @@ export const failureException = (
         "The AI provider is rate limiting requests.",
         "aiRateLimited",
         429,
+      )
+    case "creditsExhausted":
+      return new ChatbotXException(
+        "No AI credits left.",
+        "aiPlatformCreditsExhausted",
+        402,
       )
     case "integrationUnavailable":
       return new ChatbotXException(
@@ -89,7 +97,11 @@ const resolveModel = async (request: Request, workspaceId: string) => {
     workspaceId,
   })
   try {
-    return await resolveTranslationModel({ modelConfig, workspaceId })
+    return await resolveTranslationModel({
+      modelConfig,
+      workspaceId,
+      feature: "postWriter",
+    })
   } catch (error) {
     if (error instanceof TranslationIntegrationUnavailableError) {
       throw failureException("integrationUnavailable")
@@ -116,8 +128,11 @@ export async function generatePostText(props: {
     destinationIds,
     workspaceId: workspace.id,
   })
-  const destinationLimits = targets.limits
   const providers = uniqueProviders(request.providers ?? targets.providers)
+  // The destinations' limits; networks named without a destination (an edit
+  // of one page's version) keep their own documented limits.
+  const destinationLimits =
+    destinationIds.length > 0 ? targets.limits : postTextLimitsFor(providers)
   // A first comment is cut to its own short cap, also for a network that
   // documents no limit and when no network is named.
   const limits =
@@ -135,11 +150,16 @@ export async function generatePostText(props: {
       : destinationLimits
   const limit = shortestLimit(limits)
   const defaults = defaultWritingToggles(providers)
-  const writerRequest: PostWriterRequest = {
+  // One page's voice and owner instructions: the first of the sorted ids, so
+  // the same destinations in another order are the same (replayable) call.
+  // Hashtags take no voice: their prompt leaves the page out.
+  const pageId = request.mode === "hashtags" ? undefined : destinationIds[0]
+  const writerRequest: Omit<PostWriterRequest, "ownerInstructions" | "page"> = {
     brief: request.brief ?? null,
     callToAction: request.callToAction ?? Boolean(request.callToActionText),
     callToActionText: request.callToActionText ?? null,
     focus: request.focus ?? null,
+    instruction: request.instruction ?? null,
     emoji: request.emoji ?? defaults.emoji,
     hashtags: request.hashtags ?? defaults.hashtags,
     languageName: languageNameOf(request.language),
@@ -173,14 +193,27 @@ export async function generatePostText(props: {
       inputChars:
         (request.text?.length ?? 0) +
         (request.brief?.length ?? 0) +
+        (request.instruction?.length ?? 0) +
         (request.callToActionText?.length ?? 0),
       limits,
-      prepare: () => resolveModel(request, workspace.id),
-      produce: (resolved) =>
+      // Read only for a call that is made: a replayed answer reads nothing.
+      prepare: async () => {
+        const [resolved, context] = await Promise.all([
+          resolveModel(request, workspace.id),
+          pageId
+            ? pageWritingContextOf({
+                publishDestinationId: pageId,
+                workspaceId: workspace.id,
+              })
+            : { ownerInstructions: null, page: null },
+        ])
+        return { context, model: resolved.model }
+      },
+      produce: ({ context, model }) =>
         asProviderFailure(() =>
           callWriter({
-            model: resolved.model,
-            request: writerRequest,
+            model,
+            request: { ...writerRequest, ...context },
             signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
           }),
         ),

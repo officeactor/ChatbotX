@@ -26,6 +26,18 @@ export const FACEBOOK_ADS_SCOPES = [
 ]
 
 /**
+ * Extra scopes asked only when a person connects to promote creator posts
+ * (partnership ads), on top of the messaging-ads scopes. Never part of
+ * `FACEBOOK_ADS_SCOPES`: `business_management` is required by the Content
+ * Discovery API and `instagram_branded_content_ads_brand` by every partnership
+ * ads call (https://developers.facebook.com/documentation/ads-commerce/marketing-api/ad-creative/partnership-ads/content-discovery-api).
+ */
+export const PARTNERSHIP_ADS_SCOPES = [
+  "instagram_branded_content_ads_brand",
+  "business_management",
+] as const
+
+/**
  * The only permissions revoked on disconnect, in revoke order. The page and
  * other scopes in `FACEBOOK_ADS_SCOPES` are shared with the Messenger,
  * Instagram, Lead Ads and WhatsApp flows of the same Facebook user, so they
@@ -38,7 +50,11 @@ export const FACEBOOK_ADS_REVOCABLE_PERMISSIONS = [
 export type FacebookAdsRevocablePermission =
   (typeof FACEBOOK_ADS_REVOCABLE_PERMISSIONS)[number]
 
-/** Facebook caps `limit` at 500 for these edges; 499 mirrors the legacy product. */
+/**
+ * Page size of the account edges. The "cap of 500" is NOT in Meta's documentation (docs only, not
+ * checked on a real account): a page that Meta answers with less data than asked is still followed
+ * by its cursor, so a lower real cap only costs more pages.
+ */
 export const ADS_PAGE_LIMIT = 499
 
 /** Cursor-pagination safety cap: 20 × 499 ≈ 10k items per listing. */
@@ -49,3 +65,17 @@ export const GRAPH_ERROR_CODE_INVALID_TOKEN = 190
 
 /** Row bound for reporting readers: they fetch at most this + 1 rows and flag `truncated`. */
 export const REPORTING_MAX_ROWS = 10_000
+
+/**
+ * The one `action_type` each reporting metric reads from Meta's insights arrays
+ * (`actions`, `action_values`, `purchase_roas`), named in `out/plan/ads-api-map.md`
+ * §1. `lead` is every Meta lead (labelled as Meta's number, not our contacts).
+ * The messaging conversations started metric keeps
+ * `MESSAGING_CONVERSATION_STARTED_ACTION_TYPE`.
+ */
+export const META_REPORTING_ACTION_TYPES = {
+  leads: "lead",
+  newMessagingConversations: "onsite_conversion.messaging_first_reply",
+  purchases: "omni_purchase",
+  comments: "comment",
+} as const

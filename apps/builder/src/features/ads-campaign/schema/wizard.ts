@@ -239,6 +239,68 @@ export const creativeMediaSchema = z.discriminatedUnion("kind", [
   }),
 ])
 
+/** Campaign-level request settings shared by every messaging-style ad create. */
+export const messagingAdCampaignSchema = z
+  .object({
+    // Meta's `special_ad_categories` array — one or more categories, or the
+    // `["NONE"]` sentinel for no category. `CREDIT` is a valid enum value for
+    // reading legacy campaigns, but the create UI no longer offers it (Meta
+    // deprecated it) — see `specialAdCategoryOptions`.
+    specialAdCategories: z
+      .array(specialAdCategorySchema)
+      .min(1)
+      // `CREDIT` stays in the enum so legacy campaigns still READ, but
+      // Meta deprecated it for creation (it folded into
+      // FINANCIAL_PRODUCTS_SERVICES) — reject it here so a direct API
+      // caller cannot submit what the UI already forbids.
+      .refine((categories) => !categories.includes("CREDIT"), {
+        message:
+          "CREDIT is deprecated — use FINANCIAL_PRODUCTS_SERVICES instead.",
+      }),
+    specialAdCategoryCountry: z.array(z.string().trim().length(2)).optional(),
+  })
+  // Meta hard-requires `special_ad_category_country` ONLY for
+  // ISSUES_ELECTIONS_POLITICS. For HOUSING/EMPLOYMENT/CREDIT/FINANCIAL it
+  // is optional (Meta defaults it to the ad account's tax country), so
+  // never force it there. Block the genuinely-required case here — before a
+  // campaign is created on Meta — instead of failing with a confusing Graph
+  // error and leaving an orphaned paused campaign.
+  .refine(
+    (c) =>
+      !requiresSpecialAdCategoryCountry(c.specialAdCategories) ||
+      (c.specialAdCategoryCountry?.length ?? 0) > 0,
+    {
+      path: ["specialAdCategoryCountry"],
+      message:
+        "A country is required for the social issues, elections or politics category.",
+    },
+  )
+
+/** Ad set-level fields shared by every messaging-style ad create. */
+export const messagingAdSetFields = {
+  dailyBudgetMinorUnits: z.coerce.number().int().positive(),
+  targeting: messagingAdTargetingSchema,
+  startTime: z.string().trim().optional(),
+  endTime: z.string().trim().optional(),
+}
+
+type AdSetTimes = { startTime?: string; endTime?: string }
+
+/** `startTime` is before `endTime` when both are set; the `.refine` of every ad set schema. */
+export const hasOrderedAdSetTimes = (a: AdSetTimes): boolean =>
+  !(a.startTime && a.endTime) ||
+  new Date(a.startTime).getTime() < new Date(a.endTime).getTime()
+
+export const adSetTimesIssue = {
+  path: ["endTime"],
+  message: "endTime must be after startTime",
+}
+
+/** Ad set-level request settings shared by every messaging-style ad create. */
+export const messagingAdSetSchema = z
+  .object(messagingAdSetFields)
+  .refine(hasOrderedAdSetTimes, adSetTimesIssue)
+
 export const createMessagingAdRequest = z
   .object({
     workspaceId: zodBigintAsString(),
@@ -250,56 +312,8 @@ export const createMessagingAdRequest = z
       .trim()
       .regex(/^act_\d+$/),
     name: z.string().trim().min(1).max(120),
-    campaign: z
-      .object({
-        // Meta's `special_ad_categories` array — one or more categories, or the
-        // `["NONE"]` sentinel for no category. `CREDIT` is a valid enum value for
-        // reading legacy campaigns, but the create UI no longer offers it (Meta
-        // deprecated it) — see `specialAdCategoryOptions`.
-        specialAdCategories: z
-          .array(specialAdCategorySchema)
-          .min(1)
-          // `CREDIT` stays in the enum so legacy campaigns still READ, but
-          // Meta deprecated it for creation (it folded into
-          // FINANCIAL_PRODUCTS_SERVICES) — reject it here so a direct API
-          // caller cannot submit what the UI already forbids.
-          .refine((categories) => !categories.includes("CREDIT"), {
-            message:
-              "CREDIT is deprecated — use FINANCIAL_PRODUCTS_SERVICES instead.",
-          }),
-        specialAdCategoryCountry: z
-          .array(z.string().trim().length(2))
-          .optional(),
-      })
-      // Meta hard-requires `special_ad_category_country` ONLY for
-      // ISSUES_ELECTIONS_POLITICS. For HOUSING/EMPLOYMENT/CREDIT/FINANCIAL it
-      // is optional (Meta defaults it to the ad account's tax country), so
-      // never force it there. Block the genuinely-required case here — before a
-      // campaign is created on Meta — instead of failing with a confusing Graph
-      // error and leaving an orphaned paused campaign.
-      .refine(
-        (c) =>
-          !requiresSpecialAdCategoryCountry(c.specialAdCategories) ||
-          (c.specialAdCategoryCountry?.length ?? 0) > 0,
-        {
-          path: ["specialAdCategoryCountry"],
-          message:
-            "A country is required for the social issues, elections or politics category.",
-        },
-      ),
-    adSet: z
-      .object({
-        dailyBudgetMinorUnits: z.coerce.number().int().positive(),
-        targeting: messagingAdTargetingSchema,
-        startTime: z.string().trim().optional(),
-        endTime: z.string().trim().optional(),
-      })
-      .refine(
-        (a) =>
-          !(a.startTime && a.endTime) ||
-          new Date(a.startTime).getTime() < new Date(a.endTime).getTime(),
-        { path: ["endTime"], message: "endTime must be after startTime" },
-      ),
+    campaign: messagingAdCampaignSchema,
+    adSet: messagingAdSetSchema,
     creative: z.object({
       media: creativeMediaSchema,
       welcomeMessage: welcomeMessageSchema,

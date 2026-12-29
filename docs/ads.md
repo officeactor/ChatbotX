@@ -15,12 +15,12 @@ white-label hiding is in `docs/tenancy.md` ("Feature-visibility policy").
 
 | Concept | Where | Notes |
 |---------|-------|-------|
-| Ad network | `network` (`meta` only today; Google reporting is not built) | Carried on every reporting operation (default `meta`). Never branch shared code on a network or channel. |
+| Ad network | `network` (`meta` on the ad reports; `google` on the campaign report) | Carried on every reporting operation (default `meta`; the campaign report requires it). Never branch shared code on a network or channel. |
 | Ad account | `adAccountId` (Meta: `act_<digits>`, validated by the input schema) | Opaque to callers: take it from `ads.listReportingAdAccounts`. One account per report, or omitted for every account of one currency (see "All ad accounts"). |
 | Conversation channel | `conversationChannel` (`messenger` \| `instagram` \| `whatsapp`) | Only filters **our** conversation counts, never what Meta returns. |
 | Reporting source | A credential that can read ad data: the workspace's Ads-wide connection (`IntegrationFacebookAds`) or one channel's Click-to-Message connection (`MessagingAdsConnection`) | Reports read through **every** source the workspace has; accounts are de-duplicated and one account can be reachable through several tokens. |
 | Report snapshot | Redis, `ad-performance-snapshot-store.ts` | The complete ad list with insights for one (account, range, channel) key; search, filter, sort and paging run on it. |
-| Business | `packages/business/src/ads-analytics/` (`service.ts`, `reporting-sources.ts`, `ad-performance-report*.ts`, `daily-performance-report.ts`, `reporting-connections.ts`, `throttle-gate.ts`), `packages/business/src/swr-cache.ts`, `packages/business/src/ads-connect/` | `adsAnalyticsService.getAdPerformanceReport`, `getDailyPerformanceReport`, `getAdConversationsReport` (`ad-conversations-report.ts`), `listReportingAdAccounts`, `listConnectionStatuses`, `listMessagingAdsIntegrations`. |
+| Business | `packages/business/src/ads-analytics/` (`service.ts`, `reporting-sources.ts`, `ad-performance-report*.ts`, `daily-performance-report.ts`, `reporting-connections.ts`, `throttle-gate.ts`), `packages/business/src/swr-cache.ts`, `packages/business/src/ads-connect/` | `adsAnalyticsService.getAdPerformanceReport`, `getDailyPerformanceReport`, `getCampaignPerformanceReport` (`campaign-performance-report*.ts`, `google-read-quota.ts`), `getAdConversationsReport` (`ad-conversations-report.ts`), `listReportingAdAccounts`, `listConnectionStatuses`, `listMessagingAdsIntegrations`. |
 | Meta client | `integrations/facebook-ads` (`@chatbotx.io/integration-facebook-ads`) | Graph version `DEFAULT_API_VERSION = "v27.0"`, code-owned (see "Meta Graph version"). |
 | Builder | `apps/builder/src/features/ads/*`, routes under `app/space/[workspaceId]/ads/(section)/` | Server pages + TanStack Query views. |
 
@@ -55,7 +55,8 @@ Tools cards share).
 | Page | Route | Visible when | Actions and their rule |
 |------|-------|--------------|------------------------|
 | Overview | `/ads/overview` | view and `ads.meta` visible | Retarget dialog: manage |
-| Ads | `/ads/ad-performance` | view and `ads.meta` visible | CSV export, per-row Retarget and WhatsApp broadcast: manage |
+| Ads | `/ads/ad-performance` | view and `ads.meta` visible | Download CSV of the report and Print (`ads.exportReport`): view; conversations CSV export, per-row Retarget and WhatsApp broadcast: manage |
+| Time | `/ads/time` | view and at least one ad network visible | Download CSV and Print (`ads.exportReport`): view; reads `ads.getTimeReport`'s builder twin (see "Time report and settings") |
 | Click-to-Message Ads | `/ads/click-to-message` (list), `/ads/click-to-message?channel=&integration=` (one account) | manage (`ads`) and `ads.meta` visible | create, retry, publish, pause, delete, connect, disconnect: manage; the Facebook connect link of an Instagram login account: super admin |
 | Leads | `/ads/leads`, `/ads/leads/create`, `/ads/leads/[id]` | every member, when `ads.meta` is visible | create, edit, delete: membership only |
 | Conversions | `/ads/conversions` | view and `ads.google` visible | the Google Ads statistics: view. The page has no Meta card: Conversions has its own section (`docs/conversions.md`) |
@@ -214,17 +215,20 @@ warning above the cards.
 
 ## Ads (per-ad statistics)
 
-`/ads/ad-performance`: the same filter row plus a full-width search ("campaign, ad set, ad or ID", at
-most 100 characters), a **status** filter, the switch **Only ads with conversations**, sortable column
-headers (`aria-sort`, missing values last), page size 25 / 50 / 100 and the footer row **Not attributed
-to an ad** (conversations our data cannot tie to an ad; scoped to the workspace, channel and range, not
-the ad account; shown pinned and never mixed into a row). Under the table, on page 1 and while no search
-or status filter is set, **Other ads with conversations** lists the ads outside the report's ad accounts
-(`otherAds.ads`, most conversations first, at most 500; the table shows 50 and Load more adds 50) with the same row menu as the fallback table. Filters, sort and page are in the URL (`q`,
-`status`, `onlyConversations`, `sort`, `dir`, `page`, `perPage`, `snapshotId`).
+`/ads/ad-performance` is one report page over `ads.getAttributedAds` (see "Per-ad and per-campaign report"), for every network. A level switch picks **Campaigns**, **Ad sets** (Google: ad groups) or **Ads**; the filter row, search, sortable headers (`aria-sort`, missing values last), page size 25 / 50 / 100 and the page are in the URL.
 
-In a report over several ad accounts the table adds an **Ad account** column (name) and each row's
-Ads Manager link uses its own `adAccountId`.
+- **Two column groups.** Our own numbers (white columns: conversations, phones, new/closed/unknown orders, close rate, revenue) and the network's own delivery (blue columns: spend, impressions, reach, clicks, CPC, CTR, CPM). The totals row keeps the same two groups.
+- **No network data shows "-".** A row the network has no numbers for (a network not connected, an ad the network does not list) shows "-" in the blue columns, never 0; a column a network does not have at that level (Google reach below campaigns or over 92 days, Google budget remaining) is "-" with the reason on hover.
+- **Google.** Campaigns open their ad groups, ad groups their ads; a Performance Max campaign has nothing under it and says so. Google's own columns Conversions, Conversion value and All conversions are in the columns drawer. A shared budget says how many campaigns use it. A number we have not counted yet (before the counting start) is also "-", and so is a total that spans such a period.
+- **Clicks, CTR and CPC totals** show only when the report covers one network; across networks the totals row leaves them "-". Spend and the other sums are added per currency, never across currencies.
+- **Whole-day notice.** The range is widened to whole days of the workspace timezone; the page says so when it changed the range.
+- **Info tip** next to the headers explains the difference between our numbers and the network's.
+- **Unknown rows.** `Ad unknown` and `Campaign unknown` are ordinary rows (conversations whose ad or campaign could not be read), pageable and sortable like the others.
+- **Campaign of a row.** The network's current campaign of the ad when it lists it, otherwise the campaign the click stored when the contact clicked.
+- **Row menu** for members who manage contacts: **See contacts who clicked this ad** opens the contacts list filtered by the exact `adClick` selector (see `docs/contact-activity.md`, "Clicked ad"). It counts contacts with a click inside the range, which can differ from the row's outcome counts: an outcome's click can be up to 7 days before the range.
+- **Not on this page any more:** the status filter, the "Not attributed to an ad" footer, "Other ads with conversations" and `snapshotId`. They belong to the older Meta-only procedures (`ads.getAdPerformanceReport` and the conversation fallback), which stay in the public API for callers; the page no longer reads them.
+
+In a report over several ad accounts each row's Ads Manager link uses its own `adAccountId`.
 
 The header has **Export conversations** and, when the channel filter has a channel action, **Send WhatsApp
 broadcast** (members who manage and can open Broadcasts): the same link as the row action without an ad, so
@@ -343,7 +347,7 @@ checked before any Meta call, not a `state`.
 | Search | 100 characters | `MAX_SEARCH_LENGTH` |
 | Serialized snapshot | 8 MiB, measured while building | `MAX_SNAPSHOT_BYTES`; over it `tooLarge: tooMuchData`; decided **before** anything is cached, never a partial table labelled complete |
 | Snapshots per workspace | 40 and 32 MiB total (oldest evicted); ad reports and Overview charts share them | `ad-performance-snapshot-store.ts` |
-| Snapshot freshness | 15 minutes (`SNAPSHOT_FRESH_MS`); retained 30 minutes (twice the fresh window; the second half only serves stale when a rebuild is blocked or fails) | same |
+| Snapshot freshness | 15 minutes (`SNAPSHOT_FRESH_MS`); retained 30 minutes (twice the fresh window; the second half only serves stale when a rebuild is blocked or fails). A snapshot may set its own `freshForMs` and is then retained twice that: the Google campaign copy is fresh 60 minutes, retained 2 hours | same |
 | Report builds | 10 per 60 s per workspace, shared by the ad report and the daily (Overview chart) report, then `unavailable: rateLimited` | `BUILDS_PER_WINDOW` |
 | Throttle gate | Meta's retry hint, default 5 min, capped at 1 hour | `throttle-gate.ts` |
 
@@ -413,6 +417,55 @@ unchanged (`docs/ads-conversion-tracking.md`).
   `ads_read` permissions are revoked for that Facebook user only when no other connection still uses
   them; other permissions are never revoked.
 - **Leads** (`/ads/leads`): Facebook Lead Ads automations. Open to every member (membership only).
+- **Creator partnership ads** (Instagram account page: "Promote a creator post"; `docs` of Meta: Partnership Ads
+  API). A brand promotes a creator's Instagram post (paid partnership label, Collab, tag) as a PAUSED ad.
+  The list is Meta's Content Discovery API, `GET /{business-id}/partnership-ads-advertisable-content` with the
+  channel's `ig_user_id` and `fb_page_id`; the business id is the `business` of the chosen ad account (an
+  account no Business Manager owns answers `partnershipBusinessMissing`, 422). Create =
+  `partnershipAdService.createDraft`: the post is looked up again by `content_ids` (only `AD_READY` posts are
+  accepted, else `partnershipContentNotAdvertisable`, 422), the `MessagingAdOperation` row is stored
+  (`kind = partnership`, `partnershipInput`, `input` null; check `MessagingAdOperation_kind_input_check`) before
+  the first Graph POST, then campaign (`OUTCOME_ENGAGEMENT`, the shared `ensureCampaign`), ad set (PAUSED,
+  `POST_ENGAGEMENT` / `IMPRESSIONS`), creative (`object_id`, `source_instagram_media_id`,
+  `facebook_branded_content.sponsor_page_id`, `instagram_branded_content.sponsor_id`,
+  `branded_content.ad_format = 1`) and the shared `ensureAd`. Retry, publish, pause, delete and the list are the
+  Click-to-Message ones (a partnership row has no stored image). Without the creator's permission Meta
+  keeps the ad in pending delivery; that is not an error. The extra scopes `instagram_branded_content_ads_brand`
+  and `business_management` (`PARTNERSHIP_ADS_SCOPES`) are requested only by `connectPartnershipAdsAction`:
+  a reconnect (`auth_type=rerequest`) of the Instagram ads connection that requests the Instagram scope set plus
+  the extras; Meta prompts only for the ones not yet granted. Before Content Discovery (list and create) `GET /me/permissions` is read and a missing `PARTNERSHIP_ADS_SCOPES` entry throws `adsReconnectRequired` at once (a failed read only logs a warning and the content call goes on). They are never in `FACEBOOK_ADS_SCOPES`. When Meta's own error says a
+  permission is missing (`metaAdsCapability` = reconnect) the call throws `adsReconnectRequired` (409,
+  `data.network`) outside `withTokenInvalidation`, so an invalid token still marks the connection invalid; the
+  dialog (and a failed row action in the table) shows "Reconnect" and keeps what was typed in `sessionStorage` (per workspace
+  and channel) across the OAuth round trip. The builder's create (the dialog's twin) takes an optional `idempotencyKey` (1 to 128 characters; the dialog
+  keeps a UUID in its draft and makes a new one on any edit); the public `ads.createPartnershipAd` has none of
+  its own: the standard `Idempotency-Key` header is stored as a durable key (a credential-scoped `header:` digest that can never equal a dialog UUID), so a retry after a failed create resumes the same ad. `MessagingAdOperation.idempotencyKey` has a
+  unique index on `(workspaceId, idempotencyKey)` where it is not null. A repeat with the same key and request
+  returns that ad, resuming it when its creation failed, or when an unfinished creation has been idle for more than 10 minutes (its process stopped; `ads.retryCampaign` resumes such a creation too) (if another call wins the retry, the row as it is now is
+  returned), never a second ad tree; the same key with another request (post, ad account, name, budget,
+  targeting or channel) answers `partnershipIdempotencyKeyReused` (409). A key of another workspace never
+  matches. The ad account's business id is cached in Redis for 5 minutes. The resource has a `kind` (`messaging` or `partnership`). Public API: `ads.listPartnershipContent` (GET
+  `/v1/ads/partnership-content`) and `ads.createPartnershipAd` (POST `/v1/ads/partnership-ads`), scope `ads`.
+  Needs Advanced Access + App Review for `instagram_branded_content_ads_brand` before anyone outside the app's
+  roles can use it. Unverified against a live account: the ad set has no `destination_type` / `promoted_object`
+  (the partnership guides show no ad set body), and the query encoding of `platform_types` / `content_ids` /
+  `permalinks` / `ad_codes`.
+  - **Find one post by link or code.** `ads.listPartnershipContent` also takes `permalinks` (Instagram post links,
+    max 50) or `adCodes` (partnership ad codes, max 50): Meta's "direct lookup" parameters, one kind per request
+    and never with `after` (the schema refuses both together); the integration sends only that one parameter,
+    without `platform_types`/`limit`/`after`. The dialog has one input above the list ("paste a post link or
+    partnership ad code", `parsePartnershipLookup` cuts a link to `https://www.instagram.com/<path>/`); the result
+    replaces the list until Clear.
+  - **Budget in the currency's own unit.** `createPartnershipAd.adSet` takes `dailyBudgetAmount` (a decimal string
+    in the ad account's currency: `"50000"` VND, `"10.5"` USD) or the older `dailyBudgetMinorUnits`; when both are
+    sent the amount wins; one of the two is required. `partnershipAdService.createDraft` converts once
+    (`resolveBudget`, using the cached ad account currency and `metaMajorToMinor`, which follows Meta's currency
+    offsets: 1 for `OFFSET_ONE_CURRENCIES`, else 100) and stores and compares the minor units, so the idempotency
+    check sees the same request. More decimals than the currency has answers `partnershipBudgetInvalid` (422),
+    never a rounded budget. The dialog types the amount (`dailyBudgetAmount` in its sessionStorage draft).
+  - **Not-ready reasons** are translated and never Meta's English text: an `eligibility_errors[].code` the Content
+    Discovery page names (today only `REEL_CAN_NOT_BE_BOOSTED_COPY_RIGHTED_MUSIC`) first, then the permission
+    status, then a generic reason. A picked post fills an empty Name with "Hợp tác @creator dd/mm".
 - `buildMessagingAdsToolPath` builds every link to the list or to one account, and the OAuth return for
   Click-to-Message goes back to that account.
 
@@ -426,8 +479,8 @@ page's menu rule is its guard, and the "View statistics" link of the Google Ads 
 
 ## Connections
 
-`/ads/connections` shows the workspace's two connections through the private `listConnectionStatuses`
-(one query per kind, no Meta call): **Meta Ads** (Ads-wide, workspace level) and **Google Ads**. The
+`/ads/connections` shows the workspace's connections through the private `listConnectionStatuses`
+(one query per kind, no Meta call): **Meta Ads** (Ads-wide, workspace level), **Google Ads** and **TikTok Ads**. The
 Click-to-Message accounts are the list of the Click-to-Message page, and the Conversions API has its own
 section, so neither is a card here. Status is `connected`, `reconnectRequired` (invalid or expired) or
 `notConnected`.
@@ -448,6 +501,140 @@ section, so neither is a card here. Status is `connected`, `reconnectRequired` (
   (`packages/connections/src/facebook-ads-teardown.ts`): the row is deleted in the engine's transaction and
   that row's grant is released after the commit. Click-to-Message connections are not
   touched, so reports keep reading through them.
+
+### TikTok Ads connection
+
+The Connections page has a third card, **TikTok Ads** (`tiktokAds` in `listConnectionStatuses`, network
+`tiktok`), for the TikTok Marketing API (ads). It is a separate developer app from the TikTok channel
+(`tiktok`: messages, comments, posts, ad clicks) and never shares its token: the channel is not touched
+by connecting or disconnecting.
+
+- **Platform credential `tiktokAds`** (super admin, Settings > Platform credentials): `appId`, `secret`
+  (encrypted, a blank value keeps the stored one) and `authorizationUrl`. TikTok documents no way to build the
+  advertiser authorization URL: copy it from My Apps > app > Basic Information. Only `https` URLs on
+  `business-api.tiktok.com` or `ads.tiktok.com` are accepted. The app's redirect URL is
+  `<origin>/integrations/tiktok-ads/callback`.
+- **Not configured (no credential):** the Connect button stays visible. Clicking it returns the message
+  before any `ConnectSession` or TikTok call exists (shown as a neutral info toast, not an error), and the
+  person reads "Not supported yet: ChatbotX is waiting for TikTok's approval. Nothing has changed on your
+  account." `listConnectionStatuses` shows `capability: "pending"` for the same state
+  (`credential ? "available" : "pending"` in `reporting-connections.ts`). Rollback is hiding the button; the table stays.
+- **Connect:** `ConnectSession` purpose `tiktok_ads` (provider `tiktokAds`, return page Connections), the same
+  purpose-based path as Meta Ads (`adsConnectService.completeTiktokAdsAuthorization`): actor and `ads` permission
+  re-check, single-use claim, replay/expired/cancel handling, the redirect allowlist. At connect the configured URL
+  gets `state=<sessionId>.<nonce>` (set or replaced). The callback reads `auth_code` (`code` only as a fallback), then
+  `POST /open_api/v1.3/oauth2/access_token/` and `GET /oauth2/advertiser/get/`; `code != 0` is a failure also on
+  HTTP 200. The advertiser list is best effort (the token response ids name the advertisers when it fails). The
+  numeric scope ids are stored, not validated. A transport failure before the code is accepted releases the claim
+  for a retry; any other failure ends the session.
+- **Storage:** `IntegrationTiktokAds` (one row per workspace: encrypted `auth`, `scopes`, `advertisers`; a row means
+  connected, a `status` column arrives with its first writer), cascade-deleted with the workspace. The token does not expire. Not a
+  `Connection`-engine row (`CONNECTION_REGISTRY.tiktokAds` is `null`).
+- **Disconnect:** the confirm dialog, `disconnectTiktokAdsAction` (`ads`, still allowed after the plan expires) or
+  `ads.disconnectTikTokAds`. One `DELETE ... RETURNING`, then a best-effort `POST /oauth2/revoke_token/` for the deleted
+  row's token; a failed revoke is logged at warn and never blocks. Deleting a workspace removes the row without
+  a revoke call.
+- **Reporting (stage 1 PR 5):** `ads.getAttributedAds` reads TikTok at every level through
+  `ads-analytics/tiktok-network-adapter.ts` (below, "TikTok reporting").
+- **Known gaps:** no refresh/reconcile job (an advertiser TikTok no longer lets the token read fails on its own,
+  `partial`), and tenants hide the card only with `ads` (no `ads.tiktok` value).
+
+### TikTok reporting
+
+Built from TikTok's official Marketing API v1.3 docs only (read 2026-12-24); **docs only, not checked on a real
+account**: every endpoint, field, limit and code below needs a real advertiser with delivery before release.
+Pages: Run a synchronous report, Basic reports (supported metrics, dimensions, filters), Reporting FAQ, Get
+campaigns / ad groups / ads, Get ad account details, Upgraded Smart+ FAQ, Rate limits, Return codes
+(`business-api.tiktok.com/portal/docs/<page>/v1.3`; each is cited where its field is used in
+`integrations/tiktok-ads/src/apis/{reporting,entities}.ts`).
+
+- **Reads, per advertiser of the connection** (`Access-Token` header, the token decrypted by
+  `integrationTiktokAdsService.readReportingAccess`, never logged): `GET /advertiser/info/` (currency and timezone;
+  an advertiser without a currency is left out, never shown in another currency), `/campaign/get/`,
+  `/adgroup/get/` and `/ad/get/` (each `primary_status: STATUS_ALL`: the ad default `STATUS_NOT_DELETE` would drop a deleted
+  creative's creative -> ad mapping; every page, 1,000 a page), `/ad/get/` with
+  `ad_ids_v2` (the names of Upgraded Smart+ ads), then `GET /report/integrated/get/` (`report_type: BASIC`,
+  `service_type: AUCTION`) for the level: `AUCTION_CAMPAIGN` by `campaign_id`, `AUCTION_ADGROUP` by
+  `adgroup_id`, `AUCTION_AD` by `ad_id`, with the level's status filter `STATUS_ALL` (deleted objects included),
+  every page. The report dates are the advertiser's days (the report's whole days, as Google).
+- **Columns:** `spend`, `impressions`, `reach`, `clicks` ("Clicks (destination)", our `clicks`; CTR, CPC, CPM
+  recomputed), `complete_payment` / `total_complete_payment_rate` (website purchases and their value only; ROAS
+  = value / spend), `comments` (paid comments), and the two conversation numbers kept apart:
+  `messaging_total_conversation_tiktok_direct_message` → `tiktokDirectMessageConversations`,
+  `messaging_total_conversation_instant_messaging_app` → `tiktokMessagingAppConversations` (columns "TikTok DM
+  conversations" and "Messaging app conversations (TikTok)", in the Messages preset). Budget: the campaign's
+  (`BUDGET_MODE_DAY` daily, `BUDGET_MODE_TOTAL` lifetime), else the ad group's; no `remaining` (it needs lifetime
+  spend). Status: the object's own switch (`operation_status`). No link clicks, frequency, leads, new messaging
+  contacts, delivery status or review. No row actions (PR 7).
+- **One row per ad (`ad_id_v2`, quang-cao-8):** the ad level is read by `ad_id` (messaging metrics are documented
+  only with `advertiser_id` / `campaign_id` / `adgroup_id` / `ad_id`), and the creatives of an Upgraded Smart+ ad
+  (`smart_plus_ad_id` in `/ad/get/`) are added up into it; its reach is "-" when it has several creatives.
+  Facts keep the clicked id; the report maps it (`adKeyAliases`: conversations and orders in TypeScript, phones in
+  SQL through a `jsonb_to_recordset` alias join, so distinct phones are counted over all creatives at once). A
+  clicked id `/ad/get/` does not list keeps its own row.
+- **Ranges (an-toan-5):** a synchronous report covers at most 365 days (30 with the day dimension, which this
+  report never asks): 366 days are two reads, their numbers added, reach "-" (`reachNotRead: readInParts`).
+- **Over 20,000 ads:** TikTok reports only the newest 20,000 and sets `X-Tt-Ads-Throttle`; the cut read is thrown
+  away and read again with `campaign_ids` (100 a request, from the lists and the cut read), a part still cut is
+  halved, and one campaign still cut fails the advertiser with `tooManyAds`. A cut total is never shown.
+- **GMV Max** campaigns are not in these reports or in `/ad/get/` (`/gmv_max/report/get/`):
+  `networkCoverage[].gmvMaxNotIncluded` is always set and the page says so with the website-purchases note.
+- **Limits:** every request is counted first per TikTok app and endpoint (`ads-analytics/tiktok-read-quota.ts`:
+  10 a second, 600 a minute, the Basic level); `40100` / `40016` park the app's endpoint and `40133` the
+  advertiser's path for 5 minutes (`ads:throttle:tiktok:*`), and the last snapshot is served stale. Whether a
+  `40100` is the minute or the day limit (wait until 00:00 UTC) cannot be told apart from the docs: a day limit
+  keeps answering `40100` and parks again. `40102` / `40104` / `40105` are `reconnectRequired`; `40001`,
+  `40106`, `40119`, `40300`, `40301` leave that advertiser out (`partial`). Snapshots: 60 minutes per
+  (workspace, grant, level, range); a reconnect changes the grant.
+
+### Google Ads access level and the capability log
+
+The super admin sets the Google Ads **access level** (Explorer, Basic or Standard) on the Google Ads platform
+credential, to what Google approved for the Google Cloud project. A credential saved before the setting
+existed reads as Explorer. Saving without a value keeps the stored one.
+
+`metaAdsCapability` (`packages/business/src/ads-capability/`) answers `available`, `reconnect` or
+`pending` from Meta's own error. It is report-only: when a Meta write fails (creating
+an ad, changing its status, creating a retarget audience), the failure is rethrown unchanged and the answer
+the check would have given is logged at warn level (`ads capability check would not answer available`).
+Nothing the person sees changes.
+
+### Google campaign report
+
+The Ads page (`/ads/ad-performance`) shows a **Meta / Google** select when the workspace has a Google Ads
+connection that the tenant shows (`network` URL param, default Meta). Google shows the connected account's
+**campaigns** with cost (`spend`), impressions, clicks, CTR, CPC and CPM; the columns Google has no number for
+(reach, conversations) are not shown. No new scope: the existing `adwords` connection is read, so no customer
+reconnects.
+
+- **API**: `ads.getCampaignPerformanceReport` (`GET /v1/ads/reports/campaign-performance`, private twin
+  `adsAPI.getCampaignPerformanceReport`), one explicit row schema for every network (`network: "google"`
+  today and the default; Meta and TikTok join through the same procedure). There is no `adAccountId` input: a
+  workspace has one connected account, returned as `adAccount.id`. Same report states as the ad report:
+  `notConnected`, `reconnectRequired` (expired grant or a stored scope short of `adwords`),
+  `adAccountNotFound` (Google user without permission), `tooLarge` (366 days, or over 2,000 campaigns),
+  `unavailable`. A developer token or Cloud project Google has not approved is `unavailable`
+  `providerUnavailable` and logged at warn, never a reconnect.
+- **Read**: ONE `googleAds:searchStream` request per build (`GOOGLE_ADS_CAMPAIGN_REPORT_LIMIT`, v25):
+  `campaign.id/name/status`, `customer.currency_code/time_zone`, `metrics.cost_micros/impressions/clicks`
+  `FROM campaign WHERE segments.date BETWEEN ... ORDER BY metrics.cost_micros DESC`. int64 metrics are JSON
+  strings. CTR, CPC and CPM are computed from the sums (CTR in percent, as for Meta).
+- **Snapshot**: the shared store and coalescing, key (workspace, customer, range), fresh 60 minutes
+  (`SLOW_SOURCE_SNAPSHOT_FRESH_MS`), retained 2 hours (the workspace index scores each entry by its own expiry, so Meta entries still leave after 30 minutes); search, sort and paging run on it (`snapshotId`).
+- **Daily read budget** (`google-read-quota.ts`): Google counts operations per Google Cloud project over a
+  sliding 24 hours (a request Google refuses counts; one searchStream is one operation, next pages are free;
+  each mutate operation is one, so `ads.updateEntityStatus` charges one per Google object it sends here too).
+  One counter per platform `googleAds` credential (`DecryptedCredential.id`: every owner on that credential
+  shares one project and one budget), hourly Redis buckets (26 h TTL); the window is the current hour plus the
+  24 before it, so it never covers less than Google's. A read is counted first (atomic increment), then the
+  window is summed with one MGET; over the cap the increment is taken back and the read refused, so the cap is
+  exact. Each workspace also has its own counter capped at 10% of the credential's cap (`WORKSPACE_SHARE_OF_CREDENTIAL_CAP`), charged in the same call, so one tenant cannot use up the shared budget; a refusal by either takes back both counts. Redis down fails closed for Explorer and Basic (a stale copy is served); Standard has no counter.
+  Caps from the credential's access level: Explorer 2,304 of 2,880, Basic 12,000 of 15,000, Standard none;
+  the other 20% is room for the Google Ads API calls this counter does not meter: conversion setup, the
+  Conversions page reads and legacy `uploadClickConversions` uploads. Data Manager uploads are a different
+  API and never touch it. Over the cap, or on a 429, the report serves the last copy as `ready` with
+  `isStale: true`, `dataAsOf` and an `appThrottled` warning, else `unavailable` `appThrottled` with
+  `retryAfterSeconds`; nothing is sent to Google.
 
 ### Meta permission release
 
@@ -523,7 +710,8 @@ returns to Settings → Integrations → Facebook Ads.
 
 Requested Meta scopes (`FACEBOOK_ADS_SCOPES`): `ads_read`, `ads_management`, `pages_manage_ads`,
 `pages_read_engagement`, `pages_show_list`; the WhatsApp Click-to-Message connect adds
-`whatsapp_business_management`, and the Instagram one adds `instagram_basic`.
+`whatsapp_business_management`, and the Instagram one adds `instagram_basic`. The creator partnership
+reconnect adds `instagram_branded_content_ads_brand` and `business_management` on top of the Instagram ones.
 
 ### Meta Graph version
 
@@ -544,10 +732,12 @@ examples.
 |-----------|-------|-------------|--------------|
 | `ads.getAdPerformanceReport` | `GET /v1/ads/reports/ad-performance` | `ads` | member `ads` or `analytics` |
 | `ads.getDailyPerformanceReport` | `GET /v1/ads/reports/daily-performance` | `ads` | member `ads` or `analytics` |
+| `ads.getCampaignPerformanceReport` | `GET /v1/ads/reports/campaign-performance` | `ads` | member `ads` or `analytics` |
 | `ads.getAdConversationsReport` | `GET /v1/ads/reports/conversations` | `ads` | member `ads` or `analytics` |
 | `ads.listReportingAdAccounts` | `GET /v1/ads/ad-accounts` | `ads` | member `ads` or `analytics` |
 | `ads.listConnectionStatuses` | `GET /v1/ads/connection-statuses` | `ads` | member `ads` or `analytics` |
 | `ads.disconnectReportingConnection` | `DELETE /v1/ads/reporting-connections/workspace` (`204`) | **`adsAdmin`** | none (the UI uses `disconnectFacebookAdsAction`) |
+| `ads.disconnectTikTokAds` | `DELETE /v1/ads/tiktok-connection` (`204`) | **`adsAdmin`** | none (the UI uses `disconnectTiktokAdsAction`) |
 
 - `getAdPerformanceReport` input: `network` (default `meta`), `adAccountId?`, `currency?`, `from`, `to` (`YYYY-MM-DD`,
   at most 366 days), `conversationChannel?`, `withConversationsOnly` (default `false`), `search?`,
@@ -581,14 +771,17 @@ examples.
   disabled | unsettled | pendingReview | pendingSettlement | inGracePeriod | pendingClosure | closed |
   other` from Meta's `account_status`. `complete: false` means a source failed or a list was cut
   short, so an account may be missing.
-- `listConnectionStatuses`: `{ items: [{ kind: adsWide | clickToMessage | googleAds,
+- `listConnectionStatuses`: `{ items: [{ kind: adsWide | clickToMessage | googleAds | tiktokAds,
   network, channel?, integrationId?, inboxId?, label, status }] }`, including invalid and expired
   connections (unlike `ads.listConnections`, which stays active-only). There is one `clickToMessage` item
   for every ads-eligible channel integration, connected or not (`notConnected` = no ads connection), and
   only that kind also has `inboxId` and the status `unsupported` (an Instagram account connected through
   native login); `adsWide` and `googleAds` keep `connected | reconnectRequired | notConnected`. The
   Conversions API is not listed: it has its own section. Hidden kinds (white-label) are omitted. No Meta
-  call.
+  call. The `tiktokAds` item (network `tiktok`) also has `advertisers: [{ advertiserId, name }]` and
+  `capability` (`available | pending`).
+- `disconnectTikTokAds`: deletes the TikTok Ads authorization and revokes its token best effort; `204` also when
+  nothing is connected; allowed after the plan expires; a read-only token is refused.
 - `disconnectReportingConnection`: the Ads-wide `revokeAndDisconnect`; `204` also when nothing is
   connected; allowed after the plan expires; a read-only token is refused. `adsAdmin` is the scope for
   connection administration from now on; the existing `DELETE /v1/ads/connections/{channel}/{integrationId}`
@@ -597,14 +790,14 @@ examples.
   with `scopes: null` has it.
 - Starting OAuth stays a browser redirect (exempt from invariant 23).
 - Unchanged: `/v1/ads/analytics/*`, `/v1/ads/funnel*`, `/v1/ads/{channel}/ad-accounts`,
-  `/v1/ads/campaigns/*`, `/v1/ads/connections`, `/v1/ads/conversions/export`,
+  `/v1/ads/campaigns/*`, `/v1/ads/partnership-content` and `/v1/ads/partnership-ads` (new, scope `ads`), `/v1/ads/connections`, `/v1/ads/conversions/export`,
   `/v1/ads/retarget-audiences`, `/v1/ads/referral-*`, `/v1/ads/capi-delivery`. Moving a page in the UI
   never changed its public API. The private `retargetAdAction` now requires a channel; the public
   retarget is unchanged.
 
 **CLI** (`apps/cli/src/openapi-loader.ts`, `COMMAND_NAME_OVERRIDES`): `chatbotx ads reporting-ad-accounts`
 (the derived name would have collided with `ads ad-accounts list <channel>`),
-`ads reports-ad-performance`, `ads reports-daily-performance`, `ads connection-statuses`,
+`ads reports-ad-performance`, `ads reports-daily-performance`, `ads reports-campaign-performance`, `ads connection-statuses`,
 `ads disconnect-reporting-connection`. Names are pinned in
 `apps/cli/__tests__/openapi-loader-command-names.test.ts` and listed in `apps/cli/README.md`. No
 reporting operation sets `visibility: "default"`, so they are reachable on MCP through
@@ -664,6 +857,53 @@ at all keeps `reconnectRequired` / `unavailable` / `adAccountNotFound` (a health
   budget, and concurrent requests for the same key share one build (the snapshot lock for the ad
   report and the chart).
 
+## Ad accounts of the Ads menu
+
+A workspace chooses which ad accounts its Ads menu works with, once for every member (like the saved
+columns and cards, but workspace-wide). Stored in `AdsSettings` (`metaAdAccountIds`, `tiktokAdvertiserIds`,
+`text[]`, NULL = every account; no row = every account, so nothing changes for existing workspaces). A list is an
+explicit choice: accounts added later are not in it. Google Ads has one connected customer, so it has nothing to choose.
+
+- **API**: `ads.getSettings` returns `adAccounts: { meta, tiktok }` (`null` = all); `ads.updateSettings`
+  (scope `adsAdmin`; builder twin: member permission `ads`, `PATCH /workspaces/{id}/ads/settings`) takes a partial
+  body, a key left out is unchanged, `null` returns a network to all, a list is 1 to 500 ids (`act_<digits>` / digits),
+  de-duplicated. `ads.listReportingAdAccounts` lists only the chosen accounts; `includeUnselected: true` lists every
+  account, each with `selected` (the settings screen uses it).
+- **Where it applies** (read filter only; facts and attribution are never stopped, choosing again brings the numbers back):
+  Meta `resolveReportingSources` (`accounts` filtered, `selectedAccountIds` set: reports, daily chart, all-accounts
+  groups, entity status/advice resolution); an explicit `adAccountId` outside the choice is `adAccountNotFound`
+  (`resolveReportAccountScope`). TikTok `tiktokReportingAccessOf` narrows `integration.advertisers` (reads, status
+  writes, advice; the snapshot and inventory cache keys carry the advertiser ids). `ads.getAttributedAds` and
+  `ads.exportReport` use those reads and narrow **our own numbers** by one SQL predicate (below); a row the network
+  does not list in a chosen account is hidden too (`isOutsideAccountSelection`: not for `Ad unknown` style rows, other
+  networks, or a network that could not be read). The Time report (conversations over time, no ad dimension) and the
+  referral card are not narrowed.
+- **Ownership table `AdsAdOwnership`** (`(workspaceId, network, adKey)` primary key, `adAccountId`, `campaignId`,
+  `updatedAt`; index `(workspaceId, network, adAccountId)`; FK to `Workspace` with cascade, led by the PK so the purge
+  lookup is indexed; derived data, no template copy). Facts store the clicked ad key (and campaign) but no ad account,
+  so ownership is persisted instead of derived from the live inventory on each read (that raced with new facts and
+  needed an unbounded exclusion list). `adKey` is the key facts store: Meta's ad id; TikTok's `ad_id_v2` and every
+  creative id that names it. It is filled by `recordAdOwnership` (`ads-attribution/ad-ownership.ts`) from the inventory
+  `getAdsAttributedAds` already read (Meta ads of the read accounts, TikTok `adRefs`), one bulk upsert per 1000 ads
+  through `adsAdOwnershipRepository.upsertMany`; a row that did not change is not rewritten. Only a network with an
+  explicit selection is recorded (no selection: nothing reads ownership, no write, no Redis call), and only once per
+  snapshot build: a `distributedStore.claimKey` marker keyed by workspace, network, the chosen accounts and the
+  network's `dataAsOf` (the snapshot's build time) is taken first, so a report served from a cached snapshot writes
+  nothing, a new build or a changed selection (the snapshot key carries the chosen accounts, so that read is fresh)
+  records again. No new network call and nothing on the message-receive path; a failed write is logged, gives the
+  marker back and never fails the report.
+- **The predicate** (`AttributedAdsScope.adAccountSelections`, per narrowed network; the same SQL in every
+  attributed-ads query: conversations, orders, phones per row at every level, the distinct total). A fact of a network
+  with a selection counts when (a) it has no ad key and no campaign id, or (b) `EXISTS` an ownership row for
+  `(workspaceId, network, fact adKey)` (primary key probe) in a chosen account, or (c) it has no ad key and its
+  campaign is the campaign of an ownership row of a chosen account (an uncorrelated subquery, expected to be hashed). A fact whose ad
+  has no ownership row (a new ad before its first inventory read, an ad of an unread account) is hidden, never counted:
+  the choice never widens. Networks without a selection add no predicate (the queries are the old ones). The chosen ids
+  are one jsonb parameter read once per statement. `networkCoverage[].accountSelectionNarrows` still tells when a
+  chosen network was not fully read (ownership may be incomplete).
+- **UI**: Connections page, card "Ad accounts in Ads": per network "All accounts" or a ticked list, Save needs member
+  permission `ads`; saving invalidates every `adsAPI` query.
+
 ## Inbox filter (reports)
 
 Both reports (`ads.getAdPerformanceReport`, `ads.getDailyPerformanceReport`, public and builder twins)
@@ -689,6 +929,200 @@ schema error and is never read as "every inbox".
   counts by the selected options' integrations (the page loads them with the options through
   `adsAnalyticsService.listInboxIntegrations`, so it needs no report); the referral card is hidden.
 
+## Attribution facts (internal)
+
+Two tables hold the attribution statistics. The conversation, phone and order facts below write `AdvertisingAttributionFact`; `ads.getTimeReport` and `ads.getSettings` / `ads.updateSettings` (below) read them. The builder's Time page (`/ads/time`) shows them.
+
+- `AdvertisingAttributionFact`: one row per outcome (`conversationStarted`, `phoneCaptured`, `orderCreated`) per attribution version, keyed by `(workspaceId, outcomeType, outcomeKey, attributionVersion)`. It is hash-partitioned by `workspaceId` (32 partitions) with no foreign keys, like `ContactInfoCapture`. A write only lands with a higher `revision`. The workspace purge drains it (`PARTITIONED_WORKSPACE_TABLES` and `NO_FK_WORKSPACE_TABLES`) and `ContactService.delete()` removes a deleted contact's rows through `advertisingAttributionFactRepository.deleteByContactIds`.
+- `AdsSettings`: one row per workspace (cascade on workspace delete), holding `phoneCountMode` (`perAdClick`, `perContact`, `perMessage`). The column has no default: every insert writes it, and no row reads as `perAdClick`. It is a workspace preference, so templates do not copy it.
+
+### Conversation and phone facts
+
+Two outcomes are written for inbound contact messages, off the message path, through the `adsAttribution` queue (hosted in the `low` worker; `ADS_ATTRIBUTION_CONCURRENCY`, default 4, and `ADS_ATTRIBUTION_JOBS_PER_SECOND`, default 100).
+
+- **Candidate filter, no query.** `message:received` carries two optional booleans, set only for a contact-authored `message` (never a comment or our own send): `mayStartConversation` (the contact inbox's `lastIncomingMessageAt`, read before the message was recorded, is empty or at least 7 days older) and `hasPhone` (the message's text held a phone number, from the contact-info kinds the message path already extracted; the webchat action detects them itself). The `ads-attribution` listener queues one job per message that has either, with id `msg-<messageId>`; every other message costs one in-memory check. The same hints are set by the webchat action.
+- **Conversation start.** A message starts a conversation when no eligible message of the contact inbox's direct conversations (the DM and every `email:*` thread) lies after `T - 7 days` and before it in `(createdAt, id)` order; exactly 7 days earlier still starts. Eligible means type `message`, not deleted, incoming, or outgoing without a send error; comments and activities never count. After settling the message the job settles the next incoming message within 7 days too, because an earlier message stored late can end that one's start (its fact becomes `retracted`).
+- **Phone.** A message with `hasPhone` gets one `phoneCaptured` fact (`outcomeKey = phone:<messageId>`), organic ones kept. Recounts never create phone facts: phones count from the day the facts were switched on; a recount only re-credits an existing one.
+- **Credit.** The winning touch is the newest `ContactReferralEvent` of `type = 'ad'` on the same contact inbox with `occurredAt` in `[T - 7 days, T]` that was stored no later than `T + 72 hours` (ties by id), compared by the exact microsecond time. The fact (version `last_touch_7d_v1`) is `attributed` with the touch's network, ad key (Meta/TikTok `adId`; Google `adGroupId~adId`; empty when the touch has no ad id, or, for Google, no ad group), campaign and `touchAt`, or `organic`. A fact is only rewritten when its content changed, and then its revision goes up by one. "Provisional" (outcome younger than 72 hours) is not stored: readers derive it from the outcome time.
+- **Recount jobs.** The `recount` job re-derives the incoming messages of a contact inbox in a time range, a page of 100 at a time (a full page queues the next one with a cursor). It is queued after the write commits: once per stored chunk of imported history (from the chunk's oldest message to 7 days after its newest), and for a touch that arrives without a new carrying message (the pending-click repair, referral-only events and a Google click lookup), from the stored touch time (a Google click keeps its own click time) to 7 days after it; nothing is queued when no touch was recorded. A recount reads the page's eligible messages over the 7 days before it once and decides every start in memory. Enqueueing waits at most 2 seconds on the queue and never throws. A recount job has no job id: a duplicate is harmless and an id would drop a later chunk.
+- **Safety.** Each job runs in one main-database transaction under the workspace purge fence, a live-contact lock and a per-contact-inbox advisory lock, so two messages of one contact inbox are decided one after the other. Message reads go to the primaries of every message database and fail closed: a database that cannot be read makes the job throw and retry, never decide on a partial view.
+- **Accepted loss.** The statistic is not urgent and the jobs are not durable beyond BullMQ. A lost message job undercounts that message; a lost recount can leave a stale start (imported history) or a stale credit (a late touch). Nothing repairs them. Old data is not backfilled: counting starts when the first fact is written (see `countedSince` below). A WhatsApp call moves `ContactInbox.lastIncomingMessageAt`, so a direct message sent right after a call can skip the candidate filter and its start goes uncounted (a rare undercount, accepted). The phone flag comes from the same detection as the contact update; when that update fails (logged), the message gets no phone fact, as the broadcast phone statistic.
+- **Kill switch.** `ADS_ATTRIBUTION_FACTS_ENABLED` (default `true`, like `CONTACT_ACTIVITY_WRITES_ENABLED`): off, no hint is computed, no job or recount is queued, and a job already queued does nothing.
+
+### Order facts
+
+One `orderCreated` fact per order (`outcomeKey` = the order id, `outcomeOccurredAt` = `Order.createdAt`), written off the order path through the same `adsAttribution` queue. A later status change revises that fact; it never creates a row for the day of the change.
+
+- **Queued after the commit, identity only.** `enqueueOrderRecount({ workspaceId, orderId })` (bounded wait, logged, never throws, no custom job id, so a later change of the same order is queued too) is called by `orderService` after `place`, `transition`, `markPaid`, `afterPaid`, `syncExternal` (before its silent return, so a history sync counts) and `delete`. The job reads the order as it is now, never a snapshot, so a payment-only change, a refund, a changed total or contact is picked up by the next job.
+- **Credit.** The winner is the newest ad touch of the order's contact, on any of its inboxes (`findWinningAdTouchForContact`), with `occurredAt` in `[createdAt - 7 days, createdAt]`, stored no later than `createdAt + 72 hours`; ties by id. An order with no winner is an `organic` fact (the order's own inbox and channel); with one it is `attributed` to the touch's network, ad and campaign, on the touch's inbox and channel, while `contactInboxId` stays the order's own. A click after the order never wins it; a click detected late re-credits it: the touch enqueue helper also queues a `contactOrders` job (the contact's orders created from the touch time to 7 days after it, 50 per page with a cursor), which runs the same single-order recount. A touch stored with an inbound message (`recordInboundActivity`) queues only the `contactOrders` job, after its transaction commits and only when a touch was stored: the message's own job is queued after that commit, so it needs no message recount. An order with no contact, or deleted, retracts its fact. The recount holds the workspace purge fence, the live contact and an advisory lock per order, and re-reads the order after the contact lock (a contact changed in between throws, so the job retries).
+- **Acceptance time.** Only a local transition (webshop, API, manual) is evidence: `orderAcceptedAt` = `Order.acceptedAt` with `orderAcceptedAtSource = orderEvent`. A Shopify or WooCommerce order stores the time of the sync, not of the acceptance, so both columns stay null (unknown).
+- **Metrics** (attributed facts only, computed by the report query): `newOrders` = every attributed order; `closedOrders` = accepted with evidence within 7 days after the winning touch, status not `cancelled`, payment not `refunded` (shipped and completed stay closed; taking a refund back reopens it); `unknownOrders` = accepted, shipped or completed with no acceptance evidence; `closeRate` = `closedOrders / (newOrders - unknownOrders)`, null when that is 0 (10 new, 2 unknown, 6 closed = 0.75). Revenue is the sum of the closed orders' `value` per currency, never across currencies.
+- **Coverage.** Orders have their own write-once marker, `InstanceSetting` `adsAttribution.ordersCountedSince`, recorded by the first order recount job that runs (`order` or `contactOrders`, in the worker; the order write path only queues). The conversation marker is older; reusing it would report zero orders for days before they were counted. A recount skips an order created more than a minute before the marker (the grace keeps the order whose change queued that first job), or past the 25-month retention. Nothing is backfilled.
+- **Accepted loss, and a limit.** Like the other facts, a lost job leaves a stale number (a lost delete or refund job overstates, not only understates); nothing repairs it. Orders mirrored from a store keep their terminal status (a store-side cancel after `concluded` is not seen), so their numbers follow our copy of the order. No index was added: the contact's orders are read by `Order_contactId_idx`.
+- **Kill switch.** `ADS_ATTRIBUTION_FACTS_ENABLED=false` also stops order jobs.
+
+### Time report and settings
+
+- **`ads.getTimeReport`** (`GET /v1/ads/reports/time`, scope `ads`): conversations started and phones captured from ads over time, read from the facts with no Meta call and no ad connection needed. Input: `from` (inclusive) and `to` (exclusive) as ISO 8601 instants with an offset, `from < to`, at most 366 days (up to two hours more, so 366 local days that cross a clock change fit); `bucket` `hour` (range of at most 31 days, with the same allowance), `day`, `week` (Monday first), `month` or `year`; optional `network`, `channel`, `inboxIds` (at most 50, deduplicated, any channel, each must be an inbox of the workspace or the call is a 400 `invalidInboxIds`) and a `phoneCountMode` override. Buckets are cut at local hour, midnight, Monday, month and year starts in the workspace timezone (`workspaceRepository.listTimezones` + `resolveTimezone`); the first and last bucket are clipped to `[from, to)`. A day with a clock change is 23 or 25 hours; with `hour`, the skipped hour has no bucket and the repeated one is two buckets.
+- **Output**: `timezone`, `phoneCountMode`, `countedSince`, `provisionalSince`, `buckets[]` (oldest first) and `totals`. Each of them has `conversationsFromAds` (`[{ network, count }]`, includes clicks whose ad is unknown), `organicConversations`, `allConversations`, `phonesFromAds` and `coverage { countedSince, complete }`. Every field is always present; unknown is `null`, never 0. A `network` filter makes organic and all conversations `null` (they have no network).
+- **Counted since.** `countedSince` is the instant the first fact was written, kept once in `InstanceSetting` (key `adsAttribution.countedSince`, written with `getOrCreate`, so it never moves) by the first message job or recount. A bucket (or the totals) that starts before it, or before the 25-month retention cutoff, has `coverage.complete: false` and null numbers. Before the first fact, everything is null. Switching the kill switch off and on again does not move it: the time the facts were off is a gap the report does not know about (known limit). Imported chat history can still change conversations older than `provisionalSince`; `provisionalSince` (now minus 72 hours) only covers clicks detected late.
+- **Phones** (attributed phone facts only): `perAdClick` counts distinct (contact, click), `perContact` distinct contacts, `perMessage` every message. Conversation totals and `perMessage` phone totals are the sum of the bucket rows (each fact is in exactly one bucket). Distinct phone totals (`perAdClick`, `perContact`) are computed independently over the whole range, never summed, so a contact who sent a phone on two days is two in the day buckets and one in a `perContact` total.
+- **SQL.** One scan per metric group over `(workspaceId, outcomeType, outcomeOccurredAt)`, with `workspaceId`, `attributionVersion = last_touch_7d_v1`, the outcome type, the range and `state <> retracted` always in the filter; the bucket is found with `width_bucket` over the bucket start instants built in the application, so DST needs no SQL date arithmetic. No cache. Only the buckets after `countedSince` are read.
+- **`ads.getSettings`** (`GET /v1/ads/settings`, scope `ads`) returns `{ phoneCountMode, adAccounts: { meta, tiktok } }` (default `perAdClick`, `null` accounts; see "Ad accounts of the Ads menu"); **`ads.updateSettings`** (`PATCH /v1/ads/settings`, scope `adsAdmin`, full-access token) sets it. It changes how stored facts are counted, never the facts.
+- **Retention.** Facts are kept 25 calendar months by `outcomeOccurredAt`. The daily `adsAttributionFactRetention` schedule (04:50, lock `ads-attribution-fact-retention`) fixes one cutoff per run, walks workspaces by id (the position is kept in Redis between runs), and per workspace and outcome type deletes batches of 1000 by exact primary key through the `(workspaceId, outcomeType, outcomeOccurredAt)` index, with a pause between batches and a batch and time budget per run (a backlog is logged and continued on the next run). It runs even when `ADS_ATTRIBUTION_FACTS_ENABLED` is off. The materializer never writes a fact older than the cutoff, so a recount cannot bring back an expired one.
+- **Orders in the report.** Each bucket and `totals` also carry `newOrders`, `closedOrders`, `unknownOrders`, `closeRate` (0 to 1), `revenueByCurrency` (`[{ currency, amount }]`, a decimal string), `ordersByNetwork` (`[{ network, newOrders, closedOrders, unknownOrders }]`) and `orderCoverage { countedSince, complete }` (see "Order facts"). Coverage is judged on its own against `ordersCountedSince`, so a bucket can be counted for conversations and unknown (`null`) for orders. Order sums across buckets are exact; `totals.closeRate` is recomputed from the sums. The `network`, `channel` and `inboxIds` filters apply to the credited touch's network, channel and inbox. One grouped scan (bucket, network, currency) reads only the buckets counted for orders. The builder twin is `GET /workspaces/{workspaceId}/ads/reports/time` (member permission `ads` or `analytics`), calling the same function. `provisionalSince` covers late clicks only: a cancel, refund or acceptance can change any older bucket.
+
+### Per-ad, ad set and campaign report (`ads.getAttributedAds`)
+
+- **`ads.getAttributedAds`** (`GET /v1/ads/reports/attributed-ads`, scope `ads`; builder twin `GET /workspaces/{workspaceId}/ads/reports/attributed-ads`, member permission `ads` or `analytics`, same function `getAdsAttributedAds` in `packages/business/src/ads-attribution/attributed-ads.ts`): our numbers per ad (`level: ad`, key `network` + `adKey`), per ad set (`level: adSet`, key `network` + `adSetId`) or per campaign (`level: campaign`, key `network` + `campaignId`) for every network, next to the network's own numbers at that level. Schema: `attributed-ads-schema.ts` (subpath `@chatbotx.io/business/ads-attribution/attributed-ads-schema`).
+- **Range.** `from`/`to` are ISO instants; they are widened to whole days of the workspace timezone (`from` down to its day start, `to` up to the next day start; an exact day start stays) and the answer has `requestedRange`, `effectiveRange` and `expandedToWholeDays`. More than 366 local days is `{ state: "tooLarge", reason: "rangeTooLong" }`. The network is read for the same calendar days in each ad account's own timezone (`networkCoverage[].timezone`).
+- **Our numbers** (attributed facts only, `last_touch_7d_v1`): `conversations`, `phones` (by `phoneCountMode`), `newOrders`, `closedOrders`, `unknownOrders`, `closeRate`, `revenueByCurrency`, with the same order rules as the Time report (the closed/unknown SQL predicates are shared in `repository.ts`). `coverage` (conversations, phones) and `orderCoverage` (orders) are judged on the effective `from`; an incomplete one makes those numbers `null` on every row and in `totals`, never 0, and their facts are not read.
+- **Rows.** The union of the network's rows and our fact groups. Meta: `readMetaNetworkLevel` (`ads-analytics/meta-network-adapter.ts`, every currency group, the default first) serves the shared ad snapshot and the level snapshot; the rows of the level carry Meta's own numbers at that level (a campaign's or ad set's reach and frequency are Meta's, never a sum of ads), its budget (daily or lifetime, the campaign's when set there, else the ad set's, never summed), delivery status, own switch (`configuredStatus`) and, on ads, review notes. A row is listed when it delivered in the range or is not archived/deleted. `networkData` keeps `clicks` / `ctr` / `cpc` as all clicks and adds `linkClicks` / `linkCtr` / `linkCpc`, `reach`, `frequency`, `leads` (every Meta `lead` action), both messaging counts, purchases, purchase value and ROAS, comments. **Changed 2026-12-24:** campaign rows used to be the sum of their ads; they are now Meta's campaign-level numbers (no switch: the API was one day old). Google: `readGoogleNetworkLevel` (`ads-analytics/google-network-adapter.ts`, the one connected account, every GAQL request counted against the daily read budget, 60-minute snapshot per level and range) at every level; Google's ad group is the `adSet` level (the UI says "Ad groups" with Google picked) and a Google ad row's id is the fact `adKey` `adGroupId~adId`. `networkData` adds Google's own `conversions`, `conversionsValue` and `allConversions` (null for Meta; sortable, totals only with one network). Reach only on campaign rows and only for ranges up to 92 days (over it `networkCoverage[].reachNotRead: rangeTooLong`); messaging conversations started at campaign and ad group level; the budget is the campaign's on every row (`budget.sharedCampaignCount` when shared, `remaining` never: no lifetime spend is read); `status` is null (Google's delivery is not read) and `configuredStatus` is Google's switch (`ENABLED`, `PAUSED`, `REMOVED`). Performance Max campaigns have a campaign row only: `networkCoverage[].performanceMaxCampaignIds` lists them, the page marks the row and says the ad group and ad tabs add up to less. An ad Google has no name for (most types) has `unnamedAd { type, id }` and `name` `<AdType> <id>`; the page shows the type in words (untranslated types as Google names them). The old `ads.getCampaignPerformanceReport` Google read is unchanged. TikTok: no reporting read yet (`networkCoverage` `unavailable` / `notSupported`). A fact's campaign and ad set are the network's current ones of its ad (Meta inventory; Google: the ad group in its `adKey`, an ad never leaves it, and that ad group's campaign from Google's rows of the level; `ParentsOfAd`), else the campaign its click stored (no ad set for Meta); at ad level an ad the network does not list shows the smallest stored campaign. `adKey` null is the network's `Ad unknown` row, `adSetId` null at ad set level the campaign's `Ad set unknown` row, `campaignId` null the `Campaign unknown` row; all are ordinary pageable rows, never organic. Row `key` = `<network>:<adKey, adSetId or campaignId>`; an unknown ad or ad set is `<network>::<campaignId>`, `<network>:` with no campaign either.
+- **Narrowed by `channel` or `inboxIds`.** Rows with no fact there are left out. An ad row keeps the whole ad's numbers. A campaign or ad set row's network numbers are the sum (`sumNetworkMetrics`) of only its Meta ads with facts in that scope, ratios recomputed, `reach` and `frequency` null, entity data (budget, status) from the level row: a sibling ad's spend is never in it. Google campaign and ad group rows are, like Meta's, the sum of their ads that have our numbers in that scope (ratios recomputed, reach "-", Google conversions summed; `metricBasis: summedAds`, `dataLevel: ad`): Google's ads are read too (one more quota-counted read), and the report fails for Google when either read does. Google ad rows keep the whole ad's numbers. `networkCoverage[].dataLevel` / `metricBasis` (`native` or `summedAds`, null with no numbers) say which applies.
+- **Capabilities.** `networkCapabilities[]` has one entry per network of the report: its row levels, the columns it fills per level with how they combine and total, and its row actions (provider support, never a permission). They come from `ADS_REPORTING_ADAPTERS` (`network-adapter.ts`: per network its capabilities only; each network's rows are read by its one level function, `readMetaNetworkLevel` / `readGoogleNetworkLevel` / `readTiktokNetworkLevel`).
+- **TikTok.** `readTiktokNetworkLevel` (see "TikTok reporting" above) at every level, every advertiser in its own currency; its ad group is the `adSet` level; one ad row per `ad_id_v2` with every clicked creative mapped to it; narrowed, its campaign and ad group rows are the sum of their matching ads like Meta's and Google's.
+- **Filters, totals, sort, page.** `search` (name, campaign name, ad set name, `adKey`, `adSetId`, `campaignId`), `adAccountId` (a Meta `act_<digits>`: the rows Meta lists in that account, with our numbers of their ads; other networks and ads Meta does not list are left out; Overview's cards send it with the picked account), `campaignId`, `adSetId` and `withConversationsOnly` filter the rows; `totals` covers every matching row: counts and revenue summed, `closeRate` recomputed, distinct phones counted again in SQL over the matching rows (`perMessage` is the sum), network numbers summed per currency (`networkByCurrency`, ratios recomputed; reach and frequency have no total; clicks, link clicks and the action counts only when one `network` is chosen, else null). Sort over all matching rows, nulls last both ways, ties by `key`, revenue compared as exact decimals; the new network columns are sort keys too; amount sorts (`revenue`, `spend`, `cpc`, `cpm`, `linkCpc`, `purchaseValue`, `conversionsValue`) need `sortCurrency`. Then the page (`perPage` at most 100). More than 10,000 rows before filters is `{ state: "tooLarge", reason: "tooManyRows" }`, never a truncated list.
+- **Network failures never hide our numbers.** Each network read is caught on its own: `networkCoverage[]` is `connected` (with `dataLevel`, `dataAsOf`, `isStale` when a stale snapshot is served), `notConnected`, or `unavailable` with a `reason` (`reconnectRequired`, `adAccountNotFound`, throttles, `providerUnavailable`, `rateLimited`, `tooManyAds`, `tooMuchData`, `rangeTooOld`, `notSupported`).
+- **SQL and caching.** Grouped reads in `repositories/advertising-attribution-fact/attributed-ads.ts`: conversations and orders by (network, adKey, stored campaignId[, currency]); phones per row with `SELECT DISTINCT` per row key (campaign and ad set rows resolve the ad's parents through a `jsonb_to_recordset` map of the network's current campaign and ad set per ad, so an ad set's phones are recounted, never summed); the distinct total joins the matching row keys as a jsonb recordset (null keys compared as `''` so it stays a hash join). Every read carries `workspaceId` (one partition), the version, the outcome type and the half-open range. Nothing is cached: every page is a live read (`dataAsOf`), so numbers can move between pages; the network snapshots keep their own caches. Load gate (one workspace, 5M facts, 366 days, 10k ads, whole-year range): `AdvertisingAttributionFact_outcome_idx` does not cover adKey/campaignId/channel/inbox/order columns (the planner read the PK and heap, ~2 s, p95 ~3.9 s), so migration `20261224003648_ads_attribution_fact_report_index` ADDS the covering `AdvertisingAttributionFact_report_idx` and keeps `outcome_idx`. With it every read is p95 < 0.8 s.
+
+### Print and download (`ads.exportReport`)
+
+- **`ads.exportReport`** (`GET /v1/ads/reports/export`, scope `ads`, read-only tokens included; builder twin `GET /workspaces/{workspaceId}/ads/reports/export`, member permission `ads` or `analytics`; both call `exportAdsReport` in `packages/business/src/ads-export/service.ts`; CLI `chatbotx ads reports-export`): the CSV of the Time tab (`tab: time`, the input of `ads.getTimeReport`, `bucket` required) or the Ads tab (`tab: attributed`, the input of `ads.getAttributedAds`: `level`, filters, sort) with `columns`, the columns to write in order (the Time table's ids, or the Ads table's column ids). Paging fields are accepted and ignored. The answer carries the file itself (`csv`, `fileName`, `mimeType`, `rowCount`, `dataAsOf`); there is no export job or stored file.
+- **One read.** The Ads tab's report is built once by `buildAdsAttributedAds` (the pre-paging result `getAdsAttributedAds` pages), so the file is never assembled from live pages; the Time tab reads `getAdsTimeReport` once. The columns' values come from the same projection as the table (`ads-export/column-values.ts`, registry `ads-export/columns.ts`; the builder re-exports both), so a cell and its file value never disagree.
+- **File.** A UTF-8 byte-order mark, the header, the rows in the report's order (Time: newest bucket first, bucket start and end as local times with their offset), the totals (`rowType` `total`; the network's totals in several currencies are one `currencyTotal` row per currency), then after an empty line the report's notes as `key,value` (effective range, timezone, `dataAsOf`, `provisionalSince`, counting coverage, filters, sort, each network's state). An unknown value is an empty cell, never 0; revenue has one column per currency (`revenue.<ISO-3>`); `currency` and `budgetCurrency` say what the network's amounts are in. Totals are the report's own: distinct phones are not re-added, reach and frequency have none. Every cell is quoted. Text cells (names, ids, notes) go through `escapeCsvCell` (a leading `=`, `+`, `-`, `@`, tab or carriage return prefixed with `'`, line breaks flattened); our numbers and revenue amounts are written as they are, so a spreadsheet keeps `-5` a number (`csvCell` in `ads-export/report-csv.ts`).
+- **Limits.** The reports' own (366 days, hour buckets 31 days, 50 inboxes, 10,000 rows) and an 8 MiB file (`MAX_ADS_EXPORT_BYTES`): over one the answer is `{ state: "tooLarge", reason }` (`tooManyRows`, `rangeTooLong`, `fileTooLarge`) with no file, never a cut one. A completed export is audited (`action: export`, tab, level, row count, file name) without the file's contents.
+- **UI.** The Time and Ads pages have **Download CSV** (the builder twin with the page's input and its visible columns in the table's order; the file is saved as a Blob) and **Print** (`window.print()`, no API): `ads-print.css` prints only the page (`.ads-print-page`), hides buttons, menus and paging (`.ads-print-hide`), unpins the table and its scroll box, repeats the header on every sheet and prints the totals once. Filters, notices, the chosen columns and the totals stay. Print shows the page on screen (the current page of the Ads table); the CSV has every matching row.
+
+### Turn ads on or off, and "Needs improvement" (Meta, Google, TikTok)
+
+- **`ads.updateEntityStatus`** (`PATCH /v1/ads/entities/status`): `network`, `level` (`campaign | adSet | ad`), up to 50 different `ids`, `status` `active | paused`. Token scope `ads` (full-access token; read-only tokens refused); member permission `ads` in the builder. Meta, Google and TikTok; a network without a handler answers `notSupported` per id (`networkCapabilities[].operations` in `ads.getAttributedAds` says which network can).
+- **Ids.** Every id is resolved through the workspace's own connections to its ad account and level, from that account's inventory. A foreign, wrong-level or malformed id is refused without any write; when an account cannot be read or the account list is incomplete the id is refused (`inventoryUnavailable`): fail closed.
+- **Per row:** `updated` (read back from Meta), `unchanged`, `rejected` + `code`, `unverified` (the send or the read-back failed: the change may or may not have happened; look before retrying). Never retried automatically.
+- **30 seconds.** Meta allows one change per object every 30 s: an atomic reservation per Meta object shared by every workspace, taken right before that object's own write, held while it is in flight and counted 30 s from the end of the write; a second change inside the window is `tooSoon` with `retryAfterSeconds`. Meta's own 613/4841018 is the same and closes nothing else; other throttles open the account gate (`throttled`).
+- **Campaign off.** Turning a campaign off sends only the campaign's switch: its ad sets and ads keep theirs, their delivery reads `CAMPAIGN_PAUSED` ("Chiến dịch đang tắt").
+- **Confirmation.** Turning on is confirmed in the builder only; the API does not ask again (agents must ask the person). Off never asks.
+- **Caches.** Each write gives the ad account a new mutation generation (a never-reused token, kept 24 h after the last write) before sending and after the read-back; the inventory keys (10 min) and every report snapshot key (15 min) include it, so a refresh, an old snapshot id, the stale fallback or a build that raced the write never shows the old status.
+- **Audit.** One entry per object (network, level, id, account, requested, outcome, code, status before/after); no token or raw answer. Written as soon as each account's writes are done, so a later failure still leaves them (that account's unanswered ids come back `unverified`); an entry that cannot be queued is logged at error. Source `builder` for the builder; a token call keeps its token's source (`api-token:<id>`, `mcp-oauth:<client>`, …).
+- **Rate limit.** `ENTITY_STATUS_CALLS_PER_MINUTE` (20) calls per workspace per clock minute; a call past it sends and audits nothing and refuses every id with `throttled` and the seconds left in the minute.
+- **`ads.getEntityRecommendations`** (`GET /v1/ads/entities/recommendations`): Meta `/act_<id>/recommendations`, only the items naming the object: `type`, `body`, `liftEstimate` (Meta's sentence), `url` (kept only when https on `www.`, `business.` or `adsmanager.facebook.com`; redirect hosts such as `l.facebook.com` are dropped), `objectIds`. Same id checks. Read only; applying advice is stage 3. The builder shows "Cần cải thiện" only on rows with advice.
+
+#### Google (`ads-entity-management/google-*.ts`)
+
+Built from the official Google Ads API **v25** docs only (`integrations/google-ads/src/apis/entity-management.ts` cites each page); **docs only, not checked on a real account**. It runs on today's Explorer access (status mutates are not on Explorer's restricted list); Basic only raises the daily operations.
+
+- **Ids.** Our `adSet` is Google's ad group; an ad id is `adGroupId~adId` (the `AdGroupAd` resource id, the fact `adKey`). A malformed id is `invalidId` before any call. Every other id is resolved against the inventory of the workspace's one connected Google Ads account at that level (`getLevelEntities`, not removed; cached 10 minutes under the account's mutation generation, one counted request on a miss): an id not listed there is `notFound` and nothing is read or sent for it; with the inventory cached a foreign id costs no Google call. No connection: `notConnected`; a grant to renew: `reconnectRequired`.
+- **Write.** One partial-failure mutate per call (`campaigns:mutate`, `adGroups:mutate`, `adGroupAds:mutate`), each operation an `update` of `status` alone (`updateMask: "status"`, `ENABLED` or `PAUSED`); a campaign turned off keeps its ad groups' and ads' own statuses. Before it, the objects' status is read by id (one GAQL request): already at the target is `unchanged` and not sent. After it, the status is read back by id: `updated` only when Google named the resource and the read-back shows the target. An operation Google refuses (`partialFailureError`, located by `operations[i]`) is `rejected` (`quotaError` → `throttled`, `authorizationError` → `permissionMissing`, else `providerRejected`, e.g. `CONCURRENT_MODIFICATION`) and is not read back; a request-level 4xx (outside the operations) changes nothing and refuses every id; a 5xx, a timeout or a dropped connection is read back (`unverified` + what Google shows). Never retried. `effectiveStatus` is always null (Google's delivery status is not read).
+- **No 30 seconds.** Google documents no minimum time between two changes of one object, so the shared change slot (`reservation.ts`) is held only while the request is in flight and freed after it: a second write of the same object during that time is `tooSoon` with the seconds left; right after, it goes.
+- **Daily operations.** Each object sent is one operation of the platform's daily Google Ads budget (Google counts every mutate operation, refused ones too); the batch is counted before it is sent, in the same counter as report reads (`chargeGoogleReadQuota` with `operations`), so a write never pushes the reads past the cap and vice versa. Over the cap nothing is sent and every id is `throttled` with `retryAfterSeconds`. Conversion uploads never pass through this counter and are never stopped by it. A write costs: inventory 1 (cached), status read 1, mutate 1 per object, read-back 1.
+- **Caches.** The account's mutation generation moves before the send and after the read-back; the Google level snapshots, the Google campaign snapshot (`ads.getCampaignPerformanceReport`), the inventory and the advice keys all hold it, so no report shows the status from before.
+- **Advice.** Google's `recommendation` resource, not dismissed (one GAQL request), narrowed to the items naming the object: a campaign through `recommendation.campaign` / `campaigns`, an ad group through `recommendation.ad_group`. Google's advice never names an ad, so an ad id is `notSupported` with no call. Each item: `type` (Google's `RecommendationType`), `body` and `liftEstimate` null (Google sends no sentence; the builder says so and links out), `url` = `metrics.optimization_score_url` of the item's campaign and type (a second GAQL request, only when there is advice), kept only when https on `ads.google.com` (the docs name no host: docs only), `objectIds`. Cached 10 minutes per account and generation. For an ad group item the link opens the campaign's optimization page, not the ad group (Google documents the link for customers and campaigns only).
+- **Capabilities.** Google declares the row actions of `ads-api-map.md` §3: status at every level, rename (campaign, ad group), budget and schedule (campaign), delete (every level); only the status is performed (`operations`).
+
+#### TikTok (`ads-entity-management/tiktok-*.ts`)
+
+Built from TikTok's official Marketing API **v1.3** docs only (`integrations/tiktok-ads/src/apis/entity-management.ts` cites each page); **docs only, not checked on a real account**.
+
+- **Ids.** Our `adSet` is TikTok's ad group. Ids are TikTok's decimal strings: anything else is `invalidId` before any call. Every other id is resolved against the inventory of every advertiser of the workspace's TikTok Ads connection at that level (`/campaign/get/`, `/adgroup/get/`, `/ad/get/`, every page counted; cached 10 minutes under the advertisers' mutation generations): an id not listed is `notFound`, with the inventory cached a foreign id costs no TikTok call. An ad's id is its `ad_id_v2` (an Upgraded Smart+ ad: its `smart_plus_ad_id`); an ordinary ad is switched by its `ad_id`. The owning advertiser is the one whose listing holds the id; no other id is read on its own.
+- **Which endpoint.** `campaign_automation_type` decides: `MANUAL` goes to `/campaign/status/update/`, `/adgroup/status/update/` (with `allow_partial_success`) or `/ad/status/update/`; `UPGRADED_SMART_PLUS` (an ad: its creatives' `UPGRADED_SMART_PLUS_CREATIVE`) goes to `/smart_plus/campaign|adgroup|ad/status/update/` (an ad by `smart_plus_ad_ids`). The docs say the ordinary endpoints "cannot be used to create or update" Upgraded Smart+ objects but not what their status endpoints answer, so an Upgraded Smart+ id is never sent to them. A legacy `SMART_PLUS` object (to be deprecated, its own `/campaign/spc/` endpoints) and a type TikTok did not send are `notSupported` (safe option: nothing is written).
+- **Write.** `operation_status` `ENABLE` or `DISABLE` only (never `DELETE`), up to 20 ids per request (so 50 ids are three requests per endpoint family and advertiser), the first refused request refuses the ids after it. Before: the objects' switch is read by id (one counted request: already at the target is `unchanged` and not sent; a `DELETE` or `FROZEN` object is `providerRejected`). After: read back by id; `updated` only when TikTok listed the id as changed and the read-back shows the target. Ids in an `error_list` are `rejected` (`providerRejected`; the error text is dropped). The campaign endpoint and the ad endpoints list changed ids only, so an id missing from the answer is read back, never assumed. A campaign turned off keeps its ad groups' and ads' switches.
+- **Failures.** Never retried. `40100` / `40016` / `40133` and HTTP 429 are `throttled` (the 5-minute gate of `tiktok-read-quota.ts` opens; HTTP 429 says 60 s); `40102` / `40104` / `40105` `reconnectRequired`; `40001` / `40106` / `40119` / `40300` / `40301` `permissionMissing`; any other `4xxxx` is a refusal (`providerRejected`: docs only, the non-partial endpoints are not documented as atomic, so every row is read back anyway). A TikTok system error (`51065`, `5xxxx`), a code outside those ranges, an unusable body, a timeout, a 5xx or a dropped connection may have changed it: the rows are read back and are `unverified` (`writeUnconfirmed`, or `readBackFailed`).
+- **Quota.** Every write and read is counted first in the TikTok app's per-second and per-minute counters per endpoint (`tiktok-read-quota.ts`, the same gate as the reports), and a throttle answer parks the endpoint.
+- **No minimum interval.** TikTok documents no minimum time between two changes of one object, so the shared change slot (`reservation.ts`) is held only while the requests are in flight; a second write of the same object meanwhile is `tooSoon`.
+- **Caches.** The advertiser's mutation generation moves before the first send and after the read-back; the inventory and advice keys and every TikTok level snapshot key include it, so a refresh never shows the old switch (the rebuilt snapshot reads the lists and the report again).
+- **Switch in the table.** TikTok's `ENABLE` / `DISABLE` read as on / off like Meta's `ACTIVE` / `PAUSED`; ON is confirmed in the builder only, like every network.
+- **Advice.** `GET /tool/diagnosis/get/` (`filtering.adgroup_ids`, at most 20 ad groups a request, cached 10 minutes): TikTok documents it for "your active ad groups" only, so a campaign or an ad is `notSupported` without any call, and an Upgraded Smart+ ad group is `notSupported` too (the docs do not say it is covered: safe option). Each suggestion of the three categories (`creative`, `bid_and_budget`, `event_track`) becomes one item: `type` `<category>:<issue_suggestion>` (e.g. `bid_and_budget:SUGGEST_BUDGET`), `body` and `liftEstimate` null (TikTok sends an issue code and numbers, no sentence), `url` null (the docs name no Ads Manager address, so no link is rendered), `objectIds` the ad group and the ad when TikTok names one. An ad group TikTok returns nothing for ("Ad groups with no suggestions will not be returned"; inactive ones are not diagnosed) is `ready` with no advice.
+- **Unverified (docs only):** whether the campaign and ad status endpoints answer every changed id as the examples show; whether `/campaign/status/update/` accepts Upgraded Smart+ ids; whether `campaign_automation_type` is returned on every listed campaign and ad group; whether `/ad/get/` lists GMV Max campaigns' ads (their status endpoint moves to `/campaign/gmv_max/status/update/` on 2027-02-28); the Upgraded Smart+ "remaining campaign quota" rule for turning a paused campaign on (an `ENABLE` refused for it comes back as `providerRejected`); the exact `error_list` ids; the diagnosis answer shape (`suggestions` as an array of objects holding the three category lists; a single object is accepted too).
+
+## Click capture beyond the ad APIs (stage 1 PR 8)
+
+Plan: `out/plan/ads-stage-1-pr8-plan.md`. The owner ran no test ads ("tự đọc tài liệu tự làm đi"): every channel format below is **docs only, not checked on a real payload** (the official page is cited next to the code).
+
+### Webchat click ids (8a)
+
+- The widget sends the page address it loaded on (`parentUrl`). When a guest is created, or a known guest writes from a different page, `contactReferralEventService.recordWebClick` reads `gclid`, then `wbraid`, then `gbraid` (Google), `fbclid` (Meta) and `ttclid` (TikTok) from it (`readWebClickIds`, `contact-activity/web-source.ts`): at most one per network, in the transaction that records the page, inside a savepoint so a failure never fails the guest or its message.
+- Each is an `ad` touch with `channel = webchat`, `clickIdType`/`clickId`, no ad, ad set or campaign id ("Ad unknown"), `sourceUrl` = the canonical page, `dedupKey = <clickIdType>:<clickId>`. A value over 200 bytes or with a control character is dropped and logged (no network documents a length).
+- Only the landing page counts: a visitor who browses before chatting has no click id on the page the widget loaded on. Click ids never enter the activity dictionary (`WEB_PARAM_ALLOW_LIST`). Webchat clicks are not sent to Google conversions.
+- `ContactReferralEvent.clickIdType` gains `wbraid`, `fbclid`, `ttclid`.
+
+### Tracking links (8b)
+
+- **Networks.** `contactActivityAdProviders` gains `zalo`, `line`, `telegram` (fixed activity reference ids 4, 5, 6; the `ContactReferralEvent` provider CHECK widened NOT VALID, validated by the next migration). They have no reporting adapter (`ADS_REPORTING_ADAPTERS` entries `null`) and are not conversion platforms.
+- **`AdsTrackingLink`**: workspace, inbox (cascade), `network` (`zalo | line | telegram`), `name` (unique per workspace, ≤ 60), optional `campaignName`, `createdById` (null for an API token). At most 500 per workspace (creation serialized per workspace by a transaction advisory lock before the count). Seller data: templates do not copy it; inbox deletion cascades; a workspace purge drains `AdsCostEntry` then `AdsTrackingLink` in bounded batches (`HEAVY_WORKSPACE_TABLES`).
+- **Link.** `buildInboxLink` with the ref `at_<base62 id>`: Messenger `m.me/<page>?ref=`, Instagram `ig.me/m/<username>?ref=`, WhatsApp `wa.me/<number>?text=/ref-at_…` (the inbox's display number in digits only; an inbox without one has no link) and LINE `line.me/R/oaMessage/<basic id>/?/ref-at_…` (both visible: the customer must send the text unchanged; LINE webhooks have no referral field, so `integrations/line` reads a text that is exactly `/ref-at_<base62>` (at most 11 digits, a valid bigint id) as the ref; any other text, `/ref-…` included, stays an ordinary message, and LINE stays out of `REF_CAPABLE_CHANNELS`: ref links, QR codes and polls keep the add-friend link), Telegram `t.me/<bot username>?start=at_…` (the bot username stored at connect, no longer the inbox name a member can rename; `start` takes 64 of `A-Za-z0-9_-`). Any other inbox is refused (`trackingLinkChannelUnsupported`, link-moi-2). A `telegram` link must open a Telegram inbox (Telegram Ads links only to a channel or bot on Telegram, ads.telegram.org/guidelines): any other is refused (`trackingLinkTelegramNeedsBot`). TikTok ads into messaging apps are not built (TikTok passes no id).
+
+  **Zalo OA** (docs only: the format and its limits come from Google's partner document, not from Zalo; not checked on a real account). The link is `https://zalo.me/<OA id>?open_type=c&prefill_text=Xin%20ch%C3%A0o&dynamic_param=at_<base62 id>` (`buildInboxLink`; any other ref on a Zalo inbox keeps the plain OA link, since Zalo drops `?ref=`). The partner document names a 140 and a 100 character limit without saying which field has which. The longest ref is 14 characters, so it fits either; the greeting is capped at the stricter 100, counted in characters before URL encoding (`ADS_TRACKING_LINK_GREETING_MAX_LENGTH`; whether Zalo counts them encoded is not known, so a long greeting with many accented letters is the untested case). The `prefill_text` greeting is typed by the seller per link (`AdsTrackingLink.greeting`, nullable, filled only for a Zalo link; default "Xin chào" when none is given on create; one line, trimmed, 1-100 characters). `ads.createTrackingLink` and `ads.updateTrackingLink` take `greeting`; for an inbox of another channel it is refused with 422 `trackingLinkGreetingNeedsZalo` (as `trackingLinkTelegramNeedsBot` refuses a non-Telegram inbox for a Telegram Ads link) and the stored value stays null. The builder dialog shows the field only for a Zalo inbox, with a live preview built by the same `zaloDynamicParamLink` function the service uses (placeholders `OA_ID` and `at_CODE` until the link exists). Editing the greeting changes the link's `url`; the ref, and so the counted clicks, stay the same, but a link already pasted into an ad keeps its old text until replaced. Zalo's webhook carries no ref: the click is the user's **last** `dynamic_param`, returned by `GET /v3.0/oa/user/detail`. `integrations/zalo` `getUserProfile` returns a `dynamic_param` that starts with `at_` as `trackingLinkRef` (a Google click in the same field stays a Google click: one value, two readers). The worker reads it on the profile calls it already makes, never one per message: (1) when a contact is created (`persistNewContactGoogleClick`), and (2) for an existing contact in `lookupAndPersistGoogleClick`, which runs at most once per 5 minutes after a failure and once per 24 hours after a success, and now also runs for a workspace with a tracking link on that inbox even without Google Ads; one profile call serves both readers. `adsTrackingLinkService.recordLookedUpClick` then records the click like the other channels (`ContactReferralEvent` type `ad`, ad key `at:<id>`, attribution only, no flow, only on the link's own inbox). Because the value is the user's last one and comes back on every read, the touch is keyed `link:<id>:lookup:<contact inbox id>` and checked before it is recorded: a link is counted once per contact inbox, a repeat read logs nothing. Limits: a contact who clicks the same link again later is not counted twice, and `A -> B -> A` counts A once (the value last seen is the only one known); the click time is the time of the lookup, not of the click (Zalo gives none), so within the 24 hour window after a lookup a new click is seen only by a message after the window; the first lookup of a contact that existed before this feature may count an old link. Unverified: that Zalo Ads (or any network) lets an ad open this URL instead of the OA itself, that `dynamic_param` survives the mobile browser-to-app hand-off, how long Zalo keeps it, and whether the API lags behind the latest click.
+- **Arrival.** The ref reaches `runRef` (any other ref is gated by `canAutomate`; a tracking-link ref only needs an active workspace, so a standby delivery or an SMS keyword still counts the click); `decodeRef` gives `tracking-link`; `adsTrackingLinkService.recordClick` finds the link in the conversation's workspace (another workspace's or a deleted link logs nothing) and writes an `ad` touch: `provider` = the link's network, `adId` = `at:<id>` (so `adKey` `at:<id>` in every report and the clicked-ad filter), `ref`, `source` `trackingLink`, `metadata.adTitle` = the link name, `occurredAt` = the carrying message's stored time (`runRef` job `occurredAt`), `dedupKey = link:<id>:<message id or event time>`; then the attribution recount for the touch. No flow is sent. Forwarded links count for whoever uses them, as ref links do.
+- **API** (scope `ads`; builder twins under `/workspaces/{workspaceId}/ads/…`, writes need member permission `ads`, reads `ads` or `analytics`): `ads.createTrackingLink`, `ads.listTrackingLinks`, `ads.updateTrackingLink` (name, campaign name), `ads.deleteTrackingLink` (cost entries go too; counted customers stay without a name). CLI `chatbotx ads create-tracking-link` and siblings (names pinned by `COMMAND_NAME_OVERRIDES`).
+- **UI.** Ads menu **Tracking → Link theo dõi** (`/ads/tracking-links`): list with a row menu (Copy link, Edit name and campaign, Enter cost, Costs, View in report, Delete with confirmation), create (link + Copy link). Network Telegram Ads lists Telegram inboxes only.
+
+### Cost entries (8c)
+
+- **`AdsCostEntry`**: link (cascade), `fromDate`/`toDate` (workspace days, inclusive, ≤ 366 days), `amountMinor` (bigint, the currency's smallest unit), `currency` (ISO 4217), `createdById`. `ads.createCostEntry` takes `amount` in major units (`700000`, `12.50`); `ads.listCostEntries`, `ads.deleteCostEntry`.
+- **Rules.** An entry overlapping a day of another entry of the same link is refused (`costEntryOverlap`); one currency per link (`costEntryCurrencyMismatch`): two currencies are never added. The link row is locked while checking, so two concurrent entries cannot both pass.
+- **Report.** `ads.getAttributedAds` lists each link of the wanted networks as an ad row (`<network>:at:<id>`) whose only network number is `spend`: the entries split evenly over their days with the remainder on the last day, summed over the report's days (700.000 đ over 7 days, one day shown: 100.000 đ). A link with no entry in the range has no `networkData` (unknown, never 0). `networkCapabilities` of these networks lists `spend` at the ad level only; `networkCoverage` is `connected` when the workspace has a link of the network. In the totals the typed spend adds to the currency's spend but not to impressions, clicks or the CPM/CTR/CPC of the networks' own rows; a currency with typed spend only has `impressions` and `clicks` null (no row has them), never 0. Above the ad level a link has no row: its customers are in the network's `Campaign unknown` row.
+
+## Ad sync (Stage 2, inventory)
+
+One durable copy of every ad account, campaign, ad set and ad of a workspace for Meta, Google and TikTok
+(`Advertising*` tables; `packages/business/src/ads-sync`). It is derived data (never copied by templates)
+and **reports do not read it yet**: they keep the snapshot and live path, and `AdsAdOwnership` stays the
+reader of "which account owns this ad" (a parity check compares the two; see `docs/ads-operations.md`).
+
+- **What is synced**: accounts (name, currency, timezone, status), then each account's campaigns, ad sets and ads
+  with neutral status plus the provider's own status text. Google also reads `primary_status`, its reasons and an
+  ad's policy approval; TikTok reads every status (`STATUS_ALL`) and keeps the creative ids of an Upgraded Smart+
+  ad as aliases of the ad. The Google and TikTok status mapping comes from the official docs and is **docs only,
+  not checked on a real account**.
+- **Last synced and cadence**: Connections shows, per account, "Last synced ...", what its next pass is doing (queued,
+  running, postponed until a time), why it waits (the network's request budget, the network's throttle, our budget
+  store), "running late" (`delayed`), a lost access ("reconnect"), and a "Sync now" button whose cooldown comes from the
+  server (it survives a reload). Per network it says when the sync does not run (switched off, no credential) and how the
+  account listing went (looking, failed with why and the next try, no account found) with a "Check for ad accounts"
+  button (`ads.rediscoverAdAccounts`). The list shows 5 accounts, then "Show all"; a name cut to one line has its full
+  name in a tooltip. The health is read again every 5 seconds while a pass runs and every minute otherwise; a
+  connection that needs a reconnect keeps its sync lines.
+  How often an account syncs is chosen from each network's request budget (busy accounts hourly, others every
+  3 h, 6 h or daily), never a fixed period; there is no account cap: an account the budget cannot fit waits (`waiting`). Every pass replans its account's
+  cadence against the workspace's CURRENT share of the credential budget (an even split among the workspaces syncing
+  through the same effective credential, counted once a minute by the scanner), so allocations shrink within one cycle as a rollout grows. Every page and retry is
+  charged to the budget, a closed gate means "later" and never a failure. A refusal whose window reopens within a
+  minute (TikTok's per-minute workspace allowance, its per-second gate) is waited out inside the pass, up to 10 minutes
+  per pass, so an account larger than one window's allowance finishes instead of being postponed at the same request.
+- **Absent is not deleted**: an object is marked `unlisted` (tombstoned) only after two complete passes at least 24 h
+  apart miss it; a cut, throttled or lost-access read never tombstones. `unlisted` says "not in the latest listing":
+  Meta's lists leave out archived and deleted ads, so an archived ad is never reported as `deleted`. Only a status the
+  network itself sends (TikTok `*_DELETE`, Google `REMOVED`, Meta `DELETED`) reads as `deleted`.
+- **Statuses** come from the networks' documented words only. TikTok: the exact `secondary_status` table (the
+  `operation_status` switch alone never means active; a word we do not know is `other`). Google: `primary_status`
+  (`LEARNING` serves, `PENDING` and `ENDED` are `other`), an ad's policy approval and review status
+  (`AREA_OF_INTEREST_ONLY` is `withIssues`). Ad accounts: Meta `account_status` (2 and 100 `disabled`, 101 `closed`),
+  Google `SUSPENDED` (`disabled`) and `CANCELED`/`CLOSED` (`closed`), TikTok advertiser `status`.
+- **Not in the networks' documentation** (docs only, not checked on a real account; kept conservative): Meta's page-size cap (`limit=499`) and which field
+  combinations an edge accepts with `issues_info`/`ad_review_feedback`/`campaign{}`/`adset{}`; whether Meta's default
+  campaign and ad set lists leave out completed ones; the wire format of ad set `start_time`/`end_time` (a UNIX
+  timestamp per the reference, ISO in its examples; both are read); Meta error keys `100/33` and `100/1487534`;
+  Meta's per-hour budget (our 3,000 an hour is a product number; the documentation names 300 an hour per ad account
+  for the Development tier); TikTok's default `primary_status` of `ad/get`, the descending `ad_id` paging stability,
+  the quota contract of v1.3 and `advertiser/info` batch size (we send 20 ids at most); Google's quota identity (the
+  Cloud project) against our per-credential counter. The cost constants (4, 4 and 5 requests per run, +10%) are
+  planning numbers, not vendor costs.
+- **TikTok default filters** leave some objects out of every list we read: Promote campaigns, GMV Max ads (Product
+  and LIVE) and TopView ad groups are not returned by `campaign/get`, `ad/get` and `adgroup/get` with their default
+  `campaign_system_origins` and `buying_types`; they are absent from the synced copy, which is `unlisted`, never `deleted`.
+- **Switch**: on by default: a workspace syncs every network it resolves a credential for (its tenant owner's own one, else the platform one, as connect and reports do); `ADS_SYNC_ENABLED=false` is the emergency kill switch. No account cap: the budget planner decides which accounts get a cadence.
+
+| Procedure | Route | Token scope | Notes |
+|-----------|-------|-------------|-------|
+| `ads.syncAdAccount` | `POST /v1/ads/ad-accounts/sync` (`202`) | **`adsAdmin`** | Async: returns a job. 5 minute cooldown per account (`adsSyncCooldown`, `retryAfterSeconds`; `nextAllowedSyncAt` in the health). A pass already queued is joined (its job is returned); a running one answers 409 `adsSyncInProgress` with `retryAfterSeconds`. Accepted means queued, not started. `Idempotency-Key` is handled by the shared API middleware (same key and body: same reply; another body: 422 `idempotencyKeyReused`). Refused on an expired plan (a write). |
+| `ads.getSyncJob` | `GET /v1/ads/sync-jobs/{jobId}` | `ads` | `queued`, `running`, `succeeded`, `failed` (`errorCategory`), `cancelled`; kept 7 days. |
+| `ads.cancelSyncJob` | `DELETE /v1/ads/sync-jobs/{jobId}` | **`adsAdmin`** | Cancels an unfinished job (a pass already reading finishes its own write). Allowed on an expired plan; 409 when finished. |
+| `ads.getSyncHealth` | `GET /v1/ads/sync-health` | `ads` | Per account `lastSyncedAt`, `nextSyncAt`, `cadenceMinutes`, `health` (`ok`, `syncing`, `delayed`, `failing`, `incomplete`, `waiting`, `notSynced`), `lastErrorCategory`, `lastObjectCount` (objects the last pass that read the account saw), `pending` (a pass queued or running, or a requested job still waiting for one after a budget postponement), `passStatus`, `waitReason`, `nextAllowedSyncAt`, `lastAttemptAt`, `lastHeartbeatAt`; per network `networkStatuses` (`syncStatus` `on` / `switchedOff` / `noCredential`, and the account listing `discovery`); `nextAllowedRediscoveryAt`; `networks` (the networks that sync) and `enabled: false` when none does. At most `accountsPerNetwork` accounts per network (default 100; `accountsTruncated` per network; `ads.listSyncHealthAccounts` pages through the rest). `delayed` wins over the previous pass's failure (kept in `lastErrorCategory`): a due or requested pass has not started for 10 minutes, a running one gave no sign of life for 10 minutes, or the last success is more than two periods old. No network call, no count query (cheap to poll). |
+| `ads.listSyncHealthAccounts` | `GET /v1/ads/sync-health/accounts` | `ads` | Every ad account of one `network` with the same fields as `ads.getSyncHealth`'s `accounts`, a page at a time (`limit` default 100, at most 500) in a stable order (by our id); pass `nextCursor` as `cursor` until it is null. For networks `getSyncHealth` truncates; Connections' "Show all" uses it. No network call. |
+| `ads.rediscoverAdAccounts` | `POST /v1/ads/ad-accounts/rediscover` (`202`) | **`adsAdmin`** | Lists the workspace's ad accounts on every connected network again and replans the sync, queued (a worker starts it within a minute or two). 5 minute cooldown per workspace (`adsRediscoveryCooldown`, `retryAfterSeconds`); a listing already running runs once more after it ends; `adsNoConnection` (409) without an ads connection. A reconnect and a change of the chosen accounts ask for it by themselves, without cooldown. |
+
+`ads.listReportingAdAccounts` keeps its Meta-only `data` and adds `lastSyncedAt` and `syncHealth` to each item,
+plus `otherNetworks` (the synced Google and TikTok accounts). Builder twins: `features/ads/api/sync.ts`.
+
 ## Known limits (Beta)
 
 - **WhatsApp broadcast row action** is keyed on the page's channel filter: report rows carry no
@@ -706,7 +1140,7 @@ schema error and is never read as "every inbox".
   with activity in the range, not every archived ad of the account.
 - **Requests that start together** before the first Meta throttle answer can each call Meta once.
 - **Not built**: campaigns, creatives, audiences, rules and budget management (their menu items say
-  "Soon" and open a placeholder page), TikTok and Google reporting, billing or entitlements for Ads.
+  "Soon" and open a placeholder page), Google conversions and conversation counts per campaign, billing or entitlements for Ads.
 - **Machine translations**: the new keys (`ads.nav.*`, `facebookAds.connectError.*`,
   `fields.tokenScopes.adsAdmin`, `fields.permissions.ads*`, ...) are hand-written only in `en` and `vi`;
   the 19 other locales are machine-written and need a native check.
@@ -715,6 +1149,7 @@ schema error and is never read as "every inbox".
 
 ## Deploy notes
 
+- **Report snapshot index scoring** (ad performance and Google campaign reports): index entries are now scored by their own `expiresAt` instead of `builtAt`, so the entries written before the deploy are dropped once and each cached report is rebuilt once on its next read. No data is lost.
 - **Migrations**, applied in this order and before the builder (the Ads connect, the disconnect guard
   and every reseller-tenant read use the columns; rolling back the code leaves them unused):
   1. `*_ads_beta_columns`: nullable columns without a default (metadata-only, every statement
@@ -727,6 +1162,9 @@ schema error and is never read as "every inbox".
   After the indexes run the worker-package backfill
   `pnpm --filter worker backfill:meta-ads-facebook-user-id` (re-runnable; see "Deploy" under the revoke
   section above).
+- **Attribution tables**: one migration (`*_ads_attribution_tables`) creates two empty tables and four enum types.
+- **Order facts**: no migration. The first order recount job after the deploy records `ordersCountedSince`, so a report asked before that has `orderCoverage.countedSince: null` and null order numbers; orders created before it are never counted. Deploy the builder and the worker together (the builder queues the `order` and `contactOrders` jobs the worker handles; a worker that predates them throws on an unknown job type, so deploy the worker first or together).
+- **Conversation and phone facts**: migration `*_ads_attribution_touch_index` builds `ContactReferralEvent_attribution_touch_idx` with `CREATE INDEX CONCURRENTLY` (an unwrapped file; re-runnable, it drops an invalid leftover first). Apply it before the worker runs, so the touch lookup is indexed. Deploy the worker and builder together (the builder's webchat action sets the new event fields). `ADS_ATTRIBUTION_FACTS_ENABLED=false` turns the facts off without a deploy. No migration is needed for the report, the settings or the retention; the counted-since marker is written by the first worker job after the deploy, so a report asked before that has `countedSince: null` and all numbers null. Retention starts deleting on its first daily run.
 - **Behaviour changes on deploy**: Meta Ads OAuth links started before the deploy show "link expired";
   stored Ads rows are never rewritten (their `auth.version` is ignored); the Ads dashboard URLs
   redirect (bookmarks keep working); a member row without `ads` reads as off (there is no read-time default from `analytics`), so give
@@ -747,3 +1185,4 @@ refresh and disconnect require `ads` for it (`assertCanChangeProvider` in `conne
 goes through the registry's `facebookAds` teardown hook (`packages/connections/src/facebook-ads-teardown.ts`).
 The public token path shares it: public and private disconnect release `ads_management` / `ads_read`
 only when no other holder needs them, and a failed release never fails the disconnect.
+- **Report index**: migration `20261224003648_ads_attribution_fact_report_index` builds `AdvertisingAttributionFact_report_idx` (covering) next to the kept `outcome_idx`. Apply it before the new Ads page is served.

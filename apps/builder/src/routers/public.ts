@@ -1,9 +1,11 @@
 import { inboxTeamsPublicRouter } from "@/enterprise/features/inbox-teams/api/public"
 import { adsPublicRouter } from "@/features/ads/api/public"
 import { aiAgentsPublicRouter } from "@/features/ai-agents/api/public"
+import { accountAiCreditUsagePublicRouter } from "@/features/ai-credit-usage/api/public"
 import { aiFilesPublicRouter } from "@/features/ai-files/api/public"
 import { aiFunctionsPublicRouter } from "@/features/ai-functions/api/public"
 import { aiMcpServersPublicRouter } from "@/features/ai-mcp-servers/api/public"
+import { aiPlatformPublicRouter } from "@/features/ai-platform/api/public"
 import { analyticsPublicRouter } from "@/features/analytics/api/public"
 import { appointmentCalendarsPublicRouter } from "@/features/appointment-calendars/api/public"
 import { appointmentRemindersPublicRouter } from "@/features/appointment-management/api/public"
@@ -78,6 +80,7 @@ import { messengerTemplatesPublicRouter } from "@/features/integration-messenger
 import { smsPublicRouter } from "@/features/integration-sms/api/public"
 import { smtpIntegrationsPublicRouter } from "@/features/integration-smtp/api/public"
 import { tiktokChannelsPublicRouter } from "@/features/integration-tiktok/api/public"
+import { tiktokPersonalPublicRouter } from "@/features/integration-tiktok-personal/api/public"
 import { voicePublicRouter } from "@/features/integration-voice/api/public"
 import { webchatsPublicRouter } from "@/features/integration-webchat/api/public"
 import { whatsappCallingPublicRouter } from "@/features/integration-whatsapp/calling/api/public"
@@ -169,6 +172,8 @@ export const publicRouter = {
   translation: translationPublicRouter,
   aiFunctions: aiFunctionsPublicRouter,
   aiMcpServers: aiMcpServersPublicRouter,
+  aiPlatform: aiPlatformPublicRouter,
+  accountAiCreditUsage: accountAiCreditUsagePublicRouter,
   analytics: analyticsPublicRouter,
   appointmentCalendars: appointmentCalendarsPublicRouter,
   appointmentExternalCalendars: appointmentExternalCalendarsPublicRouter,
@@ -311,6 +316,7 @@ export const publicRouter = {
   workspaceSettings: workspaceSettingsPublicRouter,
   lineChannels: lineChannelsPublicRouter,
   zaloPersonal: zaloPersonalPublicRouter,
+  tiktokPersonal: tiktokPersonalPublicRouter,
   zaloChannels: zaloChannelsPublicRouter,
   smsChannels: smsPublicRouter,
   voiceChannels: voicePublicRouter,

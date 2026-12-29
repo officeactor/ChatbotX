@@ -1,4 +1,3 @@
-import { userService } from "@chatbotx.io/business"
 import type { ConnectSessionActor } from "@chatbotx.io/business/connect-session"
 import {
   isActiveConnectionStatus,
@@ -13,6 +12,7 @@ import {
   toPublicErrorMessage,
   validationException,
 } from "@chatbotx.io/business/errors"
+import { userService } from "@chatbotx.io/business/user"
 import type { IntegrationType } from "@chatbotx.io/database/partials"
 import { connectionRepository } from "@chatbotx.io/database/repositories"
 import type {
@@ -25,6 +25,7 @@ import type {
 } from "@chatbotx.io/sdk"
 import { actorRefOf, startSession } from "./connect-session-flow"
 import {
+  assertNotManualTokenConnection,
   connectAndPersist,
   findOrThrow,
   isCredentialStrategy,
@@ -210,6 +211,11 @@ export const reconnect = async (
   const connection = await findOrThrow({
     connectionId: input.connectionId,
     workspaceId: input.workspaceId,
+  })
+  // A pasted token is replaced by pasting a new one, not by a login.
+  await assertNotManualTokenConnection({
+    adapter: resolveAdapter(connection.provider),
+    connection,
   })
   const actor = actorRefOf(input)
   return await startSession({

@@ -2,7 +2,7 @@ import type {
   IdeaSeed,
   StudioProfile,
   StudioSources,
-} from "@chatbotx.io/business"
+} from "@chatbotx.io/business/social-post-ai/studio-shared"
 import { normalizeForMatch } from "@chatbotx.io/utils/normalize-for-match"
 import {
   type PostIdea,
@@ -41,7 +41,7 @@ export const CLAIMS_USED_RULE =
 
 /** For a step that is given no sales, comment or popularity data: every such claim would be made up. */
 export const NO_SALES_DATA_RULE =
-  'No sales figures, customer questions or comment counts are given to you, so never call a product a best seller, popular, or something customers often ask about (in any language, for example "bán chạy", "khách hay hỏi", "popular"). Introduce a product neutrally, by what it is.'
+  'You are given no sales figures and no comment counts, and the questions in PAGE_PROFILE do not say how often they are asked: so never call a product a best seller or popular, and never say customers often ask about something (in any language, for example "bán chạy", "khách hay hỏi", "popular"). You may answer one of those questions in the post. Introduce a product neutrally, by what it is.'
 
 /** The words an idea may use only when the data behind it supports the claim. */
 const CLAIM_PHRASES: Record<PostIdeaClaim, readonly string[]> = {
@@ -327,13 +327,36 @@ const askForIdeas = async (
 }
 
 /**
+ * The catalog is not a source of ideas: only the product the seller chose
+ * (`from.productId`) is sent, and only it can be called a best seller.
+ */
+export const withChosenProductOnly = (props: IdeasProps): IdeasProps => {
+  const products = props.sources.products.filter(
+    (product) => product.id === props.from?.productId,
+  )
+  const { bestSellerProductId } = props.claimFacts
+  const isChosenBestSeller = products.some(
+    (product) => product.id === bestSellerProductId,
+  )
+  return {
+    ...props,
+    claimFacts: {
+      ...props.claimFacts,
+      bestSellerProductId: isChosenBestSeller ? bestSellerProductId : null,
+    },
+    sources: { ...props.sources, products },
+  }
+}
+
+/**
  * Exactly {@link POST_IDEA_COUNT} ideas for the next post. The server, not the
  * model, decides which claims an idea carries (`claimFacts`); an idea that says
  * "bán chạy" and the like without the matching claim is dropped, and one more
  * call fills the gap. Throws `PostStudioOutputError` when that still leaves
  * fewer than {@link POST_IDEA_COUNT}.
  */
-export async function suggestIdeas(props: IdeasProps): Promise<PostIdea[]> {
+export async function suggestIdeas(asked: IdeasProps): Promise<PostIdea[]> {
+  const props = withChosenProductOnly(asked)
   const taken = new Set(
     props.excludeTitles.map((title) => normalizeForMatch(title).trim()),
   )

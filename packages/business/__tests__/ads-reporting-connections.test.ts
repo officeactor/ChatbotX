@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   googleSetup: vi.fn(),
   hiddenFeatures: vi.fn(),
   findWorkspace: vi.fn(),
+  tiktokFind: vi.fn(),
+  tiktokCredential: vi.fn(),
 }))
 
 vi.mock("../src/ads-analytics/reporting-sources", () => ({
@@ -21,6 +23,19 @@ vi.mock("../src/ads-analytics/reporting-sources", () => ({
     fields: { name?: string | null },
   ) => fields.name ?? null,
 }))
+const overlay = vi.hoisted(() => ({
+  value: {
+    overlayByAccountKey: new Map<
+      string,
+      { lastSyncedAt: string | null; syncHealth: string }
+    >(),
+    accounts: [] as unknown[],
+  },
+}))
+vi.mock("../src/ads-sync/summaries", () => ({
+  getSyncOverlays: () => Promise.resolve(overlay.value),
+}))
+
 vi.mock("../src/channel-integration/service", () => ({
   channelIntegrationService: { list: mocks.listChannels },
 }))
@@ -32,6 +47,16 @@ vi.mock("../src/workspace/service", () => ({
 }))
 vi.mock("../src/integration-google-ads/service", () => ({
   integrationGoogleAdsService: { getPublicSetup: mocks.googleSetup },
+}))
+
+vi.mock("../src/integration-tiktok-ads/service", () => ({
+  integrationTiktokAdsService: { findByWorkspaceId: mocks.tiktokFind },
+}))
+vi.mock("../src/platform-credential/service", () => ({
+  platformCredentialService: { resolveForOwner: mocks.tiktokCredential },
+}))
+vi.mock("../src/google-ads/owner", () => ({
+  resolveCredentialOwnerIdForWorkspace: () => Promise.resolve("owner-1"),
 }))
 
 import {
@@ -96,6 +121,8 @@ beforeEach(() => {
       }[channel as "messenger"],
     ),
   )
+  mocks.tiktokFind.mockReset().mockResolvedValue(null)
+  mocks.tiktokCredential.mockReset().mockResolvedValue(undefined)
   mocks.googleSetup.mockReset().mockResolvedValue({
     connected: true,
     readiness: "ready",
@@ -116,6 +143,7 @@ describe("listConnectionStatuses", () => {
       ["clickToMessage", "notConnected"],
       ["clickToMessage", "unsupported"],
       ["googleAds", "connected"],
+      ["tiktokAds", "notConnected"],
     ])
     expect(items[1]).toEqual({
       kind: "clickToMessage",
@@ -126,12 +154,56 @@ describe("listConnectionStatuses", () => {
       label: "Page i3",
       status: "reconnectRequired",
     })
-    expect(items.at(-1)).toEqual({
+    expect(items.find((item) => item.kind === "googleAds")).toEqual({
       kind: "googleAds",
       network: "google",
       label: "Acme",
       status: "connected",
     })
+  })
+
+  test("TikTok Ads without a platform credential is pending and names no advertiser", async () => {
+    const { items } = await listConnectionStatuses({ workspaceId: "w" })
+
+    expect(items.at(-1)).toEqual({
+      kind: "tiktokAds",
+      network: "tiktok",
+      label: null,
+      status: "notConnected",
+      capability: "pending",
+      advertisers: [],
+    })
+  })
+
+  test("TikTok Ads with a platform credential is available to connect", async () => {
+    mocks.tiktokCredential.mockResolvedValue({ config: { appId: "app-1" } })
+
+    const { items } = await listConnectionStatuses({ workspaceId: "w" })
+
+    expect(items.at(-1)).toMatchObject({
+      kind: "tiktokAds",
+      status: "notConnected",
+      capability: "available",
+    })
+  })
+
+  test("a stored TikTok authorization lists its advertisers and reads no credential", async () => {
+    const advertisers = [
+      { advertiserId: "111", name: "Shop" },
+      { advertiserId: "222", name: "Brand" },
+    ]
+    mocks.tiktokFind.mockResolvedValue({ advertisers })
+    const { items } = await listConnectionStatuses({ workspaceId: "w" })
+
+    expect(items.at(-1)).toEqual({
+      kind: "tiktokAds",
+      network: "tiktok",
+      label: "Shop",
+      status: "connected",
+      capability: "available",
+      advertisers,
+    })
+    expect(mocks.tiktokCredential).not.toHaveBeenCalled()
   })
 
   test("reads each kind once, never per item", async () => {
@@ -181,11 +253,13 @@ describe("listConnectionStatuses", () => {
     })
     const incomplete = await listConnectionStatuses({ workspaceId: "w" })
 
-    expect(lapsed.items.at(-1)).toMatchObject({
+    const googleOf = (items: { kind: string }[]) =>
+      items.find((item) => item.kind === "googleAds")
+    expect(googleOf(lapsed.items)).toMatchObject({
       label: "123",
       status: "reconnectRequired",
     })
-    expect(incomplete.items.at(-1)).toMatchObject({ status: "connected" })
+    expect(googleOf(incomplete.items)).toMatchObject({ status: "connected" })
   })
 
   test("hidden features resolve through the workspace's own tenant", async () => {
@@ -197,36 +271,135 @@ describe("listConnectionStatuses", () => {
     })
   })
 
-  test("ads.meta and ads.google leave nothing and read nothing", async () => {
+  test("a hidden network lists only the connections the workspace already has: nothing new to connect", async () => {
     mocks.hiddenFeatures.mockResolvedValue(new Set(["ads.meta", "ads.google"]))
 
     const { items } = await listConnectionStatuses({ workspaceId: "w" })
 
-    expect(items).toEqual([])
-    expect(mocks.googleSetup).not.toHaveBeenCalled()
-    expect(mocks.loadWorkspace).not.toHaveBeenCalled()
-    expect(mocks.loadChannels).not.toHaveBeenCalled()
+    // The connected and reconnect-required connections of Meta and Google stay manageable;
+    // Meta's unconnected integrations are not offered.
+    const hiddenNetworkItems = items.filter((item) => item.network !== "tiktok")
+    expect(hiddenNetworkItems.map((item) => item.status).sort()).toEqual([
+      "connected",
+      "connected",
+      "connected",
+      "reconnectRequired",
+    ])
+    expect(items.map((item) => item.kind)).toContain("googleAds")
+    mocks.googleSetup.mockResolvedValue({ connected: false })
+    const withoutGoogle = await listConnectionStatuses({ workspaceId: "w" })
+    expect(withoutGoogle.items.map((item) => item.kind)).not.toContain(
+      "googleAds",
+    )
   })
 
-  test("ads.google alone omits Google and keeps the Meta kinds", async () => {
-    mocks.hiddenFeatures.mockResolvedValue(new Set(["ads.google"]))
-
-    const { items } = await listConnectionStatuses({ workspaceId: "w" })
-
-    expect(items.map((item) => item.kind)).not.toContain("googleAds")
-    expect(items.map((item) => item.kind)).toContain("adsWide")
-    expect(mocks.googleSetup).not.toHaveBeenCalled()
-  })
-
-  test("ads hides every kind and reads nothing", async () => {
+  test("ads hides every network: only existing connections stay", async () => {
     mocks.hiddenFeatures.mockResolvedValue(new Set(["ads"]))
+    mocks.loadWorkspace.mockResolvedValue(null)
+    mocks.loadChannels.mockResolvedValue([])
 
     const { items } = await listConnectionStatuses({ workspaceId: "w" })
 
-    expect(items).toEqual([])
-    expect(mocks.loadWorkspace).not.toHaveBeenCalled()
-    expect(mocks.loadChannels).not.toHaveBeenCalled()
-    expect(mocks.googleSetup).not.toHaveBeenCalled()
+    expect(
+      items.filter(
+        (item) =>
+          item.status !== "connected" && item.status !== "reconnectRequired",
+      ),
+    ).toEqual([])
+  })
+
+  test("a hidden network whose state cannot be read is named as unavailable, never silently dropped", async () => {
+    mocks.hiddenFeatures.mockResolvedValue(new Set(["ads.meta"]))
+    mocks.loadWorkspace.mockRejectedValue(new Error("database timeout"))
+
+    const statuses = await listConnectionStatuses({ workspaceId: "w" })
+
+    expect(statuses.unavailableKinds).toEqual(["adsWide"])
+  })
+
+  test("one connection kind that fails never hides the others: it is named as unavailable", async () => {
+    mocks.loadChannels.mockRejectedValue(new Error("database timeout"))
+
+    const statuses = await listConnectionStatuses({ workspaceId: "w" })
+
+    expect(statuses.unavailableKinds).toEqual(["clickToMessage"])
+    expect(statuses.items.map((item) => item.kind)).toEqual(
+      expect.arrayContaining(["adsWide", "googleAds", "tiktokAds"]),
+    )
+  })
+})
+
+describe("listReportingAdAccounts with the synced copy", () => {
+  test("adds when each Meta account was last synced and lists the other networks beside it", async () => {
+    mocks.resolveSources.mockResolvedValue({
+      accounts: [
+        {
+          id: "act_1",
+          name: "Acme",
+          currency: "USD",
+          timezone: "UTC",
+          accountStatus: "active",
+          providerStatus: 1,
+        },
+      ],
+      selectedAccountIds: null,
+      accountsComplete: true,
+      sources: [],
+      sourcesFingerprint: "fp",
+      candidatesFor: () => [],
+    })
+    overlay.value = {
+      overlayByAccountKey: new Map([
+        [
+          "meta:act_1",
+          { lastSyncedAt: "2026-12-25T10:00:00.000Z", syncHealth: "ok" },
+        ],
+        ["google:123", { lastSyncedAt: null, syncHealth: "waiting" }],
+      ]),
+      accounts: [
+        {
+          network: "google",
+          accountKey: "123",
+          name: "G",
+          currency: "EUR",
+          timezone: "UTC",
+          providerStatus: "ENABLED",
+          lifecycle: "notSelected",
+          tombstonedAt: null,
+        },
+        {
+          network: "tiktok",
+          accountKey: "9",
+          name: "T",
+          currency: null,
+          timezone: null,
+          providerStatus: null,
+          lifecycle: "active",
+          tombstonedAt: new Date(),
+        },
+      ],
+    }
+
+    const result = await listReportingAdAccounts({ workspaceId: "w" })
+
+    expect(result.data[0]).toMatchObject({
+      lastSyncedAt: "2026-12-25T10:00:00.000Z",
+      syncHealth: "ok",
+    })
+    expect(result.otherNetworks).toEqual([
+      {
+        id: "123",
+        name: "G",
+        network: "google",
+        currency: "EUR",
+        timezone: "UTC",
+        providerStatus: "ENABLED",
+        selected: false,
+        lastSyncedAt: null,
+        syncHealth: "waiting",
+      },
+    ])
+    overlay.value = { overlayByAccountKey: new Map(), accounts: [] }
   })
 })
 
@@ -253,6 +426,7 @@ describe("listReportingAdAccounts", () => {
           providerStatus: 7,
         },
       ],
+      selectedAccountIds: null,
       accountsComplete: false,
       sources,
       sourcesFingerprint: "fp",
@@ -271,8 +445,12 @@ describe("listReportingAdAccounts", () => {
           timezone: "UTC",
           status: "pendingReview",
           providerStatus: 7,
+          selected: true,
+          lastSyncedAt: null,
+          syncHealth: "notSynced",
         },
       ],
+      otherNetworks: [],
       complete: false,
       sources,
     })

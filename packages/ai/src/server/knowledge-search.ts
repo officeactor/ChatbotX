@@ -1,4 +1,5 @@
-import { aiAgentService, aiFileService } from "@chatbotx.io/business"
+import { aiAgentService } from "@chatbotx.io/business/ai-agent/service"
+import { aiFileService } from "@chatbotx.io/business/ai-file/service"
 import {
   notFoundException,
   validationException,
@@ -70,6 +71,11 @@ export type AIFileSearchResult = {
     chunksCount: number
     processingStatus: AIEmbeddingStatus
     readyChunks: number
+    /**
+     * Embedded with another model than the query's: left out of the search
+     * (and `readyChunks` is 0) until the file is reprocessed.
+     */
+    embeddingOutdated: boolean
   }>
   diagnosis: AIFileSearchDiagnosis
   expected: {
@@ -176,12 +182,19 @@ export async function searchAIFiles(
       processingStatus =
         count.success === count.total ? "success" : "processing"
     }
+    // Completed legacy vectors remain readable. Missing ones need an explicit reindex.
+    const fileModelKey = file.embeddingModelKey ?? null
+    const differentModel =
+      fileModelKey !== null && fileModelKey !== searched.appliedConfig.modelKey
+    const embeddingOutdated =
+      differentModel || (fileModelKey === null && count.success < count.total)
     return {
       id: file.id,
       name: file.name,
       chunksCount: count.total,
       processingStatus,
-      readyChunks: count.success,
+      readyChunks: differentModel ? 0 : count.success,
+      embeddingOutdated,
     }
   })
   const fileNameById = new Map(files.map((file) => [file.id, file.name]))

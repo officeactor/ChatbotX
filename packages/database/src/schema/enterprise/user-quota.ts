@@ -41,13 +41,10 @@ export const userQuotaModel = pgTable(
     botMessagesUsed: integer().notNull().default(0),
     monthlyBotMessagesLimit: integer(),
     monthlyBotMessagesUsed: integer().notNull().default(0),
-    // Which billing period `monthlyBotMessagesUsed` belongs to. A real DB column
-    // rather than a Redis live-hash stamp (contrast `macPeriodStart`): MAC's
-    // Redis-only stamp is safe because `reconcileMac` re-grounds from the durable,
-    // period-scoped `ContactActiveMonthly` ledger on every sync, so a lost stamp
-    // self-heals. Bot messages have no ledger and no reconcile backstop at all, so
-    // losing this stamp (e.g. a Redis flush) must not silently mis-fire or skip a
-    // reset — durable storage is required. null = never reset yet (first run).
+    // Start of the usage month that `macUsed`, `monthlyBotMessagesUsed` AND
+    // `monthlyAiCreditsUsed` belong to (see `usageMonth` in analytics); `WorkspaceMac` rows are keyed
+    // on it too. A DB column, not only the Redis live-hash stamp: losing it must
+    // not skip or repeat a reset. null = never stamped yet.
     monthlyBotMessagesPeriodStart: timestamp(timestampConfig),
     // Enterprise-owned lifetime bot-message credit total, mirrored from the
     // platform-db `TopUpGrant` ledger by `publishEntitlements`. Exists ONLY so the
@@ -56,12 +53,12 @@ export const userQuotaModel = pgTable(
     // directly, it only reads the already-inflated `botMessagesLimit`. Purely
     // auditable/display state, not a second source of truth.
     botMessagesTopUpGranted: integer().notNull().default(0),
-    // Prepaid platform AI credit pool, in credits (6 decimal places). Credits are
+    // Lifetime platform AI credit pool, in credits (6 decimal places). Credits are
     // currency-agnostic: top-ups in any currency convert to credits elsewhere.
     // 0 means "no credit" (never null). Add increments in SQL (`col + x`), never
     // read-modify-write in JS.
-    // Writer: enterprise `publishEntitlements` ONLY (sum of active `aiCredit`
-    // grants). OSS must never write this column.
+    // Writer: enterprise `publishEntitlements` ONLY (`aiCreditPlanGranted` +
+    // lifetime `aiCredit` grants). OSS must never write this column.
     aiCreditLimit: numeric({ precision: 23, scale: 6, mode: "number" })
       .notNull()
       .default(0),
@@ -71,14 +68,27 @@ export const userQuotaModel = pgTable(
     aiCreditUsed: numeric({ precision: 23, scale: 6, mode: "number" })
       .notNull()
       .default(0),
-    // The seller's markup on AI credit, in basis points:
-    // charge = providerCost × (1 + bps / 10000). null = no seller / no markup.
-    // Writer: enterprise `publishEntitlements` ONLY. OSS must never write this
-    // column.
-    aiCreditMarkupBps: integer(),
+    // The plan's lifetime share of `aiCreditLimit`, in credits. Writer: enterprise
+    // `publishEntitlements` ONLY; OSS never writes it or enforces on it.
+    aiCreditPlanGranted: numeric({ precision: 23, scale: 6, mode: "number" })
+      .notNull()
+      .default(0),
+    // Billing publishes the monthly allowance (the plan's monthly credit +
+    // unexpired period grants). Managed AI calls debit it first, atomically at
+    // settlement; `resetUsageMonth` restarts the used counter each usage month.
+    monthlyAiCreditsLimit: numeric({ precision: 23, scale: 6, mode: "number" })
+      .notNull()
+      .default(0),
+    monthlyAiCreditsUsed: numeric({ precision: 23, scale: 6, mode: "number" })
+      .notNull()
+      .default(0),
     whiteLabel: boolean().notNull().default(false),
     ssoSaml: boolean().notNull().default(false),
     saasMode: boolean().notNull().default(false),
+    // Whether this reseller's plan may sell AI credit and configure AI Platform (enterprise `aiResale`
+    // plan flag; root-tenant users only). Writer: enterprise
+    // `publishEntitlements` ONLY; the OSS AI screen reads it.
+    aiResale: boolean().notNull().default(false),
     customAppCredentials: boolean().notNull().default(false),
     // Plan identity. Cloud sign-up stamps an initial OSS trial row; the enterprise
     // billing layer (publishEntitlements) remains authoritative and overwrites it.

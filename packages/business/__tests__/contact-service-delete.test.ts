@@ -1,6 +1,7 @@
 import { macAnalyticsService } from "@chatbotx.io/analytics"
 import { db } from "@chatbotx.io/database/client"
 import { pipelineActivityRepository } from "@chatbotx.io/database/repositories"
+import { advertisingAttributionFactRepository } from "@chatbotx.io/database/repositories/advertising-attribution-fact"
 import { contactInfoCaptureRepository } from "@chatbotx.io/database/repositories/contact-info-capture"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { contactService } from "../src/contact"
@@ -56,6 +57,10 @@ describe("contactService.delete", () => {
       "deleteByContactIds",
     ).mockResolvedValue(0)
     vi.spyOn(
+      advertisingAttributionFactRepository,
+      "deleteByContactIds",
+    ).mockResolvedValue(0)
+    vi.spyOn(
       pipelineActivityRepository,
       "scrubContactTitles",
     ).mockResolvedValue()
@@ -98,6 +103,13 @@ describe("contactService.delete", () => {
       callOrder.push("infoCapture")
       return Promise.resolve(0)
     })
+    vi.spyOn(
+      advertisingAttributionFactRepository,
+      "deleteByContactIds",
+    ).mockImplementation(() => {
+      callOrder.push("adsFacts")
+      return Promise.resolve(0)
+    })
     const scrub = vi
       .spyOn(pipelineActivityRepository, "scrubContactTitles")
       .mockImplementation(() => {
@@ -133,18 +145,21 @@ describe("contactService.delete", () => {
       "post",
       "activity",
       "infoCapture",
+      "adsFacts",
       "record",
       "delete",
       "pipeline",
       "post",
       "activity",
       "infoCapture",
+      "adsFacts",
       "record",
       "delete",
       "pipeline",
       "post",
       "activity",
       "infoCapture",
+      "adsFacts",
       "record",
       "delete",
       "pipeline",
@@ -246,6 +261,10 @@ describe("contactService.delete — quota release", () => {
     vi.spyOn(contactActivityService, "deleteForContacts").mockResolvedValue(0)
     vi.spyOn(
       contactInfoCaptureRepository,
+      "deleteByContactIds",
+    ).mockResolvedValue(0)
+    vi.spyOn(
+      advertisingAttributionFactRepository,
       "deleteByContactIds",
     ).mockResolvedValue(0)
     vi.spyOn(
@@ -355,6 +374,36 @@ describe("contactService.delete — quota release", () => {
       metric: "mac",
       count: 1,
     })
+  })
+
+  test("looks presence up under the owner's usage month", async () => {
+    vi.useFakeTimers({ now: new Date("2026-09-20T00:00:00Z") })
+    const contact = makeContact(0)
+    stubDelete([contact])
+    vi.spyOn(workspaceService, "find").mockResolvedValue({
+      id: "ws-1",
+      ownerId: "owner-1",
+    } as never)
+    // A yearly plan: the ledger month is not the billing period start.
+    vi.spyOn(userQuotaService, "getForUser").mockResolvedValue({
+      // Back on an older grant: the period alone would give 09-05.
+      periodStart: new Date("2026-07-05T00:00:00Z"),
+      periodEnd: new Date("2027-07-05T00:00:00Z"),
+      monthlyBotMessagesPeriodStart: new Date("2026-09-10T00:00:00Z"),
+    } as never)
+    const lookup = vi
+      .spyOn(macAnalyticsService, "getActiveContactInboxIds")
+      .mockResolvedValue(new Set())
+    vi.spyOn(quotaEnforcementService, "releaseBy").mockResolvedValue()
+
+    await contactService.delete({ workspaceId: "ws-1", ids: [contact.id] })
+    vi.useRealTimers()
+
+    expect(lookup).toHaveBeenCalledWith(
+      expect.objectContaining({
+        periodStart: new Date("2026-09-10T00:00:00Z"),
+      }),
+    )
   })
 
   test("does not release mac when no deleted contact was active this period", async () => {

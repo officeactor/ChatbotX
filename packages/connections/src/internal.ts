@@ -1,18 +1,21 @@
-import { inboxService } from "@chatbotx.io/business"
+import { requestRediscoveryAfterChange } from "@chatbotx.io/business/ads-sync/rediscovery"
 import { dispatchAuditRecordSafely } from "@chatbotx.io/business/audit"
 import {
   type ConnectionAdapter,
   type ConnectionQuotaConsumption,
   connectionStateService,
+  resolveForeignKey,
   toChannelType,
   upsertConnectionRow,
   withQuotaCompensation,
 } from "@chatbotx.io/business/connection"
 import {
+  connectionManualTokenUpdateRequiredException,
   connectionNotConfiguredException,
   notFoundException,
   validationException,
 } from "@chatbotx.io/business/errors"
+import { inboxService } from "@chatbotx.io/business/inbox/service"
 import { type DatabaseClient, db } from "@chatbotx.io/database/client"
 import type { IntegrationType } from "@chatbotx.io/database/partials"
 import { connectionRepository } from "@chatbotx.io/database/repositories"
@@ -254,6 +257,26 @@ export const findOrThrow = async (input: {
 }
 
 /**
+ * Providers whose connection is an ad network authorization the ad sync lists
+ * accounts through. Meta and TikTok connect through the Ads connect flow,
+ * which asks for the rediscovery itself.
+ */
+const AD_SYNC_PROVIDERS: ReadonlySet<IntegrationType> = new Set(["googleAds"])
+
+/**
+ * After a connect or reconnect committed: an ad network connection is listed
+ * and planned again at once (a restored grant brings its accounts back within
+ * minutes, not at the next six-hourly listing). Never throws.
+ */
+export const requestAdSyncDiscoveryAfterConnect = async (
+  connection: Pick<ConnectionModel, "provider" | "workspaceId">,
+): Promise<void> => {
+  if (AD_SYNC_PROVIDERS.has(connection.provider)) {
+    await requestRediscoveryAfterChange(connection.workspaceId)
+  }
+}
+
+/**
  * Best-effort `provider.webhook.subscribe` right after a fresh
  * `connect.completed`. Runs AFTER `connectAndPersist`'s own transaction has
  * already committed, so a subscribe failure can never fail the connect
@@ -376,6 +399,13 @@ export const connectAndPersist = async (input: {
           })
           inboxId = inbox.id
         }
+        await guardAuthWrite({
+          adapter,
+          connection: existing,
+          workspaceId: input.workspaceId,
+          incoming: auth,
+          tx,
+        })
         const persisted = await upsertConnectionRow({
           tx,
           workspaceId: input.workspaceId,
@@ -402,6 +432,7 @@ export const connectAndPersist = async (input: {
     connection,
     ownerId,
   })
+  await requestAdSyncDiscoveryAfterConnect(final)
 
   // Restores the "connected a new channel" audit record for every provider
   // the engine connects. Also fires when reviving an inactive satellite row
@@ -422,6 +453,120 @@ export const connectAndPersist = async (input: {
   }
 
   return final
+}
+
+/**
+ * Refuses to START an OAuth reconnect of a connection whose stored credential a
+ * person pasted (see `ConnectionProvider.isManualTokenAuth`): nothing is
+ * written yet, so this is only the early, advisory refusal — the write itself
+ * is guarded in its transaction by `guardAuthWrite`. A provider without the
+ * hook is never refused.
+ */
+export const assertNotManualTokenConnection = async (input: {
+  adapter: ConnectionAdapter
+  connection: ConnectionModel
+}): Promise<void> => {
+  const { provider, store } = input.adapter
+  const foreignKey = resolveForeignKey(input.connection)
+  if (!(provider.isManualTokenAuth && store && foreignKey)) {
+    return
+  }
+  const stored = await loadStoredAuth({
+    store,
+    foreignKey,
+    workspaceId: input.connection.workspaceId,
+  })
+  if (stored && provider.isManualTokenAuth(stored)) {
+    throw connectionManualTokenUpdateRequiredException()
+  }
+}
+
+/** The satellite row's auth, or `undefined` when there is no row (it was removed or never written). */
+const loadStoredAuth = async (input: {
+  store: NonNullable<ConnectionAdapter["store"]>
+  foreignKey: string
+  workspaceId: string
+  tx?: DatabaseClient
+  lockForUpdate?: boolean
+}): Promise<AuthValue | undefined> => {
+  try {
+    return await input.store.loadAuthByForeignKey(
+      input.foreignKey,
+      input.workspaceId,
+      input.tx,
+      { lockForUpdate: input.lockForUpdate },
+    )
+  } catch (err) {
+    // No satellite row to protect; a real failure surfaces on the write that follows.
+    logger.warn(
+      { err, foreignKey: input.foreignKey },
+      "connection: could not load the stored auth before an auth write",
+    )
+    return
+  }
+}
+
+/**
+ * Guards, inside the transaction that is about to write `incoming` over
+ * `connection`'s satellite row:
+ * - a write that is not a pasted token (a login, a refresh) never overwrites
+ *   a stored pasted token (`ConnectionProvider.isManualTokenAuth`); the check
+ *   locks the Connection row, then the satellite row, the order every writer
+ *   uses;
+ * - the provider's own `authWriteGuard` (if any), which reads the stored auth
+ *   through `loadStored` (`FOR UPDATE`, so it cannot change between the check
+ *   and the write; `undefined` on a first connect), after any other lock it
+ *   needs. A pasted-token write is its guard's alone, because it must take the
+ *   credential lock before these two.
+ */
+export const guardAuthWrite = async (input: {
+  adapter: ConnectionAdapter
+  connection: ConnectionModel | undefined
+  workspaceId: string
+  incoming: AuthValue
+  tx: DatabaseClient
+}): Promise<void> => {
+  const { adapter, connection, tx } = input
+  const { provider, authWriteGuard } = adapter
+  if (!(authWriteGuard || provider.isManualTokenAuth)) {
+    return
+  }
+  const foreignKey = connection ? resolveForeignKey(connection) : null
+  const loadStored = async () =>
+    adapter.store && foreignKey
+      ? await loadStoredAuth({
+          store: adapter.store,
+          foreignKey,
+          workspaceId: input.workspaceId,
+          tx,
+          lockForUpdate: true,
+        })
+      : undefined
+  const lockConnection = async () => {
+    if (connection) {
+      await connectionRepository.findByIdForUpdateById(
+        { id: connection.id },
+        tx,
+      )
+    }
+  }
+  if (
+    provider.isManualTokenAuth &&
+    !provider.isManualTokenAuth(input.incoming)
+  ) {
+    await lockConnection()
+    const stored = await loadStored()
+    if (stored && provider.isManualTokenAuth(stored)) {
+      throw connectionManualTokenUpdateRequiredException()
+    }
+  }
+  await authWriteGuard?.({
+    tx,
+    workspaceId: input.workspaceId,
+    loadStored,
+    lockConnection,
+    incoming: input.incoming,
+  })
 }
 
 /**

@@ -121,6 +121,8 @@ const SINGLETON_RESOURCES = new Set([
   "response-sla",
   "shopify",
   "woocommerce",
+  // GET and PATCH /v1/ai-platform: one status per workspace, not a list.
+  "ai-platform",
 ])
 // Two-segment singleton resources that have a read AND a write route on the
 // same path (`GET`/`PATCH /v1/workspace/settings`): the method picks the verb,
@@ -134,6 +136,8 @@ const METHOD_VERBED_SINGLETON_PATHS = new Set([
   "translation/settings",
   // GET and PATCH would both derive `conversions:settings`.
   "conversions/settings",
+  // GET and PATCH would both derive `ads:settings`.
+  "ads/settings",
   // GET and PATCH would both derive `google-ads:order-settings`.
   "google-ads/order-settings",
   // GET and PUT would both derive `ecommerce:order-message-templates`.
@@ -208,6 +212,16 @@ function extractPathParamNames(pathTemplate: string): string[] {
  * unambiguous verb here. Keyed by `METHOD path`.
  */
 const COMMAND_NAME_OVERRIDES: Readonly<Record<string, string>> = {
+  // Webhook deliveries and signing secret: verbs on one webhook, not sub-resources
+  // to "add" (they would derive `webhooks:resume:add`, `webhooks:deliverie:get`,
+  // `webhooks:signing-secret:list`, `webhooks:rotate:add`).
+  "POST /v1/webhooks/{id}/resume": "webhooks:resume",
+  "GET /v1/webhooks/{id}/deliveries/{deliveryId}": "webhooks:deliveries:get",
+  "POST /v1/webhooks/{id}/deliveries/{deliveryId}/resend":
+    "webhooks:deliveries:resend",
+  "GET /v1/webhooks/{id}/signing-secret": "webhooks:signing-secret:get",
+  "POST /v1/webhooks/{id}/signing-secret/rotate":
+    "webhooks:signing-secret:rotate",
   // Ads reporting: `ads ad-accounts` is already the group of
   // `GET /v1/ads/{channel}/ad-accounts` (`ads ad-accounts list <channel>`),
   // which would swallow the all-accounts read; the DELETE is a verb on the
@@ -215,6 +229,8 @@ const COMMAND_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   "GET /v1/ads/ad-accounts": "ads:reporting-ad-accounts",
   "DELETE /v1/ads/reporting-connections/workspace":
     "ads:disconnect-reporting-connection",
+  // A verb on the workspace's TikTok authorization, not a read of a sub-resource.
+  "DELETE /v1/ads/tiktok-connection": "ads:disconnect-tiktok-ads",
   // Zalo personal: verbs on an account / a QR login, not sub-resources (they
   // would derive `zalo-personal:reconnect:add`, `:find-by-qr-logins`, …).
   "POST /v1/zalo-personal/qr-logins": "zalo-personal:qr-login:start",
@@ -230,6 +246,20 @@ const COMMAND_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   "POST /v1/zalo-personal/proxy-tests": "zalo-personal:proxy:test",
   "PUT /v1/zalo-personal/{id}/proxy": "zalo-personal:proxy:set",
   "PUT /v1/zalo-personal/{id}/proxy-retry": "zalo-personal:proxy-retry:set",
+  // TikTok personal: same verbs as Zalo personal.
+  "POST /v1/tiktok-personal/qr-logins": "tiktok-personal:qr-login:start",
+  "GET /v1/tiktok-personal/qr-logins/{id}": "tiktok-personal:qr-login:get",
+  "POST /v1/tiktok-personal/qr-logins/{id}/cancel":
+    "tiktok-personal:qr-login:cancel",
+  "POST /v1/tiktok-personal/qr-logins/{id}/verify":
+    "tiktok-personal:qr-login:verify",
+  "POST /v1/tiktok-personal/{id}/reconnect": "tiktok-personal:reconnect",
+  "POST /v1/tiktok-personal/proxy-tests": "tiktok-personal:proxy:test",
+  "PUT /v1/tiktok-personal/{id}/proxy": "tiktok-personal:proxy:set",
+  "GET /v1/tiktok-personal/{id}/history-sync":
+    "tiktok-personal:history-sync:get",
+  "PUT /v1/tiktok-personal/{id}/history-sync":
+    "tiktok-personal:history-sync:set",
   // Verbs on the conversation's translation, not sub-resources to "add"
   // (they would derive the unhelpful `conversations:request:add` / `:preview:add`).
   "POST /v1/conversations/{conversationId}/translation/requests":
@@ -261,6 +291,17 @@ const COMMAND_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   "POST /v1/ads/conversion-rules": "ads:create-conversion-rule",
   "PATCH /v1/ads/conversion-rules/{id}": "ads:update-conversion-rule",
   "DELETE /v1/ads/conversion-rules/{id}": "ads:delete-conversion-rule",
+  // Tracking links and their cost entries: the derived names collide in pairs
+  // (`ads:tracking-links` for both GET and POST, and so on).
+  "GET /v1/ads/tracking-links": "ads:list-tracking-links",
+  "POST /v1/ads/tracking-links": "ads:create-tracking-link",
+  "PATCH /v1/ads/tracking-links/{id}": "ads:update-tracking-link",
+  "DELETE /v1/ads/tracking-links/{id}": "ads:delete-tracking-link",
+  "GET /v1/ads/tracking-links/{trackingLinkId}/cost-entries":
+    "ads:list-cost-entries",
+  "POST /v1/ads/tracking-links/{trackingLinkId}/cost-entries":
+    "ads:create-cost-entry",
+  "DELETE /v1/ads/cost-entries/{id}": "ads:delete-cost-entry",
   "POST /v1/mini-apps/{id}/publish-whatsapp": "mini-apps:publish-whatsapp",
   "GET /v1/mini-apps/{id}/flow-json": "mini-apps:flow-json",
   "POST /v1/mini-apps/{id}/duplicate": "mini-apps:duplicate",
@@ -495,6 +536,17 @@ const COMMAND_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   // Step 1 of sending a file: an upload belongs to the workspace, not to a
   // `messages` collection, so the generic rule would name it `messages:attachment-uploads`.
   "POST /v1/messages/attachment-uploads": "messages:attachment-upload:create",
+  // One health snapshot per inbox, and a refresh action — not a sub-collection
+  // (`health:list`) nor a created resource (`refresh-info:add`).
+  "GET /v1/inboxes/{id}/health": "inboxes:health:get",
+  "POST /v1/inboxes/{id}/refresh-info": "inboxes:refresh-info",
+  // Ad sync: three verbs on one job resource, named as the actions they are
+  // (the generic rule would give `ads:ad-accounts-sync`, `ads:find-by-sync-jobs`
+  // and a second `find-by-...` for the cancel).
+  "POST /v1/ads/ad-accounts/sync": "ads:sync-ad-account",
+  "GET /v1/ads/sync-jobs/{jobId}": "ads:get-sync-job",
+  "DELETE /v1/ads/sync-jobs/{jobId}": "ads:cancel-sync-job",
+  "POST /v1/ads/ad-accounts/rediscover": "ads:rediscover-ad-accounts",
 }
 
 export function pathAndMethodToCommandName(

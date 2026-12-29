@@ -1,3 +1,5 @@
+import type { PlatformAiModels } from "./partials/platform-ai"
+import type { webhookColumnsWithoutSecrets } from "./repositories/webhook/columns"
 import type * as schema from "./schema"
 
 export type IntegrationWebchatModel =
@@ -29,6 +31,8 @@ export type TiktokConversionEventModel =
   typeof schema.tiktokConversionEventModel.$inferSelect
 export type IntegrationGoogleAdsModel =
   typeof schema.integrationGoogleAdsModel.$inferSelect
+export type IntegrationTiktokAdsModel =
+  typeof schema.integrationTiktokAdsModel.$inferSelect
 export type MetaCapiEventModel = typeof schema.metaCapiEventModel.$inferSelect
 export type ConversionEventModel =
   typeof schema.conversionEventModel.$inferSelect
@@ -40,6 +44,7 @@ export type ConversionHistoryBackfillModel =
   typeof schema.conversionHistoryBackfillModel.$inferSelect
 export type ContactReferralEventModel =
   typeof schema.contactReferralEventModel.$inferSelect
+export type PendingAdClickModel = typeof schema.pendingAdClickModel.$inferSelect
 export type FieldModel = typeof schema.customFieldModel.$inferSelect
 export type AutomatedResponseModel =
   typeof schema.automatedResponseModel.$inferSelect
@@ -146,6 +151,8 @@ export type IntegrationLineModel =
   typeof schema.integrationLineModel.$inferSelect
 export type IntegrationZaloPersonalModel =
   typeof schema.integrationZaloPersonalModel.$inferSelect
+export type IntegrationTiktokPersonalModel =
+  typeof schema.integrationTiktokPersonalModel.$inferSelect
 export type IntegrationTelegramModel =
   typeof schema.integrationTelegramModel.$inferSelect
 export type IntegrationSmsModel = typeof schema.integrationSmsModel.$inferSelect
@@ -192,6 +199,18 @@ export type TenantDefaultTemplateEventModel =
   typeof schema.tenantDefaultTemplateEventModel.$inferSelect
 export type PlatformCredentialModel =
   typeof schema.platformCredentialModel.$inferSelect
+export type PlatformAiChargeModel =
+  typeof schema.platformAiChargeModel.$inferSelect
+export type PlatformAiModelRow = typeof schema.platformAiModel.$inferSelect
+export type PlatformAiProviderModel =
+  typeof schema.platformAiProviderModel.$inferSelect
+/** Provider configuration projected from its live, priced model rows. */
+export type PlatformAiCredentialModel = PlatformAiProviderModel & {
+  models: PlatformAiModels
+  disabledModels: PlatformAiModels
+}
+export type PlatformAiUsageDailyModel =
+  typeof schema.platformAiUsageDailyModel.$inferSelect
 export type ContactNoteModel = typeof schema.contactNoteModel.$inferSelect
 export type InboxTeamModel = typeof schema.inboxTeamModel.$inferSelect
 export type ResponseSlaPolicyModel =
@@ -252,7 +271,14 @@ export type ContactsOnSequenceModel =
 export type SequenceDispatchModel =
   typeof schema.sequenceDispatchModel.$inferSelect
 export type TriggerModel = typeof schema.triggerModel.$inferSelect
-export type WebhookModel = typeof schema.webhookModel.$inferSelect
+type WebhookRow = typeof schema.webhookModel.$inferSelect
+/** A `Webhook` row as read for app code: without the secret columns (`webhookColumnsWithoutSecrets`). */
+export type WebhookModel = Omit<
+  WebhookRow,
+  keyof typeof webhookColumnsWithoutSecrets
+>
+export type WebhookDeliveryModel =
+  typeof schema.webhookDeliveryModel.$inferSelect
 export type InboundWebhookModel = typeof schema.inboundWebhookModel.$inferSelect
 export type InboundWebhookRequestModel =
   typeof schema.inboundWebhookRequestModel.$inferSelect
@@ -277,6 +303,14 @@ export type ContactActivityTextReferenceModel =
 export type ContactKeywordMessageModel =
   typeof schema.contactKeywordMessageModel.$inferSelect
 export type ContactStateModel = typeof schema.contactStateModel.$inferSelect
+export type AdsSettingsModel = typeof schema.adsSettingsModel.$inferSelect
+export type AdsTrackingLinkModel =
+  typeof schema.adsTrackingLinkModel.$inferSelect
+export type AdsCostEntryModel = typeof schema.adsCostEntryModel.$inferSelect
+export type AdsViewPreferenceModel =
+  typeof schema.adsViewPreferenceModel.$inferSelect
+export type AdvertisingAttributionFactModel =
+  typeof schema.advertisingAttributionFactModel.$inferSelect
 export type ContactInfoCaptureModel =
   typeof schema.contactInfoCaptureModel.$inferSelect
 export type ContactInboxPostModel =
@@ -410,6 +444,7 @@ export type InboxWithIntegrations = InboxModel & {
   integrationZalo?: IntegrationZaloModel | null
   integrationLine?: IntegrationLineModel | null
   integrationZaloPersonal?: IntegrationZaloPersonalModel | null
+  integrationTiktokPersonal?: IntegrationTiktokPersonalModel | null
   integrationSmtp?: IntegrationSmtpModel | null
   integrationTiktok?: IntegrationTiktokModel | null
 }

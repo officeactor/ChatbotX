@@ -20,7 +20,7 @@ const {
   mockFindAnyActiveFlow,
   mockEnqueueIntegrationJob,
   mockFindSendableBroadcast,
-  mockResetContactForResume,
+  mockResolveSendAfterBroadcastStop,
 } = vi.hoisted(() => {
   const mockRepositoryCreate = vi.fn().mockResolvedValue({
     id: "msg-created",
@@ -72,7 +72,7 @@ const {
     mockInvalidateTracking: vi.fn().mockResolvedValue(undefined),
     mockFindAnyActiveFlow: vi.fn().mockResolvedValue(null),
     mockFindSendableBroadcast: vi.fn().mockResolvedValue({ id: "broadcast-1" }),
-    mockResetContactForResume: vi.fn().mockResolvedValue(undefined),
+    mockResolveSendAfterBroadcastStop: vi.fn().mockResolvedValue(false),
   }
 })
 
@@ -96,6 +96,11 @@ vi.mock("@chatbotx.io/business/mini-app", () => ({
   miniAppService: { findUnscoped: vi.fn() },
 }))
 vi.mock("@chatbotx.io/business", () => ({
+  recordStoredMessageWebhookEventBestEffort: vi
+    .fn()
+    .mockResolvedValue(undefined),
+  recordMessageWebhookEventBestEffort: vi.fn().mockResolvedValue(undefined),
+  recordMessageWebhookEvent: vi.fn().mockResolvedValue(undefined),
   publishWorkspaceRealtimeEvent: mockBroadcast,
   queueWorkspaceRealtimeEvent: mockBroadcast,
   queueMessageCreatedEvent: (
@@ -148,7 +153,7 @@ vi.mock("@chatbotx.io/business", () => ({
   },
   broadcastService: {
     findSendableBroadcast: mockFindSendableBroadcast,
-    resetContactForResume: mockResetContactForResume,
+    resolveSendAfterBroadcastStop: mockResolveSendAfterBroadcastStop,
   },
 }))
 
@@ -190,6 +195,7 @@ vi.mock("../src/lib/logger", () => ({
 // Delivery helpers stubbed with their real contract; this file only checks
 // message creation, so the mark-read forward is a no-op here.
 vi.mock("../src/chat/handlers/send-message", () => ({
+  recordOutgoingWebhookEvent: vi.fn().mockResolvedValue(undefined),
   isDeliveredDirectMessage: ({ result }: { result: { sentCount: number } }) =>
     result.sentCount > 0,
   markConversationReadAfterDelivery: vi.fn().mockResolvedValue(undefined),
@@ -408,7 +414,6 @@ describe("processMessengerTemplate", () => {
       contactInboxId: "ci-1",
       contactId: undefined,
       at: createdAt,
-      bumpActivity: true,
       closeHumanReplyWindow: false,
     })
     expect(mockInvalidateTracking).toHaveBeenCalledWith({
@@ -492,7 +497,7 @@ describe("sendMessengerTemplateMessage — stop/resume guard", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockFindSendableBroadcast.mockResolvedValue({ id: "broadcast-1" })
-    mockResetContactForResume.mockResolvedValue(undefined)
+    mockResolveSendAfterBroadcastStop.mockResolvedValue(false)
     mockValidateTemplate.mockResolvedValue({
       inbox: { id: "inbox-1", integrationMessenger: { id: "intg-1" } },
       template: {
@@ -524,7 +529,7 @@ describe("sendMessengerTemplateMessage — stop/resume guard", () => {
     expect(result).toBeUndefined()
     expect(mockValidateTemplate).not.toHaveBeenCalled()
     expect(mockSendFlowStep).not.toHaveBeenCalled()
-    expect(mockResetContactForResume).toHaveBeenCalledWith({
+    expect(mockResolveSendAfterBroadcastStop).toHaveBeenCalledWith({
       broadcastId: "broadcast-1",
       contactKey: { contactId: "contact-1" },
     })
@@ -536,6 +541,6 @@ describe("sendMessengerTemplateMessage — stop/resume guard", () => {
     await sendMessengerTemplateMessage(broadcastTemplateJobData)
 
     expect(mockSendFlowStep).toHaveBeenCalledTimes(1)
-    expect(mockResetContactForResume).not.toHaveBeenCalled()
+    expect(mockResolveSendAfterBroadcastStop).not.toHaveBeenCalled()
   })
 })

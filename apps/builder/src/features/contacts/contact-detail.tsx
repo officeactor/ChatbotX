@@ -13,6 +13,7 @@ import type {
 import {
   channelTypes,
   customFieldTypes,
+  FULL_NAME_MAX_LENGTH,
   fillableContactKeys,
 } from "@chatbotx.io/database/partials"
 import {
@@ -27,6 +28,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@chatbotx.io/ui/components/ui/dropdown-menu"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@chatbotx.io/ui/components/ui/tooltip"
 import { CALL_CAPABLE_CHANNELS } from "@chatbotx.io/utils/channel"
 import {
   DATE_FORMAT,
@@ -65,7 +71,8 @@ import { customFieldIconsMap } from "../custom-fields/provider/custom-field-hook
 import { useTimeDisplayFormat } from "../workspaces/provider/workspace-display-settings-provider"
 import { MessagingWindowRow } from "./components/messaging-window-row"
 import { EditContactField } from "./edit-contact-field"
-import { resolveSourceIdentity } from "./lib/channel-identity"
+import { useApplyUpdatedContact } from "./hooks/use-auto-refresh-contact-profile"
+import { identityHint, resolveSourceIdentity } from "./lib/channel-identity"
 import { toHttpUrl } from "./lib/http-url"
 import {
   applyContactInboxProfile,
@@ -73,7 +80,7 @@ import {
 } from "./lib/scoped-identity-rows"
 import { ResetContactCustomFieldsDialog } from "./reset-contact-custom-fields-dialog"
 import type { GetContactResponse } from "./schema/query"
-import type { ContactEditableField } from "./schema/resource"
+import type { ContactEditableField, ContactResource } from "./schema/resource"
 import { useAvatarUrl } from "./utils"
 
 const READ_ONLY_VALUE_CLASS =
@@ -104,6 +111,37 @@ function ReadOnlyFieldValue({
     <div className={`${READ_ONLY_VALUE_CLASS} text-muted-foreground`}>
       {children}
     </div>
+  )
+}
+
+/**
+ * The label column of a field row. It is a third of a narrow panel, so a long
+ * label (or a long translation of one) is cut: hovering it shows the whole
+ * label and, for an acronym such as BSUID, what it stands for. A label with a
+ * meaning also takes keyboard focus, since that text is not on screen.
+ */
+function FieldLabel({
+  description,
+  icon: Icon,
+  label,
+}: Pick<ContactEditableField, "description" | "icon" | "label">) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <div
+            className="flex min-w-0 basis-1/3 items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            tabIndex={description ? 0 : undefined}
+          >
+            <Icon aria-hidden className="size-4 shrink-0" />
+            <div className="flex-1 truncate dark:text-gray-400">{label}</div>
+          </div>
+        }
+      />
+      <TooltipContent align="start" side="left">
+        {description ? `${label}: ${description}` : label}
+      </TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -170,6 +208,7 @@ const buildSourceIdField = (
       key: "sourceId",
       icon: FingerprintIcon,
       label: t(identity.labelKey),
+      description: identityHint(identity.labelKey, t),
       value: identity.value,
       type: "shortText",
       readOnly: true,
@@ -357,7 +396,8 @@ export const ContactDetail = ({
   )
 
   const workspaceId = useWorkspaceId()
-  const { conversations, updateContact } = useChatStore((state) => state)
+  const { conversations } = useChatStore((state) => state)
+  const applyUpdatedContact = useApplyUpdatedContact()
   const avatarUrl = useAvatarUrl(contact)
   const [timezone, setTimezone] = useState("UTC")
   const { formatClock } = useTimeDisplayFormat()
@@ -503,34 +543,48 @@ export const ContactDetail = ({
     onCustomFieldsReset()
   }
 
-  const handleCustomFieldUpdated = (fieldKey: string, value: string) => {
-    setContactFields((previous) =>
-      previous.map((field) =>
-        field.key === fieldKey
-          ? {
-              ...field,
-              formValue: value,
-              value: isTemporalCustomFieldType(field.type)
-                ? formatCustomFieldValueInTimeZone(
-                    field.type,
-                    value,
-                    timezone,
-                    formatDatetime,
-                  )
-                : getContactFieldDisplayValue(fieldKey, value, field.type),
-            }
-          : field,
-      ),
-    )
-    // Only fillable columns (name/email/phone/gender/timezone) live on
-    // ContactResource / conversation.contact — arbitrary custom fields are
-    // stored separately and never read from the chat store, so patching it
-    // for those would be a no-op key that never matches.
+  const handleCustomFieldUpdated = (
+    fieldKey: string,
+    value: string,
+    storedContact?: ContactResource,
+  ) => {
+    // The save can answer after the member opened another contact: the panel's
+    // rows belong to the contact on screen, the saved contact to whichever one
+    // was edited.
+    if (!storedContact || storedContact.id === contact?.id) {
+      setContactFields((previous) =>
+        previous.map((field) =>
+          field.key === fieldKey
+            ? {
+                ...field,
+                formValue: value,
+                value: isTemporalCustomFieldType(field.type)
+                  ? formatCustomFieldValueInTimeZone(
+                      field.type,
+                      value,
+                      timezone,
+                      formatDatetime,
+                    )
+                  : getContactFieldDisplayValue(fieldKey, value, field.type),
+              }
+            : field,
+        ),
+      )
+    }
+    // Only the contact's own columns live on ContactResource /
+    // conversation.contact — arbitrary custom fields are stored separately and
+    // never read from the chat store. The saved contact is shown everywhere at
+    // once, with the name the database computed: a first or last name edit
+    // changes the full name too, and the typed value alone would not show it.
     if (
-      contact &&
-      fillableContactKeys.includes(fieldKey as FillableContactKey)
+      storedContact &&
+      (fillableContactKeys.includes(fieldKey as FillableContactKey) ||
+        fieldKey === "fullName")
     ) {
-      updateContact(contact.id, { [fieldKey]: value })
+      applyUpdatedContact({
+        contactId: storedContact.id,
+        contact: storedContact,
+      })
     }
   }
 
@@ -653,6 +707,15 @@ export const ContactDetail = ({
                 },
               ]
             : []),
+          {
+            key: "fullName",
+            icon: TextIcon,
+            label: t("fields.fullName.label"),
+            value: conversation.contact.fullName,
+            hint: t("fields.fullName.hint"),
+            maxLength: FULL_NAME_MAX_LENGTH,
+            type: "shortText",
+          },
           {
             key: "firstName",
             icon: TextIcon,
@@ -835,12 +898,11 @@ export const ContactDetail = ({
 
           return (
             <div className="flex w-full items-center gap-1" key={editable.key}>
-              <div className="flex basis-1/3 flex-wrap items-center gap-1 truncate">
-                <editable.icon className="size-4" />
-                <div className="flex-1 truncate dark:text-gray-400">
-                  {editable.label}
-                </div>
-              </div>
+              <FieldLabel
+                description={editable.description}
+                icon={editable.icon}
+                label={editable.label}
+              />
 
               {editable.readOnly ? (
                 <ReadOnlyFieldValue href={editable.href}>

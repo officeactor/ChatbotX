@@ -6,10 +6,9 @@ const mocks = vi.hoisted(() => ({
 }))
 
 /** An in-memory stand-in for the Redis calls the guard makes. */
-vi.mock("@chatbotx.io/redis", async () => ({
-  ...(await import("./helpers/post-ai-redis")).fakePostAiRedis(mocks.store),
-  invalidateCacheByTags: vi.fn(),
-}))
+vi.mock("@chatbotx.io/redis", async () =>
+  (await import("./helpers/post-ai-redis")).fakePostAiRedis(mocks.store),
+)
 vi.mock("@chatbotx.io/database/repositories", () => ({
   socialPostRepository: { findDestinations: mocks.findDestinations },
 }))
@@ -20,12 +19,14 @@ const { ChatbotXException } = await import("../src/errors")
 const {
   POST_AI_INFLIGHT_MARGIN_SECONDS,
   PostAiProviderFailure,
+  socialPostAiService,
+} = await import("../src/social-post-ai/service")
+const {
   clampToLimits,
   postTextLimitsFor,
   shortestLimit,
-  socialPostAiService,
   stripControlCharacters,
-} = await import("../src/social-post-ai")
+} = await import("../src/social-post-ai/text-limits")
 
 const run = (
   overrides: Partial<Parameters<typeof socialPostAiService.generate>[0]> = {},
@@ -413,6 +414,30 @@ describe("socialPostAiService.generate", () => {
     expect(result.text).toBe("abcde")
     expect(result.truncated).toBe(true)
     expect(result.usage.outputChars).toBe(15)
+  })
+
+  test("a version for a network with no documented limit is never cut to another network's limit", async () => {
+    const long = "x".repeat(800)
+    const result = await run({
+      limits: [{ limit: 500, provider: "threads" }],
+      produce: () =>
+        Promise.resolve({
+          variants: [
+            { provider: "facebook", text: long },
+            { provider: "threads", text: long },
+          ],
+        }),
+    })
+
+    expect(result.variants).toEqual([
+      { limit: null, provider: "facebook", text: long, truncated: false },
+      {
+        limit: 500,
+        provider: "threads",
+        text: "x".repeat(500),
+        truncated: true,
+      },
+    ])
   })
 
   test("a hashtags-only draft is a result, an empty draft is not", async () => {

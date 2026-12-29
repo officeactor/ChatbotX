@@ -90,9 +90,15 @@ export const GuidedFlowPage = ({
   )
 }
 
-/** The flow's own box: its steps scroll inside it. */
+/**
+ * The flow's own box: its steps scroll inside it, so the page itself must not.
+ * 19.5rem is what the screen keeps around it: above, the shell's padding, the
+ * posts tabs and the "Create post" row (9rem); below, the posts layout's
+ * `pb-36` that keeps the assistant button clear (9rem) and the shell's bottom
+ * padding (1.5rem).
+ */
 const FlowFrame = ({ children }: { children: React.ReactNode }) => (
-  <div className="h-[calc(100dvh-18.5rem)] min-h-[400px] overflow-hidden rounded-xl border bg-card">
+  <div className="h-[calc(100dvh-19.5rem)] min-h-[400px] overflow-hidden rounded-xl border bg-card">
     {children}
   </div>
 )
@@ -294,6 +300,7 @@ const GuidedFlowRun = ({
     destinationIds: state.destinationIds,
     dispatch,
     language: state.language ?? null,
+    length: state.length ?? null,
     workspaceId,
   })
 
@@ -437,11 +444,13 @@ const GuidedFlowRun = ({
           destinationId={state.destinationIds[0]}
           header={header}
           language={state.language ?? null}
+          length={state.length ?? null}
           onChooseForMe={() => autoDraft.chooseForMe()}
           onContinue={() => dispatch({ step: 2, type: "goTo" })}
           onLanguageChange={(language) =>
             dispatch({ language, type: "setLanguage" })
           }
+          onLengthChange={(length) => dispatch({ length, type: "setLength" })}
           onPick={pickIdea}
           onPickWithoutAi={pickWithoutAi}
           workspaceId={workspaceId}
@@ -461,6 +470,7 @@ const GuidedFlowRun = ({
             maxScenes: ai.limits.maxScenes,
             savedVoice: ai.aiInUse?.voice?.voice,
             savedVoiceName: ai.aiInUse?.voice?.voiceName,
+            voiceCreditsPerCall: ai.aiInUse?.voice?.creditsPerCall,
           }}
           blockedNames={issues.flatMap((issue) =>
             issue.code === MEDIA_ISSUE && issue.destinationId !== null

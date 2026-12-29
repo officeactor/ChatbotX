@@ -22,6 +22,11 @@ export const router = {
       default: m.googleAdsAPI,
     })),
   ),
+  tiktokPersonalAPI: lazy(() =>
+    import("@/features/integration-tiktok-personal/api").then((m) => ({
+      default: m.tiktokPersonalAPI,
+    })),
+  ),
   zaloPersonalAPI: lazy(() =>
     import("@/features/integration-zalo-personal/api").then((m) => ({
       default: m.zaloPersonalAPI,
@@ -259,6 +264,16 @@ export const router = {
       default: m.integrationFacebookAdsAPI,
     })),
   ),
+  aiCreditUsageAPI: lazy(() =>
+    import("@/features/ai-credit-usage/api").then((m) => ({
+      default: m.aiCreditUsageAPI,
+    })),
+  ),
+  aiPlatformAPI: lazy(() =>
+    import("@/features/ai-platform/api").then((m) => ({
+      default: m.aiPlatformAPI,
+    })),
+  ),
   integrationDripAPI: lazy(() =>
     import("@/features/integration-drip/api").then((m) => ({
       default: m.integrationDripAPI,
@@ -473,6 +488,11 @@ export const router = {
   templatesAPI: lazy(() =>
     import("@/features/templates/api").then((m) => ({
       default: m.templatesAPI,
+    })),
+  ),
+  webhooksAPI: lazy(() =>
+    import("@/features/webhooks/api/private").then((m) => ({
+      default: m.webhooksAuthenticatedAPI,
     })),
   ),
   analyticsRoutes: authorizedAPI

@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   findById: vi.fn(),
   findFiles: vi.fn(),
   findPost: vi.fn(),
+  assertVoiceName: vi.fn(),
   resolveVoice: vi.fn(),
   findReplayable: vi.fn(),
   importCleanup: vi.fn(),
@@ -30,6 +31,12 @@ const state = vi.hoisted(() => ({
   >,
 }))
 
+vi.mock("../src/ai-platform/workspace-service", () => ({
+  aiPlatformWorkspaceService: { getStatus: vi.fn() },
+}))
+vi.mock("../src/workspace/service", () => ({
+  workspaceService: { findById: vi.fn() },
+}))
 vi.mock("@chatbotx.io/redis", async () =>
   (await import("./helpers/post-ai-redis")).fakePostAiRedis(state.redisStore),
 )
@@ -79,7 +86,7 @@ vi.mock("../src/media-library/service", () => ({
   mediaLibraryService: { findFiles: state.findFiles },
 }))
 vi.mock("../src/social-post-ai/ai-choice.service", () => ({
-  assertVoiceName: vi.fn(),
+  assertVoiceName: state.assertVoiceName,
   postAiChoiceService: { resolve: state.resolveVoice },
 }))
 vi.mock("../src/ai-media-job/notify", () => ({
@@ -122,6 +129,7 @@ const row = (overrides: Record<string, unknown> = {}) => ({
 })
 
 beforeEach(() => {
+  vi.stubEnv("POST_STUDIO_SLIDESHOW_ENABLED", "true")
   vi.resetAllMocks()
   state.imported = []
   state.actions = { image: "generateImage", video: "renderVideo" }
@@ -354,9 +362,10 @@ describe("aiMediaJobService.create", () => {
   })
 
   test("a voiced video stores the speech chosen now, and a voice asked for wins", async () => {
-    state.resolveVoice.mockResolvedValue({
+    const resolved = {
       choice: { integrationId: "elevenlabs", model: "eleven_v3", voice: "v1" },
-    })
+    }
+    state.resolveVoice.mockResolvedValue(resolved)
 
     await aiMediaJobService.create({ ...video(), voice: true })
     await aiMediaJobService.create({
@@ -372,6 +381,11 @@ describe("aiMediaJobService.create", () => {
       voice: "v1",
     })
     expect(inputs[1].speech.voice).toBe("v2")
+    expect(state.assertVoiceName).toHaveBeenCalledWith({
+      resolved,
+      voiceName: "v2",
+      workspaceId: "ws-1",
+    })
     expect(state.resolveVoice).toHaveBeenCalledWith({
       task: "voice",
       workspaceId: "ws-1",
@@ -450,6 +464,18 @@ describe("aiMediaJobService.create", () => {
     await aiMediaJobService.create({ ...video(), actorId: null })
 
     expect(state.createWithinLimit.mock.calls[0][0].createdBy).toBeNull()
+  })
+
+  test("a slideshow video while POST_STUDIO_SLIDESHOW_ENABLED is off is 501 mediaKindUnavailable and nothing is written", async () => {
+    vi.stubEnv("POST_STUDIO_SLIDESHOW_ENABLED", "false")
+
+    await expect(aiMediaJobService.create(video())).rejects.toMatchObject({
+      code: "mediaKindUnavailable",
+      httpStatusCode: 501,
+    })
+
+    expect(state.createWithinLimit).not.toHaveBeenCalled()
+    expect(state.enqueue).not.toHaveBeenCalled()
   })
 
   test("a kind with no handler in this build fails before anything is written", async () => {

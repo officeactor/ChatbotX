@@ -1,9 +1,11 @@
 import {
+  type ContactProfileSnapshot,
   type Context,
   type IncomingContact,
   normalizeGender,
 } from "@chatbotx.io/sdk"
 import { consumeGoogleClickRef } from "@chatbotx.io/utils/google-click"
+import { ADS_TRACKING_LINK_REF_PREFIX } from "@chatbotx.io/utils/referral"
 import { ZALO_API_ENDPOINTS } from "../constants"
 import { handleZaloError } from "../lib/exception"
 import { ZaloHttpClient } from "../lib/http-client"
@@ -45,6 +47,19 @@ export const fetchZaloUserDetail = async ({
   return response.data
 }
 
+/**
+ * What the OA's user detail says about the contact's relationship to the OA:
+ * whether they follow it. Zalo exposes no other fact, so the rest stay unknown.
+ */
+const toZaloProfileSnapshot = (
+  detail: ZaloUserDetail | undefined,
+): ContactProfileSnapshot => ({
+  followsBusiness: detail?.user_is_follower ?? null,
+  businessFollowsContact: null,
+  accountVerified: null,
+  followerCount: null,
+})
+
 const normalizeZaloGender = (
   gender: number | string | undefined,
 ): string | undefined => {
@@ -68,15 +83,31 @@ const readGoogleReferral = (
   return googleReferral ? { referral: googleReferral } : {}
 }
 
+/**
+ * An Ads tracking-link ref carried by the user's last `dynamic_param`
+ * (`at_<id>`, the format of a tracking link built by `buildInboxLink`; docs
+ * only, not checked on a real account). Only the prefix is checked here: the
+ * worker validates the id. Anything else is ignored and never stored.
+ */
+const readTrackingLinkRef = (
+  dynamicParam: string | undefined,
+): Pick<IncomingContact, "trackingLinkRef"> =>
+  dynamicParam?.startsWith(ADS_TRACKING_LINK_REF_PREFIX)
+    ? { trackingLinkRef: dynamicParam }
+    : {}
+
 export const getUserProfile = ({
   ctx,
   psid,
   includeAvatar = true,
+  includeProfileSnapshot = false,
   requestTimeoutMs,
 }: {
   ctx: Context<ZaloAuthValue>
   psid: string
   includeAvatar?: boolean
+  /** Fills `profileSnapshot` from the same response: no extra request. */
+  includeProfileSnapshot?: boolean
   requestTimeoutMs?: number
 }): Promise<IncomingContact> =>
   handleZaloError("Get user profile", async () => {
@@ -89,9 +120,14 @@ export const getUserProfile = ({
     const result: IncomingContact = {
       sourceId: psid,
       firstName: detail?.display_name || "",
+      ...(detail?.display_name ? { displayName: detail.display_name } : {}),
       phoneNumber: detail?.shared_info?.phone || "",
       gender: normalizeZaloGender(detail?.user_gender),
       ...readGoogleReferral(detail?.dynamic_param),
+      ...readTrackingLinkRef(detail?.dynamic_param),
+      ...(includeProfileSnapshot
+        ? { profileSnapshot: toZaloProfileSnapshot(detail) }
+        : {}),
     }
 
     if (includeAvatar && detail?.avatar) {
@@ -103,3 +139,19 @@ export const getUserProfile = ({
 
     return result
   })
+
+export const getUserProfileSnapshot = ({
+  ctx,
+  psid,
+}: {
+  ctx: Context<ZaloAuthValue>
+  psid: string
+}): Promise<ContactProfileSnapshot> =>
+  handleZaloError("Get user profile snapshot", async () =>
+    toZaloProfileSnapshot(
+      await fetchZaloUserDetail({
+        accessToken: ctx.auth.tokens.accessToken,
+        userId: psid,
+      }),
+    ),
+  )

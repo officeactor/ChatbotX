@@ -196,9 +196,10 @@ export function AdsReportFilters({
           }
           workspaceCreatedAt={workspaceCreatedAt}
         />
-        {accounts.isPending ? (
+        {scope.withMetaAccounts && accounts.isPending ? (
           <Skeleton className="h-9 w-full sm:w-64" />
-        ) : (
+        ) : null}
+        {scope.withMetaAccounts && !accounts.isPending ? (
           <FilterSelect
             className="w-full sm:w-auto sm:min-w-64 sm:max-w-96"
             disabled={accountItems.length === 0}
@@ -209,9 +210,9 @@ export function AdsReportFilters({
             size="default"
             value={selectedAccount}
           />
-        )}
+        ) : null}
         <FilterSelect
-          className="w-full sm:w-44"
+          className="w-full min-w-44 max-w-56 sm:w-auto"
           label={t("ads.analytics.channelFilter.label")}
           onChange={(value) =>
             // The inboxes belong to one channel: a new channel starts with none.

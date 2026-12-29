@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest"
 import {
+  credentialPublicSchemas,
+  credentialSchemas,
+  credentialTypes,
   giphyCredentialUpdateSchema,
   googleAdsCredentialPublicSchema,
   googleAdsCredentialSchema,
@@ -11,6 +14,9 @@ import {
   messengerCredentialUpdateSchema,
   smtpCredentialUpdateSchema,
   stripeCredentialUpdateSchema,
+  tiktokAdsCredentialPublicSchema,
+  tiktokAdsCredentialSchema,
+  tiktokAdsCredentialUpdateSchema,
   tiktokCredentialUpdateSchema,
   whatsappCredentialUpdateSchema,
   zaloCredentialUpdateSchema,
@@ -178,6 +184,25 @@ describe("googleAds credential", () => {
     ).toBe(uploadMethod)
   })
 
+  test("accessLevel is optional (absent = explorer), accepts the three levels and is public", () => {
+    expect(googleAdsCredentialSchema.parse(base).accessLevel).toBeUndefined()
+    for (const accessLevel of ["explorer", "basic", "standard"] as const) {
+      expect(
+        googleAdsCredentialSchema.parse({ ...base, accessLevel }).accessLevel,
+      ).toBe(accessLevel)
+      expect(
+        googleAdsCredentialPublicSchema.parse({ ...base, accessLevel })
+          .accessLevel,
+      ).toBe(accessLevel)
+    }
+    expect(
+      googleAdsCredentialUpdateSchema.safeParse({
+        clientId: "c",
+        accessLevel: "premium",
+      }).success,
+    ).toBe(false)
+  })
+
   test("rejects an unknown uploadMethod", () => {
     expect(
       googleAdsCredentialSchema.safeParse({ ...base, uploadMethod: "soap" })
@@ -250,5 +275,136 @@ describe("googleAds credential", () => {
     expect(googleCredentialPublicSchema.parse(parsed)).toEqual({
       clientId: "c",
     })
+  })
+})
+
+describe("tiktokAds credential", () => {
+  const base = {
+    appId: "app-1",
+    secret: "secret-1",
+    authorizationUrl:
+      "https://business-api.tiktok.com/portal/auth?app_id=app-1&state=your_custom_params&redirect_uri=https%3A%2F%2Fexample.com",
+  }
+
+  test("requires app id, secret and authorization URL", () => {
+    expect(tiktokAdsCredentialSchema.parse(base)).toEqual(base)
+    for (const field of ["appId", "secret", "authorizationUrl"]) {
+      const { [field]: _omitted, ...rest } = base as Record<string, string>
+      expect(tiktokAdsCredentialSchema.safeParse(rest).success).toBe(false)
+    }
+  })
+
+  test("the public projection never carries the secret", () => {
+    expect(tiktokAdsCredentialPublicSchema.parse(base)).toEqual({
+      appId: "app-1",
+      authorizationUrl: base.authorizationUrl,
+    })
+  })
+
+  test.each([
+    "https://business-api.tiktok.com/portal/auth",
+    "https://ads.tiktok.com/marketing_api/auth?app_id=1",
+  ])("accepts the TikTok https URL %s", (authorizationUrl) => {
+    expect(
+      tiktokAdsCredentialUpdateSchema.safeParse({
+        appId: "app-1",
+        authorizationUrl,
+      }).success,
+    ).toBe(true)
+  })
+
+  test.each([
+    ["a non-TikTok host", "https://evil.example.com/auth"],
+    ["a look-alike host", "https://business-api.tiktok.com.evil.example/auth"],
+    ["plain http", "http://business-api.tiktok.com/portal/auth"],
+    ["a javascript: URL", "javascript:alert(1)"],
+    ["not a URL", "business-api.tiktok.com/portal/auth"],
+  ])("rejects %s", (_label, authorizationUrl) => {
+    expect(
+      tiktokAdsCredentialUpdateSchema.safeParse({
+        appId: "app-1",
+        authorizationUrl,
+      }).success,
+    ).toBe(false)
+  })
+
+  test("a blank secret is allowed on update (keeps the stored one)", () => {
+    expect(
+      tiktokAdsCredentialUpdateSchema.safeParse({
+        appId: "app-1",
+        authorizationUrl: base.authorizationUrl,
+      }).success,
+    ).toBe(true)
+  })
+})
+
+describe("reseller_api credential", () => {
+  const value = {
+    apiKeyHash: "a".repeat(64),
+    keyPrefix: "rsk_1234",
+    createdAt: "2026-12-23T00:00:00.000Z",
+  }
+
+  test("is a credential type whose value keeps the key hash", () => {
+    expect(credentialTypes.parse("reseller_api")).toBe("reseller_api")
+    expect(credentialSchemas.reseller_api.parse(value)).toEqual(value)
+  })
+
+  test("never puts the key hash in the public config", () => {
+    expect(credentialPublicSchemas.reseller_api.parse(value)).toEqual({
+      keyPrefix: value.keyPrefix,
+      createdAt: value.createdAt,
+    })
+  })
+
+  test.each([
+    "apiKeyHash",
+    "keyPrefix",
+    "createdAt",
+  ])("requires %s", (field) => {
+    expect(
+      credentialSchemas.reseller_api.safeParse({ ...value, [field]: undefined })
+        .success,
+    ).toBe(false)
+  })
+})
+
+describe("metaOwnApp credential", () => {
+  const value = {
+    clientId: "app-1",
+    clientSecret: "secret-1",
+    verifyToken: "verify-1",
+    version: "v23.0",
+  }
+
+  test("is a credential type holding the Messenger app fields, without the Facebook Login for Business config", () => {
+    expect(credentialTypes.parse("metaOwnApp")).toBe("metaOwnApp")
+    expect(credentialSchemas.metaOwnApp.parse(value)).toEqual(value)
+    expect(
+      credentialSchemas.metaOwnApp.parse({
+        ...value,
+        marketingMessagesConfigId: "cfg-1",
+      }),
+    ).toEqual(value)
+  })
+
+  test("exposes the app id, version and webhook verify token, never the secret", () => {
+    expect(credentialPublicSchemas.metaOwnApp.parse(value)).toEqual({
+      clientId: "app-1",
+      version: "v23.0",
+      verifyToken: "verify-1",
+    })
+  })
+
+  test.each([
+    "clientId",
+    "clientSecret",
+    "verifyToken",
+    "version",
+  ])("requires %s", (field) => {
+    expect(
+      credentialSchemas.metaOwnApp.safeParse({ ...value, [field]: undefined })
+        .success,
+    ).toBe(false)
   })
 })

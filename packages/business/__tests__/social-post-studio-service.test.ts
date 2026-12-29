@@ -63,7 +63,7 @@ const { POST_PUBLISHING_RULES } = await import(
 )
 const { ChatbotXException, notFoundException } = await import("../src/errors")
 const { PostAiProviderFailure, runGuardedAiCall } = await import(
-  "../src/social-post-ai"
+  "../src/social-post-ai/service"
 )
 const { socialPostStudioService } = await import(
   "../src/social-post-ai/studio.service"
@@ -139,6 +139,7 @@ const codeOf = async (promise: Promise<unknown>): Promise<string> => {
 }
 
 beforeEach(() => {
+  vi.stubEnv("POST_STUDIO_SLIDESHOW_ENABLED", "true")
   mocks.store.clear()
   mocks.listOwnDates.mockResolvedValue([])
   ;(redis as unknown as { __resetCounters: () => void }).__resetCounters()
@@ -215,6 +216,33 @@ describe("runGuardedAiCall", () => {
 })
 
 describe("socialPostStudioService.suggestIdeas", () => {
+  test("a shop with only products and no description or posts needs a business description: ideas never come from the catalog", async () => {
+    mocks.collectStudioSources.mockResolvedValue({
+      comments: [],
+      products: [
+        {
+          description: null,
+          id: "p-1",
+          name: "Coffee",
+          price: null,
+          unitsSold: null,
+        },
+      ],
+      recentPosts: [],
+    })
+    const ops = makeOps()
+
+    const result = await socialPostStudioService.suggestIdeas({
+      ...SCOPE,
+      country: "VN",
+      timezone: "UTC",
+      run: runOf(ops),
+    })
+
+    expect(result).toEqual({ needsBusinessDescription: true })
+    expect(ops.suggestIdeas).not.toHaveBeenCalled()
+  })
+
   test("a page with no description, posts or products needs a business description and never calls the model", async () => {
     mocks.collectStudioSources.mockResolvedValue({
       comments: [],
@@ -335,6 +363,33 @@ describe("the other model functions go through the guard", () => {
     expect(ops.draftFromIdea).toHaveBeenCalledWith(
       expect.objectContaining({ product: undefined }),
     )
+  })
+
+  test("draftFromIdea passes the length the seller chose, and a new length is a new paid call", async () => {
+    const ops = makeOps()
+    const draft = (format: "long" | "short", key: string) =>
+      socialPostStudioService.draftFromIdea({
+        ...SCOPE,
+        destinationIds: ["dest-1"],
+        format,
+        idea: IDEA,
+        run: runOf(ops, key),
+      })
+
+    await draft("long", "key-1")
+    // The same key and length replay the stored draft; a reused key with
+    // another length is refused, so the screen sends a new key per press.
+    await draft("long", "key-1")
+    expect(await codeOf(draft("short", "key-1"))).toBe("aiKeyReused")
+    await draft("short", "key-2")
+
+    expect(ops.draftFromIdea).toHaveBeenCalledTimes(2)
+    expect(ops.draftFromIdea.mock.calls[0]?.[0]).toMatchObject({
+      format: "long",
+    })
+    expect(ops.draftFromIdea.mock.calls[1]?.[0]).toMatchObject({
+      format: "short",
+    })
   })
 
   test("draftFromIdea passes the product of the idea and the networks' limits", async () => {
@@ -665,6 +720,22 @@ describe("socialPostStudioService.autoDraft", () => {
       run: runOf(ops),
     })
 
+  test("writes the chosen idea at the length the seller picked", async () => {
+    const ops = makeOps()
+
+    await socialPostStudioService.autoDraft({
+      ...SCOPE,
+      country: null,
+      destinationIds: ["dest-1"],
+      format: "long",
+      run: runOf(ops),
+    })
+
+    expect(ops.draftFromIdea.mock.calls[0]?.[0]).toMatchObject({
+      format: "long",
+    })
+  })
+
   test("takes the product image when the idea has a productId", async () => {
     mocks.collectStudioSources.mockResolvedValue({
       ...RICH_SOURCES,
@@ -723,6 +794,23 @@ describe("socialPostStudioService.autoDraft", () => {
     )
     expect(without).not.toHaveProperty("scenes")
     expect(plainOps.writeStoryboard).not.toHaveBeenCalled()
+  })
+
+  test("writes no scenes while POST_STUDIO_SLIDESHOW_ENABLED is off: nothing could render them", async () => {
+    vi.stubEnv("POST_STUDIO_SLIDESHOW_ENABLED", "false")
+    mocks.findDestinations.mockResolvedValue([
+      { id: "dest-1", provider: "tiktok" },
+    ])
+    const ops = makeOps()
+    ops.draftFromIdea.mockResolvedValue({
+      missingFacts: [],
+      variants: [{ provider: "tiktok" as never, text: "video words" }],
+    })
+
+    const result = await auto(ops)
+
+    expect(result).not.toHaveProperty("scenes")
+    expect(ops.writeStoryboard).not.toHaveBeenCalled()
   })
 
   test("a storyboard that fails leaves the scenes out and keeps the draft", async () => {

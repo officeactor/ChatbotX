@@ -24,6 +24,11 @@ vi.mock("@chatbotx.io/analytics", () => ({
 }))
 
 vi.mock("@chatbotx.io/business", () => ({
+  recordStoredMessageWebhookEventBestEffort: vi
+    .fn()
+    .mockResolvedValue(undefined),
+  recordMessageWebhookEventBestEffort: vi.fn().mockResolvedValue(undefined),
+  recordMessageWebhookEvent: vi.fn().mockResolvedValue(undefined),
   contactInboxService: {
     recordOutboundMessageSent: mocks.recordOutboundMessageSent,
     recordSendFailure: mocks.recordSendFailure,
@@ -91,6 +96,12 @@ vi.mock("@chatbotx.io/sdk", async (importOriginal) => {
     parseSdkError: vi.fn().mockResolvedValue({ message: "sdk error" }),
   }
 })
+
+// Feedback to the pacing state is covered in inbox-send-feedback.test.ts.
+vi.mock("../src/chat/utils/inbox-send-feedback", () => ({
+  withInboxSendFeedback: (_target: unknown, send: () => Promise<unknown>) =>
+    send(),
+}))
 
 vi.mock("../src/lib/logger", () => ({
   logger: {

@@ -52,6 +52,7 @@ import { maintainLeaderboardPartitions } from "./handlers/maintain-leaderboard-p
 import { maintainMacPartitions } from "./handlers/maintain-mac-partitions"
 import { materializeRecurringBroadcasts } from "./handlers/materialize-recurring-broadcasts"
 import { materializeSocialPostRecurrences } from "./handlers/materialize-social-post-recurrences"
+import { runPlatformAiChargeSweep } from "./handlers/platform-ai-charge-sweep"
 import { pollSmtpInboxes } from "./handlers/poll-smtp-inboxes"
 import { prepareBroadcast } from "./handlers/prepare-broadcast"
 import { processBroadcastContacts } from "./handlers/process-broadcast-contacts"
@@ -67,6 +68,7 @@ import { purgeExpiredConnectSessions } from "./handlers/purge-expired-connect-se
 import { purgeExpiredContactExports } from "./handlers/purge-expired-contact-exports"
 import { purgeExpiredOAuthTokens } from "./handlers/purge-expired-oauth-tokens"
 import { purgeInboundWebhookRequests } from "./handlers/purge-inbound-webhook-requests"
+import { purgePlatformAiUsage } from "./handlers/purge-platform-ai-usage"
 import { purgeWhatsappSignupSessions } from "./handlers/purge-whatsapp-signup-sessions"
 import { purgeWorkspaces } from "./handlers/purge-workspaces"
 import { reconcileBroadcasts } from "./handlers/reconcile-broadcasts"
@@ -79,6 +81,7 @@ import { refreshChannelTokens } from "./handlers/refresh-channel-tokens"
 import { refreshLicense } from "./handlers/refresh-license"
 import { refreshSocialAccountTokens } from "./handlers/refresh-social-account-tokens"
 import { registerSchedules } from "./handlers/register-schedules"
+import { repairPendingAdClicks } from "./handlers/repair-pending-ad-clicks"
 import { requeueStuckMediaNormalize } from "./handlers/requeue-stuck-media-normalize"
 import { scanAbandonedCarts } from "./handlers/scan-abandoned-carts"
 import { scanAiHandoverBulkRuns } from "./handlers/scan-ai-handover-bulk-runs"
@@ -92,6 +95,7 @@ import { scanSmartDelay } from "./handlers/scan-smart-delay"
 import { scanSocialPostFeeds } from "./handlers/scan-social-post-feeds"
 import { sweepConnectLinksJob } from "./handlers/sweep-connect-links"
 import { sweepStaleWhatsappCalls } from "./handlers/sweep-stale-whatsapp-calls"
+import { sweepWebhookDeliveries } from "./handlers/sweep-webhook-deliveries"
 import { syncDeploymentQuota } from "./handlers/sync-deployment-quota"
 import { syncUserQuota } from "./handlers/sync-user-quota"
 import { teardownExpiredTrial } from "./handlers/teardown-expired-trial"
@@ -191,6 +195,10 @@ async function startScheduleWorker() {
 
             case ScheduleJobData.scanAppointmentReminders:
               await scanAppointmentReminders(job.data.data)
+              return
+
+            case ScheduleJobData.repairPendingAdClicks:
+              await repairPendingAdClicks()
               return
 
             case ScheduleJobData.scanAbandonedCarts:
@@ -359,10 +367,28 @@ async function startScheduleWorker() {
               await purgeErrorLogs()
               return
 
+            // Global retention (all tenants), not workspace-scoped: no
+            // `withBlockedOwnerGuard` / `isBlockedJob`.
+            case ScheduleJobData.recoverPlatformAiCharges:
+              await runPlatformAiChargeSweep("recover")
+              return
+
+            case ScheduleJobData.purgePlatformAiCharges:
+              await runPlatformAiChargeSweep("purge")
+              return
+
+            case ScheduleJobData.purgePlatformAiUsage:
+              await purgePlatformAiUsage()
+              return
+
             // Not workspace-scoped (the jobs they enqueue are guarded in the
             // default worker), so no `isBlockedJob` guard here either.
             case ScheduleJobData.redispatchInboundWebhookRequests:
               await redispatchInboundWebhookRequests()
+              return
+
+            case ScheduleJobData.sweepWebhookDeliveries:
+              await sweepWebhookDeliveries()
               return
 
             case ScheduleJobData.redispatchTemplateJobs:

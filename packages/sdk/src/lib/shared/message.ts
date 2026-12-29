@@ -48,6 +48,8 @@ export type IncomingContact = {
   phoneNumberId?: string
   firstName?: string
   lastName?: string
+  /** The full name exactly as the channel gives it; optional. */
+  displayName?: string
   email?: string
   avatar?: string
   gender?: string
@@ -91,6 +93,13 @@ export type IncomingContact = {
    * worker, never on `Contact`.
    */
   referral?: MessageReferral | null
+  /**
+   * An Ads tracking-link ref (`at_<id>`) the channel resolves by the same API
+   * lookup (Zalo `dynamic_param`, the user's LAST value: the same ref comes back
+   * until the user opens another link). Never stored on `Contact`; the worker
+   * records the click of the link.
+   */
+  trackingLinkRef?: string | null
 }
 
 /**
@@ -230,6 +239,8 @@ export type ContactProfileSnapshot = {
   followerCount: number | null
   /** Handle at fetch time; only used to backfill `sourceUsername`. */
   username?: string | null
+  /** ISO time the channel reported these facts at (a webhook's own time); absent: when we read them. */
+  observedAt?: string | null
 }
 
 /** The channel-scoped identity slice shared by contact-inbox rows and SDK contacts. */

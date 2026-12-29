@@ -78,7 +78,7 @@ type ModelChoice = {
 /** The AI the calls are bound to, as the caller is told (`aiUsed`). */
 const usedOf = (config: AIAgentModelConfig): StudioPostOps["used"] => ({
   model: config.model,
-  provider: "kind" in config ? "openaiCompatible" : config.provider,
+  provider: "kind" in config ? config.kind : config.provider,
 })
 
 const opsFor = (
@@ -132,7 +132,11 @@ const prepareOps = async (
     workspaceId,
   })
   try {
-    const resolved = await resolveTranslationModel({ modelConfig, workspaceId })
+    const resolved = await resolveTranslationModel({
+      modelConfig,
+      workspaceId,
+      feature: "postStudio",
+    })
     return opsFor(reportingPaidCalls(resolved.model, paid), usedOf(modelConfig))
   } catch (error) {
     if (error instanceof TranslationIntegrationUnavailableError) {
@@ -401,6 +405,7 @@ export async function draftFromIdeaFor(
     })
     return await socialPostStudioService.draftFromIdea({
       destinationIds,
+      format: request.format,
       idea: request.idea,
       language: request.language,
       opening: request.opening,
@@ -430,6 +435,7 @@ export async function autoDraftFor(
       country: ctx.workspace.targetCountry,
       timezone: ctx.workspace.timezone,
       destinationIds,
+      format: request.format,
       language: request.language,
       publishDestinationId: destinationIds[0],
       run: await runFor({

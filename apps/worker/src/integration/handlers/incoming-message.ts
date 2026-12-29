@@ -12,8 +12,9 @@ import { recordWhatsappCallPermissionReply } from "./whatsapp-call-permission-re
  */
 export async function processIncomingMessage(
   data: IntegrationJobReceiveMessage["data"],
+  isJobRetry = false,
 ): Promise<void> {
-  const received = await receiveMessage(data)
+  const received = await receiveMessage({ ...data, isJobRetry })
   if (!received) {
     return
   }
@@ -21,6 +22,7 @@ export async function processIncomingMessage(
   // The last step, after every early return of the routing: see
   // `recordConversionOccurrences`.
   await received.recordConversionOccurrences()
+  await received.recordWebhookEvent()
 }
 
 async function routeReceivedMessage(
@@ -36,6 +38,7 @@ async function routeReceivedMessage(
     inboxChannel,
     suppressAutomation,
     stepInputSkipHandled,
+    welcomeFlowStarted,
   } = received
 
   if (!message) {
@@ -65,6 +68,12 @@ async function routeReceivedMessage(
   // A Skip tap was enqueued as its own resolution; its text must not
   // also be routed to the pending challenge as a typed reply.
   if (stepInputSkipHandled) {
+    return
+  }
+
+  // The TikTok welcome flow answers a contact's first message; Keywords and
+  // Default Reply must not answer it as well.
+  if (welcomeFlowStarted) {
     return
   }
 

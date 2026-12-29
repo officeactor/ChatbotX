@@ -1,10 +1,21 @@
 export * from "./account-api-token"
 export * from "./admin-workspace"
 export * from "./ads-analytics"
+export * from "./ads-attribution"
 export * from "./ads-conversion"
 // Sends to Meta, so it stays out of the ads-conversion barrel (a light import for its many users).
 export * from "./ads-conversion/rule-test"
+// Not barrel-exported: the status service records audit entries, and `audit/context`
+// imports `node:async_hooks`. This barrel is traced into the builder's Edge Runtime
+// bundle. Import from `@chatbotx.io/business/ads-entity-management` instead.
+// `exportAdsReport` is not barrel-exported (audit/context -> `node:async_hooks`, traced into
+// the Edge bundle); import it from `@chatbotx.io/business/ads-export`.
+export * from "./ads-export/export-schema"
+export * from "./ads-preferences"
 export * from "./ads-retarget"
+export * from "./ads-settings"
+// Not barrel-exported: same reason as `ads-entity-management` above. Import the
+// service from `@chatbotx.io/business/ads-tracking-link`.
 export * from "./ai-agent"
 export * from "./ai-file"
 export * from "./ai-function"
@@ -20,6 +31,7 @@ export * from "./automated-response"
 export * from "./automation-throttle"
 export * from "./bot-field"
 export * from "./broadcast"
+export * from "./channel-health"
 export * from "./channel-integration"
 export * from "./channel-post"
 export * from "./coexist"
@@ -100,6 +112,11 @@ export * from "./inbound-webhook"
 // built-in is a hard compile error — same pattern as `smart-delay` above.
 // Import from `@chatbotx.io/business/import` instead.
 export * from "./inbox"
+export type {
+  DeferredSendReason,
+  InboxSendSignal,
+} from "./inbox-send-pacing/policy"
+export * from "./inbox-send-pacing/service"
 export * from "./integration"
 export * from "./integration-active-campaign"
 export * from "./integration-api"
@@ -131,6 +148,8 @@ export * from "./integration-smtp"
 export * from "./integration-telegram"
 export * from "./integration-threads"
 export * from "./integration-tiktok"
+export * from "./integration-tiktok-ads"
+export * from "./integration-tiktok-personal"
 export * from "./integration-voice"
 export * from "./integration-webchat"
 export * from "./integration-whatsapp"
@@ -165,6 +184,7 @@ export * from "./officeactor"
 export * from "./order"
 export * from "./order-payment"
 export * from "./payment-provider"
+export * from "./pending-ad-click"
 export * from "./place-near-me"
 export * from "./platform"
 export * from "./platform-admin"
@@ -251,5 +271,6 @@ export * from "./workspace-lifecycle/with-blocked-owner-guard"
 export * from "./workspace-member"
 export * from "./workspace-occasion/service"
 export * from "./workspace-presence"
+export * from "./workspace-removal"
 export * from "./workspace-support-access"
 export * from "./workspace-usage"

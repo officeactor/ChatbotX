@@ -9,6 +9,10 @@ import {
   userService,
   workspaceService,
 } from "@chatbotx.io/business"
+import {
+  ADS_CONNECTION_TARGET_BY_PROVIDER,
+  isAdsConnectionAllowed,
+} from "@chatbotx.io/business/ads-analytics/network-visibility"
 import { isAdsConnectSession } from "@chatbotx.io/business/ads-connect"
 import { auditService, withAuditContext } from "@chatbotx.io/business/audit"
 import { connectSessionService } from "@chatbotx.io/business/connect-session"
@@ -107,6 +111,7 @@ import {
   storeMarketingMessagesConnection,
   storeMetaCatalogConnection,
 } from "./callback-stores"
+import { completeTiktokAdsConnectCallback } from "./callback-tiktok-ads"
 
 const stateValidationSchema = z.object({
   workspaceId: zodBigintAsString().optional(),
@@ -410,14 +415,36 @@ const runConnectSessionCallback = async ({
   // Ads connects store a token on an Ads row instead of a `Connection`, so
   // they never reach the generic `connectionService.completeAuthorization`.
   if (isAdsConnectSession(session)) {
+    const code = url.searchParams.get("code") ?? ""
+    if (session.purpose === "tiktok_ads") {
+      return redirectTo(
+        await completeTiktokAdsConnectCallback({
+          session,
+          returnUrl,
+          // TikTok documents `auth_code`; `code` is only a fallback.
+          authCode: url.searchParams.get("auth_code") ?? code,
+          headers,
+        }),
+      )
+    }
     return redirectTo(
-      await completeAdsConnectCallback({
-        session,
-        returnUrl,
-        code: url.searchParams.get("code") ?? "",
-        headers,
-      }),
+      await completeAdsConnectCallback({ session, returnUrl, code, headers }),
     )
+  }
+
+  // Checked again at the callback: an ad network the tenant hid while the person was at the
+  // provider gets no new connection (a reconnect of the existing one stays allowed).
+  const adsConnectionTarget =
+    ADS_CONNECTION_TARGET_BY_PROVIDER[session.provider]
+  if (
+    adsConnectionTarget &&
+    !(await isAdsConnectionAllowed({
+      workspaceId: session.workspaceId,
+      target: adsConnectionTarget,
+    }))
+  ) {
+    await failSession(session, "state_mismatch", ["pending"])
+    return redirectTo(appendConnectError(returnUrl, "permission_denied"))
   }
 
   const adapter = CONNECTION_REGISTRY[session.provider]
@@ -556,7 +583,10 @@ export const handleCallback = async (
   integrationType: IntegrationType,
   req: NextRequest,
 ) => {
-  if (!(integrationType in integrations)) {
+  // TikTok Ads is not an SDK integration (no legacy JSON state): it is reached
+  // only through its `ConnectSession` callback below.
+  const isSessionOnly = integrationType === "tiktokAds"
+  if (!(isSessionOnly || integrationType in integrations)) {
     return notFound()
   }
 
@@ -578,6 +608,9 @@ export const handleCallback = async (
       integrationType,
       req.headers,
     )
+  }
+  if (isSessionOnly) {
+    return notFound()
   }
 
   let rawState: unknown
@@ -675,6 +708,24 @@ export const handleCallback = async (
         ),
       )
     }
+
+    // TikTok refuses the WHOLE authorize request with `error=invalid_scope`
+    // when the account cannot grant the Business Messaging scopes — exactly
+    // what a personal or Creator account hits, since TikTok only offers
+    // messaging to Business accounts. The reconnect / CAPI / social flows have
+    // returned above; a plain inbox connect would otherwise fall through to a
+    // silent return, leaving the person on the settings page with no idea why.
+    // Show the "switch to a Business account" toast instead (the `missingScopes`
+    // copy spells out the steps). A real cancel (`access_denied`) is untouched.
+    if (
+      integrationType === "tiktok" &&
+      url.searchParams.get("error") === "invalid_scope"
+    ) {
+      return redirect(
+        buildChannelErrorRedirectUrl(cancelReferer, "missingScopes"),
+      )
+    }
+
     return redirect(cancelReferer)
   }
 

@@ -47,6 +47,15 @@ const videoJobInput = z.object({
     .object({
       model: z.string(),
       provider: z.string(),
+      platform: z
+        .object({
+          ownerId: z.string(),
+          tenantId: z.string(),
+          provider: z.literal("openai"),
+          providerModelId: z.string(),
+          free: z.boolean(),
+        })
+        .optional(),
       voice: z.string().optional(),
     })
     .nullable()
@@ -181,6 +190,11 @@ async function renderVideoJob(claimed: ClaimedAiMediaJob): Promise<string[]> {
   const { workspaceId } = job
   const input = videoJobInput.parse(job.input)
 
+  // Queued before the slideshow was turned off: nothing is paid for or rendered.
+  if (!env.POST_STUDIO_SLIDESHOW_ENABLED) {
+    await fail("videoUnsupportedOnServer")
+    return []
+  }
   try {
     await assertFfmpegAvailable(env.FFMPEG_PATH, signal)
   } catch (err) {

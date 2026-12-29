@@ -4,6 +4,7 @@ import type {
   PageProfileData,
 } from "@chatbotx.io/database/partials"
 import { publishDestinationStateRepository } from "@chatbotx.io/database/repositories"
+import type { PostLength } from "@chatbotx.io/utils/post-format"
 import type { PostIdea } from "@chatbotx.io/utils/post-idea"
 import {
   computeIdeaClaimFacts,
@@ -60,6 +61,8 @@ export type StudioDraft = {
  */
 export type StudioModelOps = {
   draftFromIdea: (input: {
+    /** `short` or `long`; omitted: each network's usual length. */
+    format?: PostLength
     idea: PostIdea
     opening?: string
     previous?: readonly string[]
@@ -151,14 +154,13 @@ export type StudioRun<Ops = StudioModelOps> = Pick<
 
 export type Scope = { publishDestinationId: string; workspaceId: string }
 
-/** What the page's data says: the seller's own words about what they sell, posts, products. */
-export const needsBusinessDescription = (
+/** Too little for ideas and plans, which never come from the catalog: no words about what the page sells and too few posts. */
+export const needsIdeaDescription = (
   profile: StudioProfile,
   sources: StudioSources,
 ): boolean =>
   !profile.sells.value.trim() &&
-  sources.recentPosts.length < PAGE_PROFILE_MIN_POSTS &&
-  sources.products.length === 0
+  sources.recentPosts.length < PAGE_PROFILE_MIN_POSTS
 
 /** What the page's data supports an idea to claim ("best seller", "customers often ask"). */
 export const claimFactsOf = (sources: StudioSources): IdeaClaimFacts =>
@@ -193,5 +195,27 @@ export async function studioProfileOf(scope: Scope): Promise<StudioProfile> {
     ...(row?.data ?? EMPTY_PAGE_PROFILE_DATA),
     instructions: row?.instructions ?? [],
     pageName: destination?.name ?? null,
+  }
+}
+
+/**
+ * What an edit of a post's text keeps of the page it goes to: what the page
+ * is about and its voice, plus the owner's standing instructions as one list.
+ * Empty parts are `null`, so the writer leaves their block out.
+ */
+export async function pageWritingContextOf(scope: Scope): Promise<{
+  ownerInstructions: string | null
+  page: { about: string | null; voice: string | null } | null
+}> {
+  const profile = await studioProfileOf(scope)
+  const about = profile.sells.value || null
+  const voice = profile.voice.value || null
+  const instructions = profile.instructions ?? []
+  return {
+    ownerInstructions:
+      instructions.length > 0
+        ? instructions.map((item) => `- ${item}`).join("\n")
+        : null,
+    page: about || voice ? { about, voice } : null,
   }
 }

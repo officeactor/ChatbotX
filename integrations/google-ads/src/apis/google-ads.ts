@@ -7,6 +7,7 @@ import {
 } from "../lib/http-client"
 import {
   accessibleCustomersSchema,
+  type GoogleAdsCampaignReport,
   type GoogleAdsClientCustomer,
   type GoogleAdsConversionAction,
   type GoogleAdsConversionReportRow,
@@ -30,7 +31,8 @@ const CUSTOMER_RESOURCE_PREFIX = /^customers\//
 const customerIdFromResourceName = (resourceName: string): string =>
   resourceName.replace(CUSTOMER_RESOURCE_PREFIX, "")
 
-const searchStream = async (
+/** One searchStream request (one operation of the daily quota), every streamed batch flattened. */
+export const searchStream = async (
   credentials: GoogleAdsCredentials,
   customerId: string,
   query: string,
@@ -74,7 +76,7 @@ export const getCustomer = async (
   }
   const setting = customer.conversionTrackingSetting
   return {
-    id: customer.id,
+    id: customer.id ?? customerId,
     descriptiveName: customer.descriptiveName ?? null,
     manager: customer.manager ?? false,
     status: customer.status ?? null,
@@ -151,13 +153,8 @@ export const listUploadClickConversionActions = async (
 const ACTION_RESOURCE_ID = /conversionActions\/(\d+)$/
 const REPORT_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
-/** Per-day conversions Google recorded per conversion action, by conversion date; the caller keeps the actions it sends to. */
-export const getUploadClickConversionReport = async (
-  credentials: GoogleAdsCredentials,
-  conversionCustomerId: string,
-  range: { from: string; to: string },
-): Promise<GoogleAdsConversionReportRow[]> => {
-  // Interpolated into GAQL, so only a plain date may pass.
+/** A range is interpolated into GAQL, so only plain dates may pass. */
+export const requireReportRange = (range: { from: string; to: string }) => {
   if (
     !(
       REPORT_DATE_PATTERN.test(range.from) && REPORT_DATE_PATTERN.test(range.to)
@@ -165,6 +162,15 @@ export const getUploadClickConversionReport = async (
   ) {
     throw new Error("Report range must be YYYY-MM-DD dates")
   }
+}
+
+/** Per-day conversions Google recorded per conversion action, by conversion date; the caller keeps the actions it sends to. */
+export const getUploadClickConversionReport = async (
+  credentials: GoogleAdsCredentials,
+  conversionCustomerId: string,
+  range: { from: string; to: string },
+): Promise<GoogleAdsConversionReportRow[]> => {
+  requireReportRange(range)
   const results = await searchStream(
     credentials,
     conversionCustomerId,
@@ -184,4 +190,44 @@ export const getUploadClickConversionReport = async (
         ]
       : []
   })
+}
+
+/** More campaigns than this in one range is refused by the caller (`LIMIT` is one more so the overflow is detectable). */
+export const GOOGLE_ADS_CAMPAIGN_REPORT_LIMIT = 2000
+
+/**
+ * Cost, impressions and clicks per campaign over a range, in ONE searchStream
+ * request (one operation of the developer token's daily quota, however many
+ * batches Google streams). Customer attributes ride along so the currency and
+ * timezone need no second request.
+ */
+export const getCampaignReport = async (
+  credentials: GoogleAdsCredentials,
+  customerId: string,
+  range: { from: string; to: string },
+): Promise<GoogleAdsCampaignReport> => {
+  requireReportRange(range)
+  const results = await searchStream(
+    credentials,
+    customerId,
+    `SELECT campaign.id, campaign.name, campaign.status, customer.currency_code, customer.time_zone, metrics.cost_micros, metrics.impressions, metrics.clicks FROM campaign WHERE segments.date BETWEEN '${range.from}' AND '${range.to}' ORDER BY metrics.cost_micros DESC LIMIT ${GOOGLE_ADS_CAMPAIGN_REPORT_LIMIT + 1}`,
+  )
+  return {
+    currencyCode: results[0]?.customer?.currencyCode ?? null,
+    timeZone: results[0]?.customer?.timeZone ?? null,
+    campaigns: results.flatMap(({ campaign, metrics }) =>
+      campaign
+        ? [
+            {
+              id: campaign.id,
+              name: campaign.name ?? campaign.id,
+              status: campaign.status ?? "UNKNOWN",
+              costMicros: Number(metrics?.costMicros ?? 0),
+              impressions: Number(metrics?.impressions ?? 0),
+              clicks: Number(metrics?.clicks ?? 0),
+            },
+          ]
+        : [],
+    ),
+  }
 }

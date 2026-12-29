@@ -3,6 +3,8 @@ import {
   withBlockedOwnerGuard,
 } from "@chatbotx.io/business"
 import {
+  type AdsAttributionJobData,
+  type AdsSyncJobData,
   type ContactInfoCaptureJobData,
   type LeaderboardJobData,
   LowJobAction,
@@ -11,8 +13,11 @@ import {
   type ProfileSnapshotJobData,
   queueNames,
   type TemporaryFileDeliveryJobData,
+  type WebhookDeliveryJobData,
 } from "@chatbotx.io/worker-config"
 import type { Job } from "bullmq"
+import { processAdsAttributionJob } from "../ads-attribution/process-job"
+import { processAdsSyncJob } from "../ads-sync/process-job"
 import { backfillFirstCustomerMessageAt } from "../backfill/first-customer-message-at"
 import { handleLowJobFailed } from "../channel-post-sync/low-job-failed"
 import { recordLiveVideoStatusChange } from "../channel-post-sync/record-live-video"
@@ -44,6 +49,9 @@ import { processReconnectPublishFanOut } from "../publish-destination/reconnect-
 import { refreshPublishDestinationAvatar } from "../publish-destination/refresh-avatar"
 import { logDeliveryJobFailed } from "../temporary-file/errors"
 import { processTemporaryFileDeliveryJob } from "../temporary-file/process-job"
+import { runTiktokPersonalQrLoginJob } from "../tiktok-personal/qr-login"
+import { startTiktokPersonal } from "../tiktok-personal/start"
+import { processWebhookDeliveryJob } from "../webhook-delivery/process-job"
 import { runZaloPersonalQrLoginJob } from "../zalo-personal/qr-login"
 import { startZaloPersonal } from "../zalo-personal/start"
 import "../post-publish/register-feed-fetcher"
@@ -158,6 +166,10 @@ async function processLowJob(
             await runZaloPersonalQrLoginJob(job, token, jobData.data)
             return
           }
+          case LowJobAction.tiktokPersonalQrLogin: {
+            await runTiktokPersonalQrLoginJob(job, token, jobData.data)
+            return
+          }
           case LowJobAction.liveVideoStatusChange: {
             await runIntegrationJobWithWebhookContext(jobData, () =>
               recordLiveVideoStatusChange(jobData.data),
@@ -218,9 +230,11 @@ async function settleMissedCommentReplay(job: Job<LowJobData>): Promise<void> {
  * (contact relationship snapshots) — non-urgent provider enrichment that must
  * not occupy the integration process — the small, rate-limited
  * `contactInfoCapture` consumer, the composed-post `postPublish` consumer,
+ * the `adsAttribution` consumer (conversation and phone facts),
  * Zalo personal (QR logins as `low` jobs, and the live Zalo sockets),
- * and the `temporaryFileDelivery` consumer (knowledge files streamed to
- * Meta's agent).
+ * the `temporaryFileDelivery` consumer (knowledge files streamed to
+ * Meta's agent), and the `webhookDelivery` consumer (outbound message
+ * webhooks, on its own queue so a tenant's broadcast never delays receipts).
  */
 /** Concurrent publish attempts of one worker process. */
 const POST_PUBLISH_WORKER_CONCURRENCY = 3
@@ -322,6 +336,10 @@ function startLowWorker() {
   // which this process gives; sized by ZALO_PERSONAL_* (docs/zalo-personal.md).
   startZaloPersonal()
 
+  // TikTok personal: the live TikTok sockets. QR logins (headless Chrome) are
+  // `low` jobs (above); sized by TIKTOK_PERSONAL_* (docs/tiktok-personal.md).
+  startTiktokPersonal()
+
   // Knowledge files uploaded to Meta's agent: each streams up to 100 MB for up
   // to 10 minutes, so it has its own queue (it never takes a slot of the
   // `integration` queue), a small concurrency per process, and a limiter BullMQ
@@ -339,6 +357,58 @@ function startLowWorker() {
       },
       onFailed: logDeliveryJobFailed,
     },
+  )
+
+  // Ad attribution facts: its own queue so a burst of first messages never
+  // takes `low` slots; rate limited because every run reads message history.
+  createQueueWorker(
+    queueNames.enum.adsAttribution,
+    async (job: Job<AdsAttributionJobData>) => {
+      const workspaceId = job.data.data.workspaceId
+      await withBlockedOwnerGuard(workspaceId, async () => {
+        await runJobWithAuditContext(
+          { workspaceId, source: `ads-attribution:${job.data.type}` },
+          async () => {
+            await processAdsAttributionJob(job.data)
+          },
+        )
+      })
+    },
+    {
+      concurrency: env.ADS_ATTRIBUTION_CONCURRENCY,
+      limiter: { max: env.ADS_ATTRIBUTION_JOBS_PER_SECOND, duration: 1000 },
+    },
+  )
+
+  // Ad inventory sync (discovery and one pass per account): its own queue so a
+  // slow provider never holds an `adsAttribution` or `low` slot; every request
+  // is admitted by the cost model first, so concurrency is small on purpose.
+  createQueueWorker(
+    queueNames.enum.adsSync,
+    async (job: Job<AdsSyncJobData>) => {
+      const workspaceId = job.data.data.workspaceId
+      await withBlockedOwnerGuard(workspaceId, async () => {
+        await runJobWithAuditContext(
+          { workspaceId, source: `ads-sync:${job.data.type}` },
+          async () => {
+            await processAdsSyncJob(job.data)
+          },
+        )
+      })
+    },
+    { concurrency: env.ADS_SYNC_CONCURRENCY },
+  )
+
+  // Outbound message webhooks: its own queue and concurrency. A delivery to a
+  // blocked workspace must still settle its row as skipped (`deliverWebhook`
+  // does), which the blocked-owner guard's bare return would leave leased, so
+  // there is no guard here. The per-webhook in-flight cap lives in the job.
+  createQueueWorker(
+    queueNames.enum.webhookDelivery,
+    async (job: Job<WebhookDeliveryJobData>) => {
+      await processWebhookDeliveryJob(job)
+    },
+    { concurrency: env.WEBHOOK_DELIVERY_CONCURRENCY },
   )
 }
 

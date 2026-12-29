@@ -1,6 +1,10 @@
 import { registerMediaUrlImporter } from "@chatbotx.io/business"
 import { createMediaUrlImporter } from "@chatbotx.io/business/net/import-media-from-url"
-import { type PostStudioJobData, queueNames } from "@chatbotx.io/worker-config"
+import {
+  PAGE_PROFILE_FAILED_RETRY_MS,
+  type PostStudioJobData,
+  queueNames,
+} from "@chatbotx.io/worker-config"
 import type { Job } from "bullmq"
 import { normalizeError } from "universal-error-normalizer"
 import { env } from "../env"
@@ -35,14 +39,23 @@ async function onPostStudioJobFailed(
   logJobFailed(queueNames.enum.postStudio, job, err)
 }
 
-/** No side effect on import: `worker.ts` runs it alone, `core.ts` only when `POST_STUDIO_IN_CORE`. */
+/** No side effect on import: `worker.ts` runs it alone, `heavy/worker.ts` only when `POST_STUDIO_IN_CORE`. */
 export function startPostStudioWorker(): void {
   // A series run imports its product's picture from a URL (free, SSRF-guarded).
   registerMediaUrlImporter(createMediaUrlImporter(logger))
   createQueueWorker(
     queueNames.enum.postStudio,
     async (job: Job<PostStudioJobData>) => {
-      await processPostStudioJob(job.data, postStudioHandlers, job.attemptsMade)
+      const outcome = await processPostStudioJob(
+        job.data,
+        postStudioHandlers,
+        job.attemptsMade,
+      )
+      if (outcome === "profileUnavailable") {
+        // BullMQ reads this option on completion. Retain just the refused
+        // build as a cooldown marker, including jobs queued before this change.
+        job.opts.removeOnComplete = { age: PAGE_PROFILE_FAILED_RETRY_MS / 1000 }
+      }
     },
     {
       concurrency: env.POST_STUDIO_WORKER_CONCURRENCY,

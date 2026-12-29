@@ -1,6 +1,5 @@
 "use client"
 
-import type { IntegrationWebchatModel } from "@chatbotx.io/database/types"
 import { DataTableColumnHeader } from "@chatbotx.io/ui/components/data-table/data-table-column-header"
 import { Button, buttonVariants } from "@chatbotx.io/ui/components/ui/button"
 import {
@@ -20,13 +19,16 @@ import { format } from "date-fns"
 import { CodeIcon, ExternalLinkIcon, MoreHorizontalIcon } from "lucide-react"
 import Link from "next/link"
 import type { useTranslations } from "next-intl"
+import { ChannelHealthSheet } from "@/features/inboxes/components/channel-health/channel-health-sheet"
+import { InboxContactCountCell } from "@/features/inboxes/components/inbox-contact-count"
 import { LockBadge } from "@/features/templates/components/lock-badge"
 import { UndeletableGuard } from "@/features/templates/components/lock-context"
 import { EmbedCodeDialog } from "../dialogs/embed-code-dialog"
+import type { IntegrationWebchatSettings } from "../schema/resource"
 
 type WebchatColumnsProps = {
   setRowAction: (
-    action: DataTableRowAction<IntegrationWebchatModel> | null,
+    action: DataTableRowAction<IntegrationWebchatSettings> | null,
   ) => void
   t: ReturnType<typeof useTranslations>
 }
@@ -34,7 +36,7 @@ type WebchatColumnsProps = {
 export function getWebchatColumns({
   setRowAction,
   t,
-}: WebchatColumnsProps): ColumnDef<IntegrationWebchatModel>[] {
+}: WebchatColumnsProps): ColumnDef<IntegrationWebchatSettings>[] {
   return [
     {
       accessorKey: "name",
@@ -44,19 +46,22 @@ export function getWebchatColumns({
       cell: ({ row }) => {
         const webchat = row.original
         return (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <div className="flex max-w-75 items-center">
-                  <span className="truncate">{webchat.name}</span>
-                  <LockBadge resourceId={webchat.id} />
-                </div>
-              }
-            />
-            <TooltipContent>
-              <p>{webchat.name}</p>
-            </TooltipContent>
-          </Tooltip>
+          <div className="flex items-center gap-2">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <div className="flex max-w-75 items-center">
+                    <span className="truncate">{webchat.name}</span>
+                    <LockBadge resourceId={webchat.id} />
+                  </div>
+                }
+              />
+              <TooltipContent>
+                <p>{webchat.name}</p>
+              </TooltipContent>
+            </Tooltip>
+            <InboxContactCountCell inboxId={webchat.inboxId} />
+          </div>
         )
       },
       enableHiding: false,
@@ -103,6 +108,7 @@ export function getWebchatColumns({
 
         return (
           <div className="flex items-center justify-end gap-2">
+            <ChannelHealthSheet inboxId={webchat.inboxId} />
             <Button
               aria-label={t("actions.openWebchat")}
               onClick={() => {

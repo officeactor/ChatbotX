@@ -7,6 +7,7 @@ import {
   getCtwaFunnelTimeseries,
   isAdsEligibleChannel,
 } from "../ads-conversion"
+import { recordReportUsage } from "../ads-sync/report-usage"
 import {
   buildFacebookAdsContext,
   getCachedAdInsights,
@@ -16,6 +17,7 @@ import { logger } from "../logger"
 import { buildMessagingAdsContext } from "../messaging-ads-connection/context"
 import { getAdConversationsReport } from "./ad-conversations-report"
 import { getAdPerformanceReport } from "./ad-performance-report"
+import { getCampaignPerformanceReport } from "./campaign-performance-report"
 import {
   type AdAccountSource,
   type ChannelAdAccount,
@@ -359,9 +361,34 @@ export type AdsAnalyticsTimeseriesRow = {
 }
 
 class AdsAnalyticsService {
-  getAdPerformanceReport = getAdPerformanceReport
+  getAdPerformanceReport = (
+    ...args: Parameters<typeof getAdPerformanceReport>
+  ): ReturnType<typeof getAdPerformanceReport> => {
+    recordReportUsage({
+      workspaceId: args[0].workspaceId,
+      network: "meta",
+      accountKey: args[0].adAccountId,
+    })
+    return getAdPerformanceReport(...args)
+  }
 
-  getDailyPerformanceReport = getDailyPerformanceReport
+  getDailyPerformanceReport = (
+    ...args: Parameters<typeof getDailyPerformanceReport>
+  ): ReturnType<typeof getDailyPerformanceReport> => {
+    recordReportUsage({
+      workspaceId: args[0].workspaceId,
+      network: "meta",
+      accountKey: args[0].adAccountId,
+    })
+    return getDailyPerformanceReport(...args)
+  }
+
+  getCampaignPerformanceReport = (
+    ...args: Parameters<typeof getCampaignPerformanceReport>
+  ): ReturnType<typeof getCampaignPerformanceReport> => {
+    recordReportUsage({ workspaceId: args[0].workspaceId, network: "google" })
+    return getCampaignPerformanceReport(...args)
+  }
 
   getAdConversationsReport = getAdConversationsReport
 

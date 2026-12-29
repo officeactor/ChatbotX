@@ -887,17 +887,19 @@
       "automationRules": "Reguli de automatizare",
       "groupResources": "Resurse",
       "soon": "În curând",
-      "backToMainMenu": "Meniu principal"
+      "backToMainMenu": "Meniu principal",
+      "time": "Timp",
+      "trackingLinks": "Linkuri de urmărire"
     },
     "soon": {
-      "campaigns": "Vezi campaniile, seturile de anunțuri și anunțurile într-un singur arbore, pornește-le sau oprește-le și editează bugetele și programările.",
-      "creatives": "O bibliotecă de imagini, videoclipuri și creații publicitare, cu previzualizare pentru fiecare plasament.",
-      "audiences": "Gestionează audiențele create și construiește audiențe similare, de site web și de interacțiune.",
-      "automationRules": "Pune anunțuri pe pauză sau schimbă bugetele când o metrică depășește o limită și primește o alertă când un anunț este respins sau rămâne fără buget."
+      "campaigns": "Vezi campaniile, seturile de anunțuri și anunțurile într-un singur loc; pornește-le sau oprește-le și editează bugetele și programările.",
+      "creatives": "O bibliotecă de imagini, videoclipuri și creații, cu previzualizare pentru fiecare plasament.",
+      "audiences": "Gestionează audiențele și creează audiențe similare, de site web și de interacțiune.",
+      "automationRules": "Pune anunțuri pe pauză sau schimbă bugetele când o metrică depășește o limită și primește alerte când un anunț este respins sau rămâne fără buget."
     },
     "connectAccounts": {
       "adAccountName": "Numele contului de anunțuri",
-      "adAccountsReconnectBanner": "Tokenul contului tău de anunțuri Meta a expirat sau a pierdut permisiunile. Reconectează Facebook Ads pentru a păstra raportarea anunțurilor disponibilă.",
+      "adAccountsReconnectBanner": "Accesul la contul tău de anunțuri Meta a expirat sau a fost revocat. Reconectează Facebook Ads pentru a vedea în continuare rapoartele de anunțuri.",
       "adAccountsEmpty": "Nu a fost găsit niciun cont de anunțuri Meta pentru această conexiune Facebook Ads.",
       "reconnect": "Reconectează",
       "reconnectSuccess": "Contul de WhatsApp a fost reconectat.",
@@ -927,14 +929,14 @@
       "retarget": "Retargetare",
       "thoseWhoStartedConversation": "Cei care au început o conversație",
       "retargetDialog": {
-        "title": "Retargetează contactele din anunțuri",
+        "title": "Retargetează clienții din anunțuri",
         "createAudience": "Creează audiență",
         "useExistingAudience": "Folosește o audiență existentă",
         "audienceName": "Numele audienței",
         "audiencePrefix": "Anunțuri",
         "confirm": "Începe sincronizarea",
-        "success": "Sincronizarea audienței de retargetare a fost adăugată în coadă.",
-        "error": "Nu s-a putut adăuga în coadă sincronizarea audienței de retargetare.",
+        "success": "Se sincronizează audiența de retargetare.",
+        "error": "Nu s-a putut porni sincronizarea audienței de retargetare.",
         "pickChannel": "Selectează un canal",
         "pickInbox": "Selectează un inbox"
       },
@@ -951,13 +953,13 @@
         "contactName": "Numele contactului",
         "phone": "Telefon",
         "adId": "ID anunț",
-        "occurredAt": "A avut loc la",
+        "occurredAt": "Ora",
         "channel": "Canal"
       },
       "inboxFilter": {
         "label": "Inbox",
         "chooseChannel": "Alege mai întâi un canal",
-        "dropped": "{count, plural, one {# inbox din link nu este disponibil și a fost ignorat.} other {# inbox-uri din link nu sunt disponibile și au fost ignorate.}}",
+        "dropped": "{count, plural, one {# inbox din link nu poate fi folosit și a fost omis.} other {# inbox-uri din link nu pot fi folosite și au fost omise.}}",
         "clear": "Șterge filtrul de inbox",
         "more": "Inboxuri: {count}"
       }
@@ -977,10 +979,10 @@
       "noTags": "Nu a fost găsită nicio etichetă.",
       "keywordRules": "Reguli de cuvinte-cheie",
       "selectKeywordRules": "Selectează reguli de cuvinte-cheie",
-      "noKeywordRules": "Nu a fost găsită nicio regulă de cuvinte-cheie pentru mesaje primite.",
+      "noKeywordRules": "Încă nu există reguli de cuvinte-cheie pentru mesajele primite.",
       "replyOptions": "Opțiuni de răspuns",
       "firstReplyOnly": "Doar primul mesaj",
-      "dedupeNote": "Cel mult 1 eveniment pe zi per conversație per regulă."
+      "dedupeNote": "Fiecare conversație trimite cel mult 1 eveniment pe zi pentru fiecare regulă."
     },
     "overview": {
       "lastUpdated": "Ultima actualizare {time}",
@@ -988,8 +990,8 @@
       "conversationsOnly": "Conversații din toate anunțurile, numărate din căsuțele tale de mesaje.",
       "otherAds": "Conversații din alte reclame",
       "groups": {
-        "facebook": "Date Facebook",
-        "conversations": "Date despre conversații"
+        "facebook": "Din Facebook",
+        "conversations": "Din conversații"
       },
       "chart": {
         "title": "Performanță în timp",
@@ -997,22 +999,22 @@
         "spend": "Cheltuieli ({currency}, axa din stânga)",
         "conversations": "Conversații din anunțuri (axa din dreapta)",
         "description": "Cheltuieli și conversații din anunțuri pe zi, {from} – {to}.",
-        "inboxSpendCaption": "Cheltuiala este pentru întregul cont de reclame; conversațiile sunt pentru inbox-urile selectate."
+        "inboxSpendCaption": "Cheltuiala acoperă întregul cont de reclame; conversațiile acoperă inbox-urile selectate."
       },
       "actions": {
         "connectMeta": "Conectează Meta",
         "reconnect": "Reconectează"
       },
       "warnings": {
-        "throttled": "Facebook limitează apelurile pentru acest cont de anunțuri. Se afișează datele de la {time}; se vor actualiza în aproximativ {minutes} minute.",
+        "throttled": "Facebook limitează accesul la acest cont de anunțuri. Se afișează datele de la {time}; se vor actualiza în aproximativ {minutes} minute.",
         "providerUnavailable": "Facebook nu poate fi contactat. Se afișează datele de la {time}; se vor actualiza când Facebook va fi din nou disponibil.",
-        "rateLimited": "Au fost solicitate prea multe rapoarte pentru acest workspace. Se afișează datele de la {time}; se vor actualiza în aproximativ {minutes} minute.",
-        "someSourcesNeedReconnect": "{source} trebuie reconectat. Conturile de anunțuri pe care le poate citi doar această conexiune nu sunt incluse."
+        "rateLimited": "Acest workspace a solicitat prea multe rapoarte. Se afișează datele de la {time}; se vor actualiza în aproximativ {minutes} minute.",
+        "someSourcesNeedReconnect": "{source} trebuie reconectat. Conturile de anunțuri pe care le poate citi doar această conexiune nu sunt numărate."
       },
       "states": {
         "notConnected": {
           "title": "Conectează Meta pentru a vedea statisticile anunțurilor",
-          "body": "Statisticile sunt citite din contul tău de anunțuri și afișate lângă conversațiile pe care anunțurile tale le aduc în ChatbotX."
+          "body": "Vezi cheltuielile și rezultatele reclamelor lângă conversațiile pe care acestea le aduc în ChatbotX."
         },
         "notConnectedMember": {
           "title": "Meta nu este conectat",
@@ -1024,24 +1026,24 @@
         },
         "adAccountNotFound": {
           "title": "Contul de anunțuri nu a fost găsit",
-          "body": "Contul de anunțuri selectat nu mai poate fi accesat prin conexiunile actuale. Alege alt cont."
+          "body": "Contul de anunțuri selectat nu mai poate fi accesat. Alege alt cont."
         },
         "tooLarge": {
           "title": "Raport prea mare",
           "body": "Alege un interval de date mai scurt.",
           "action": "Vezi ultimele 7 zile",
-          "tooManyAdsAllAccounts": "Sunt prea multe anunțuri pentru a le afișa pe toate împreună. Alege un cont de anunțuri.",
+          "tooManyAdsAllAccounts": "Sunt prea multe anunțuri pentru a le afișa deodată. Alege un cont de anunțuri.",
           "tooManyAdsOneAccount": "Acest cont de anunțuri are prea multe anunțuri pentru a fi afișate."
         },
         "unavailable": {
           "title": "Statisticile sunt temporar indisponibile",
-          "body": "Facebook limitează apelurile pentru acest cont de anunțuri. Încearcă din nou în aproximativ {minutes} minute.",
+          "body": "Facebook limitează accesul la acest cont de anunțuri. Încearcă din nou în aproximativ {minutes} minute.",
           "providerUnavailable": "Datele Facebook nu au putut fi încărcate. Încearcă din nou.",
-          "rateLimited": "Prea multe rapoarte au fost create în acest spațiu de lucru în ultimul minut. Încearcă din nou într-un moment."
+          "rateLimited": "Acest workspace a creat prea multe rapoarte. Încearcă din nou peste câteva minute."
         },
         "rangeTooOld": {
           "title": "Intervalul începe prea devreme",
-          "body": "Intervalul începe înainte de istoricul stocat. Alege o dată de început mai recentă."
+          "body": "Nu există date stocate atât de vechi. Alege o dată de început mai recentă."
         },
         "failed": {
           "title": "Statisticile nu au putut fi încărcate",
@@ -1049,7 +1051,6 @@
         },
         "noAds": {
           "title": "Acest cont de anunțuri nu are încă anunțuri",
-          "body": "Când contul va avea anunțuri, statisticile lor vor apărea aici.",
           "action": "Creează un anunț Click-to-Message"
         },
         "noMatch": {
@@ -1062,18 +1063,18 @@
         },
         "inboxesUnavailable": {
           "title": "Aceste inbox-uri nu sunt disponibile",
-          "body": "Inbox-urile din acest link nu mai există sau aparțin altui canal. Șterge filtrul pentru a vedea din nou reclamele."
+          "body": "Inbox-urile din acest link au fost șterse sau aparțin altui canal. Șterge filtrul pentru a vedea din nou reclamele."
         }
       },
       "reach": {
-        "accounts": "Indisponibil la însumarea mai multor conturi de reclame",
+        "accounts": "Indisponibil la combinarea mai multor conturi de reclame",
         "inbox": "Indisponibil la filtrarea după inbox"
       },
       "accounts": {
         "excluded": "Aceste conturi de reclame nu sunt incluse în totaluri:",
-        "incomplete": "Lista conturilor de reclame poate fi incompletă, deci un cont poate lipsi din aceste totaluri.",
+        "incomplete": "Lista conturilor de reclame poate fi incompletă, deci în totaluri poate lipsi un cont.",
         "reasons": {
-          "throttled": "Facebook limitează apelurile",
+          "throttled": "Facebook limitează accesul",
           "providerUnavailable": "Facebook nu a putut fi contactat",
           "reconnectRequired": "este necesară reconectarea",
           "adAccountNotFound": "nu mai este accesibil"
@@ -1112,20 +1113,20 @@
         "placeholder": "Caută campanii, seturi de anunțuri, anunțuri sau ID-uri"
       },
       "table": {
-        "title": "Statistici după ID anunț",
-        "tooltip": "Toate anunțurile din cont (cu excepția celor șterse), inclusiv cele fără livrare încă. Metricile acoperă intervalul de date selectat.",
+        "title": "Statistici pe anunț",
+        "tooltip": "Toate anunțurile care nu sunt șterse, inclusiv cele care nu au rulat încă. Cifrele acoperă perioada selectată.",
         "tooltipAria": "Domeniul datelor",
         "caption": "{count} anunțuri · {account}",
         "adId": "ID anunț",
         "name": "Nume",
         "status": "Stare",
         "actions": "Acțiuni",
-        "unattributed": "Neatribuit unui anunț",
+        "unattributed": "Neasociat cu un anunț",
         "unattributedHint": "Conversații din anunțuri pentru care Facebook nu a trimis un ID de anunț",
         "account": "Cont de reclame"
       },
       "pager": {
-        "range": "{from}–{to} din {total} anunțuri",
+        "range": "{from}–{to} din {total} {noun}",
         "perPage": "{count} rânduri / pagină",
         "perPageAria": "Rânduri pe pagină",
         "previous": "Anterior",
@@ -1140,15 +1141,60 @@
       },
       "otherAds": {
         "title": "Alte reclame cu conversații",
-        "hint": "Aceste reclame sunt în alte conturi publicitare sau au fost arhivate ori șterse."
+        "hint": "Aceste anunțuri aparțin altor conturi de reclame sau sunt arhivate ori șterse."
       }
+    },
+    "google": {
+      "network": {
+        "label": "Rețea",
+        "meta": "Meta",
+        "google": "Google"
+      },
+      "campaigns": {
+        "title": "Campanii Google Ads",
+        "total": "Total",
+        "empty": "Acest cont Google Ads nu are campanii în acest interval.",
+        "search": "Caută campanii"
+      },
+      "states": {
+        "notConnected": {
+          "title": "Google Ads nu este conectat",
+          "body": "Conectează Google Ads pentru a vedea statisticile campaniilor."
+        },
+        "reconnectRequired": {
+          "title": "Reconectează Google Ads",
+          "body": "Conexiunea Google Ads a expirat sau și-a pierdut permisiunile. Reconectează pentru a continua."
+        },
+        "adAccountNotFound": {
+          "title": "Contul Google Ads nu a fost găsit",
+          "body": "Contul Google conectat nu mai poate citi acest cont Google Ads."
+        },
+        "unavailable": {
+          "title": "Statisticile Google Ads sunt temporar indisponibile",
+          "body": "Google limitează accesul la statisticile campaniilor. Încearcă din nou peste aproximativ {minutes} minute."
+        }
+      },
+      "stale": "Statisticile Google Ads nu au putut fi actualizate. Se afișează datele de la {time}."
+    },
+    "accountSelection": {
+      "title": "Conturi de reclame în Ads",
+      "description": "Rapoartele și acțiunile acoperă doar conturile alese.",
+      "pickOne": "Alege cel puțin un cont.",
+      "saveError": "Nu s-a putut salva. Încearcă din nou.",
+      "count": "Selectate {count}/{total}",
+      "search": "Caută conturi",
+      "noMatch": "Niciun cont găsit.",
+      "laterNotIncluded": "Conturile adăugate ulterior nu sunt incluse.",
+      "saved": "Salvat.",
+      "selectAll": "Selectează tot",
+      "clearAll": "Deselectează tot"
     },
     "connections": {
       "disconnect": {
-        "description": "{connection} nu va mai fi folosit pentru citirea statisticilor și gestionarea reclamelor în ChatbotX.\nChatbotX va elimina această conexiune. Permisiunile Meta ads_management și ads_read sunt revocate pentru acel cont Facebook doar dacă nicio altă conexiune nu le mai folosește; celelalte permisiuni nu sunt revocate niciodată.\nStatisticile deja sincronizate sunt păstrate. Reclamele care rulează pe Meta nu sunt oprite."
+        "description": "{connection} nu va mai fi folosit pentru citirea statisticilor sau gestionarea reclamelor în ChatbotX.\nPermisiunile Meta ads_management și ads_read sunt revocate pentru acest cont Facebook doar dacă nicio altă conexiune nu le folosește; celelalte permisiuni nu sunt revocate niciodată.\nStatisticile sincronizate sunt păstrate. Reclamele care rulează pe Meta nu sunt oprite."
       },
       "joinedLabel": "{first} – {second}",
-      "askSuperAdmin": "Cere unui administrator al spațiului de lucru cu acces la Reclame să conecteze, să reconecteze sau să deconecteze conturile publicitare.",
+      "askSuperAdmin": "Doar un administrator al spațiului de lucru cu acces la Reclame poate conecta, reconecta sau deconecta conturi de reclame.",
       "status": {
         "connected": "Conectat",
         "reconnectRequired": "Reconectare necesară",
@@ -1157,12 +1203,519 @@
       "kinds": {
         "adsWide": {
           "title": "Meta Ads",
-          "description": "Citește statisticile conturilor tale de reclame și gestionează reclamele din întreg spațiul de lucru."
+          "description": "Citește statisticile și gestionează reclamele din conturile tale de reclame Meta."
         },
         "googleAds": {
           "title": "Google Ads",
           "description": "Trimite conversii din conversații către Google Ads."
+        },
+        "tiktokAds": {
+          "title": "TikTok Ads",
+          "description": "Citește statisticile din conturile tale TikTok Ads."
         }
+      },
+      "tiktokAds": {
+        "more": "+{count} în plus",
+        "disconnectDescription": "ChatbotX nu va mai folosi această conexiune TikTok Ads și va revoca accesul. Conturile tale de reclame și reclamele TikTok nu se schimbă. Canalul TikTok (mesaje, comentarii, postări) nu este afectat."
+      },
+      "sync": {
+        "lastSynced": "Ultima sincronizare {time}",
+        "neverSynced": "Încă nesincronizat",
+        "syncNow": "Sincronizează acum",
+        "failed": "Sincronizarea nu a putut fi pusă în coadă. Încearcă din nou mai târziu.",
+        "cooldown": "Sincronizat chiar acum. Încearcă din nou peste {minutes} min.",
+        "loadFailed": "Starea sincronizării nu a putut fi încărcată. Încearcă din nou mai târziu.",
+        "inProgress": "O sincronizare a acestui cont este deja în desfășurare.",
+        "error": {
+          "reconnectRequired": "Reconectează această conexiune pentru a sincroniza din nou.",
+          "throttled": "Rețeaua limitează cererile. Vom încerca din nou în curând.",
+          "incomplete": "Acest cont este prea mare: doar o parte a putut fi sincronizată.",
+          "other": "Sincronizarea a eșuat. Vom încerca din nou mai târziu."
+        },
+        "queued": "Sincronizare pusă în coadă. Pornește în câteva minute.",
+        "availableIn": "Sincronizează acum va fi din nou disponibilă {time}.",
+        "pass": {
+          "running": "Se sincronizează acum…",
+          "queued": "În coadă: pornește în curând.",
+          "postponed": "Amânată până la {time}."
+        },
+        "wait": {
+          "budget": "Se așteaptă loc în bugetul de cereri al rețelei. Se sincronizează singură imediat ce apare loc.",
+          "providerThrottled": "Rețeaua ne-a cerut să încetinim. Încercăm din nou automat.",
+          "storeUnavailable": "Sincronizarea este oprită o clipă din partea noastră. Se reia singură."
+        },
+        "delayed": "Întârzie. Se recuperează singură; dacă durează mai mult de o oră, contactează asistența.",
+        "accessLost": "Am pierdut accesul la acest cont de anunțuri. Reconectează-l ca să rămână sincronizat.",
+        "refusal": {
+          "disabled": "Sincronizarea nu este disponibilă acum pentru această rețea.",
+          "notSyncable": "Acest cont de anunțuri nu poate fi sincronizat acum: nu este selectat, accesul la el a fost pierdut sau așteaptă buget.",
+          "planExpired": "Planul tău a expirat. Reînnoiește-l pentru a sincroniza din nou."
+        },
+        "network": {
+          "switchedOff": "Sincronizarea anunțurilor este oprită pe această platformă. Rapoartele continuă să citească rețeaua în direct.",
+          "noCredential": "Sincronizarea în fundal nu este configurată pentru această rețea pe această platformă. Rapoartele continuă să citească rețeaua în direct.",
+          "discovering": "Căutăm conturile tale de anunțuri…",
+          "notDiscovered": "Conturile tale de anunțuri apar aici după prima verificare.",
+          "noAccounts": "Nu s-a găsit niciun cont de anunțuri pe această conexiune.",
+          "nextTry": "Următoarea încercare {time}.",
+          "discoveryFailed": {
+            "reconnectRequired": "Nu am putut lista conturile tale de anunțuri: reconectează această conexiune.",
+            "permission": "Nu am putut lista conturile tale de anunțuri: acestei conexiuni îi lipsește o permisiune. Reconectează și permite toate permisiunile cerute.",
+            "throttled": "Încă nu am putut lista conturile tale de anunțuri: rețeaua limitează cererile.",
+            "other": "Nu am putut lista conturile tale de anunțuri din cauza unei erori temporare."
+          }
+        },
+        "rediscover": {
+          "action": "Caută conturi de anunțuri",
+          "queued": "Se caută conturi de anunțuri. Cele noi apar în câteva minute.",
+          "cooldown": "Verificat chiar acum. Încearcă din nou peste {minutes} minute.",
+          "failed": "Verificarea nu a putut porni. Încearcă din nou mai târziu.",
+          "noConnection": "Conectează mai întâi un cont de anunțuri."
+        },
+        "showAll": "Arată toate cele {count} conturi de anunțuri",
+        "showAllAccounts": "Afișează toate conturile de publicitate",
+        "showLess": "Arată mai puține",
+        "networkCard": {
+          "description": "Conturile de publicitate la care ajung conexiunile tale Click-to-Message se sincronizează aici."
+        }
+      },
+      "unavailable": "Starea pentru {connection} nu a putut fi încărcată acum."
+    },
+    "errors": {
+      "notYetAvailable": "Încă nesuportat: se așteaptă aprobarea TikTok. Nimic nu s-a schimbat în contul tău.",
+      "reconnectRequired": "Reconectează-te pentru a acorda încă o permisiune.",
+      "networkHidden": "Această rețea de anunțuri nu este disponibilă pe această platformă."
+    },
+    "time": {
+      "filters": {
+        "network": "Rețea de reclame",
+        "allNetworks": "Toate rețelele",
+        "more": "Filtre ({count})",
+        "fromHour": "De la ora",
+        "toHour": "Până la ora"
+      },
+      "bucket": {
+        "label": "Grupează după",
+        "day": "Zi",
+        "hour": "Oră",
+        "hourDisabled": "Vizualizarea pe ore necesită un interval de maximum 31 de zile"
+      },
+      "chart": {
+        "description": "Telefoane, conversații și comenzi noi din reclame în timp",
+        "phones": "Telefoane din reclame",
+        "conversations": "Conversații din reclame",
+        "orders": "Comenzi noi"
+      },
+      "table": {
+        "caption": "Conversații, telefoane și comenzi din reclame în timp",
+        "time": "Timp",
+        "adConversations": "Conversații din reclame",
+        "networkConversations": "Conversații din {network}",
+        "organic": "Conversații organice",
+        "allConversations": "Toate conversațiile",
+        "phones": "Telefoane din reclame",
+        "newOrders": "Comenzi noi",
+        "closedOrders": "Comenzi încheiate",
+        "unknownOrders": "Comenzi necunoscute",
+        "closeRate": "Rata de încheiere",
+        "revenue": "Venituri",
+        "total": "Total",
+        "helpLabel": "Despre {column}",
+        "help": {
+          "adConversations": "O conversație nouă a unui client (fără mesaje directe în ultimele 7 zile), atribuită ultimului clic pe o reclamă în decurs de 7 zile.",
+          "network": "La fel, doar pentru reclamele acestei rețele.",
+          "organic": "O conversație nouă a unui client (fără mesaje directe în ultimele 7 zile) fără clic pe o reclamă în decurs de 7 zile.",
+          "phones": "Numere de telefon pe care clienții le trimit în 7 zile după un clic pe o reclamă. Vezi nota de sub tabel pentru modul de numărare.",
+          "newOrders": "Comenzi create în 7 zile după clicul clientului pe o reclamă, atribuite ultimului clic.",
+          "closed": "Comenzi noi confirmate în 7 zile după acel clic, neanulate sau nerambursate.",
+          "unknown": "Comenzi confirmate, expediate sau finalizate fără oră de confirmare cunoscută (cum sunt cele din Shopify sau WooCommerce). Nu sunt incluse în rata de închidere.",
+          "closeRate": "Comenzi închise împărțite la (comenzi noi minus comenzi necunoscute).",
+          "revenue": "Totalul comenzilor închise, o linie pe monedă, niciodată însumate."
+        },
+        "phonesNote": {
+          "perAdClick": "Un client care trimite numere de mai multe ori după același clic pe o reclamă este numărat o singură dată în total.",
+          "perContact": "Fiecare client este numărat o dată în total, indiferent câte numere lasă.",
+          "perMessage": "Fiecare mesaj cu un număr de telefon este numărat o dată."
+        }
+      },
+      "networkOther": "Altă rețea",
+      "provisional": "Provizoriu",
+      "provisionalHint": "Aceste cifre se pot schimba încă: un clic poate fi înregistrat cu până la 72 de ore întârziere, iar o comandă poate fi anulată sau rambursată ulterior.",
+      "notCounted": "Nenumărat: numărarea începe {since}",
+      "notCountedYet": "Încă nenumărat",
+      "unavailableWithNetwork": "Indisponibil la filtrarea după rețea de reclame",
+      "notStarted": "Numărarea a început abia când această funcție a fost activată; zilele anterioare nu au cifre.",
+      "empty": {
+        "title": "Nicio activitate de reclame în această perioadă",
+        "body": "Nu s-a numărat nimic cu aceste filtre. Încearcă un interval mai larg.",
+        "bodyNoFilters": "Nu s-a numărat nimic în această perioadă. Încercați un interval de date mai larg."
+      },
+      "error": {
+        "title": "Raportul nu a putut fi încărcat",
+        "body": "Ceva nu a mers. Încearcă din nou.",
+        "retry": "Încearcă din nou"
+      }
+    },
+    "attributed": {
+      "levels": {
+        "label": "Nivelul raportului",
+        "ad": "Reclame",
+        "campaign": "Campanii",
+        "adSet": "Seturi de reclame",
+        "adGroup": "Grupuri de anunțuri"
+      },
+      "search": "Caută după nume sau ID",
+      "onlyConversations": "Doar rândurile cu conversații",
+      "caption": "Cifrele noastre și cele ale rețelei de reclame pe reclamă sau campanie",
+      "groups": {
+        "own": "Date din ChatbotX",
+        "network": "Date de la rețeaua de reclame"
+      },
+      "columns": {
+        "name": "Nume",
+        "conversations": "Conversații",
+        "phones": "Telefoane",
+        "newOrders": "Comenzi noi",
+        "closedOrders": "Comenzi încheiate",
+        "unknownOrders": "Comenzi necunoscute",
+        "closeRate": "Rata de încheiere",
+        "revenue": "Venituri",
+        "spend": "Cheltuieli",
+        "impressions": "Afișări",
+        "clicks": "Clicuri",
+        "ctr": "CTR",
+        "cpc": "CPC",
+        "cpm": "CPM",
+        "actions": "Acțiuni",
+        "budget": "Buget",
+        "budgetRemaining": "Rămas",
+        "reach": "Acoperire",
+        "frequency": "Frecvență",
+        "newMessagingConversations": "Contacte noi prin mesaje",
+        "messagingConversationsStarted": "Conversații prin mesaje începute",
+        "leads": "Clienți potențiali (Meta)",
+        "purchases": "Achiziții",
+        "purchaseValue": "Valoarea achizițiilor",
+        "purchaseRoas": "ROAS",
+        "comments": "Comentarii la postare",
+        "costPerClosedOrder": "Cost pe comandă încheiată",
+        "revenuePerSpend": "Venit / cheltuieli",
+        "conversions": "Conversii (Google)",
+        "conversionsValue": "Valoarea conversiilor (Google)",
+        "allConversions": "Toate conversiile (Google)",
+        "tiktokDirectMessageConversations": "Conversații TikTok prin mesaje directe",
+        "tiktokMessagingAppConversations": "Conversații în aplicații de mesagerie (TikTok)"
+      },
+      "help": {
+        "conversations": "O conversație nouă a unui client (fără mesaje directe în ultimele 7 zile), atribuită ultimului clic pe o reclamă în decurs de 7 zile.",
+        "phones": "Numere de telefon pe care clienții le trimit în 7 zile după un clic pe o reclamă, numărate așa cum explică nota de sub tabel. Totalul le numără din nou și nu adună niciodată rândurile.",
+        "newOrders": "Comenzi create în 7 zile după clicul clientului pe o reclamă, atribuite ultimului clic.",
+        "closedOrders": "Comenzi noi confirmate în 7 zile după acel clic, neanulate sau nerambursate.",
+        "unknownOrders": "Comenzi confirmate, expediate sau finalizate fără oră de confirmare cunoscută (cum sunt cele din Shopify sau WooCommerce). Nu sunt incluse în rata de închidere.",
+        "closeRate": "Comenzi închise împărțite la (comenzi noi minus comenzi necunoscute).",
+        "revenue": "Totalul comenzilor încheiate, un rând pe monedă, niciodată adunate între ele.",
+        "spend": "Ce s-a cheltuit în perioadă, în moneda și fusul orar al contului de reclame.",
+        "clicks": "Meta: clicuri pe link. Google: toate clicurile pe reclamă. Total doar când e aleasă o rețea.",
+        "ctr": "Clicuri împărțite la afișări (Meta: clicuri pe link). Total doar când e aleasă o rețea.",
+        "cpc": "Cheltuieli împărțite la clicuri (Meta: clicuri pe link). Total doar când e aleasă o rețea.",
+        "cpm": "Cheltuieli la 1.000 de afișări.",
+        "budget": "Suma maximă care poate fi cheltuită, pe zi sau pe toată durata. Seturile de reclame și reclamele arată bugetul nivelului din care cheltuiesc.",
+        "budgetRemaining": "Bugetul total minus cheltuielile.",
+        "reach": "Persoane care au văzut reclama cel puțin o dată. Nu se adună niciodată între rânduri.",
+        "frequency": "Afișări pe persoană acoperită. Niciodată adunată între rânduri.",
+        "newMessagingConversations": "Persoanele care au scris prima dată, după Meta. Google și TikTok nu au această cifră.",
+        "messagingConversationsStarted": "Conversații începute din reclamă, după rețeaua de reclame.",
+        "leads": "Lead-uri numărate de Meta pentru reclamă. Nu sunt la fel cu numerele de telefon numărate de ChatbotX.",
+        "purchaseRoas": "Valoarea achizițiilor împărțită la cheltuieli, după cifrele rețelei.",
+        "revenuePerSpend": "Venitul din ChatbotX împărțit la cheltuieli, în aceeași monedă.",
+        "conversions": "Conversii așa cum le numără Google: doar acțiunile incluse în Conversii. Google poate atribui o parte dintr-o conversie. Total doar când e aleasă o singură rețea.",
+        "conversionsValue": "Valoarea acestor conversii conform Google, în moneda contului de reclame. Total doar când e aleasă o singură rețea.",
+        "allConversions": "Fiecare acțiune de conversie pe care Google o înregistrează pentru reclamă, inclusiv cele neincluse în Conversii. Total doar când e aleasă o singură rețea.",
+        "tiktokDirectMessageConversations": "Conversații în mesajele directe TikTok pe care TikTok le atribuie reclamei. Nu se adună niciodată cu numărul aplicațiilor de mesagerie sau cu conversațiile ChatbotX.",
+        "tiktokMessagingAppConversations": "Conversații începute într-o aplicație de mesagerie (Messenger, WhatsApp, Zalo, LINE...) pe care TikTok le atribuie reclamei. Nu se adună niciodată cu numărul de mesaje directe TikTok."
+      },
+      "row": {
+        "unknownAd": "Reclamă necunoscută",
+        "unknownCampaign": "Campanie necunoscută",
+        "adWithId": "Reclama {network} {id}",
+        "googleAdWithId": "Reclama Google {adId} · grup de reclame {adGroupId}",
+        "campaignWithId": "Campania {network} {id}",
+        "noNetwork": "Rețea de reclame necunoscută",
+        "adSetWithId": "Set de reclame {network} {id}",
+        "unknownAdSet": "Set de reclame necunoscut",
+        "performanceMax": "Performance Max: Google nu are grupuri de anunțuri sau anunțuri pentru ea.",
+        "unnamedAd": "{type} {id}",
+        "adGroupWithId": "Grup de anunțuri Google {id}"
+      },
+      "missing": {
+        "noNetwork": "Clicul nu a indicat de la ce rețea de reclame provine.",
+        "notConnected": "{network} nu este conectat, deci nu există cifre.",
+        "unavailable": "Cifrele {network} nu au putut fi citite acum.",
+        "notReturned": "{network} nu a returnat cifre pentru acest rând în intervalul selectat.",
+        "acrossNetworks": "Nu se adună între rețele. Alege o rețea ca să vezi totalul.",
+        "noNetworkData": "Nu există cifre de la rețeaua de reclame pentru acest rând.",
+        "unsupported": "{network} nu are această cifră.",
+        "unsupportedHere": "{network} are această cifră doar pentru: {levels}.",
+        "notReadYet": "ChatbotX nu poate citi încă cifrele {network}.",
+        "narrowed": "{network} oferă cifre doar pentru întreaga campanie, deci nu sunt afișate cu un filtru de canal sau inbox.",
+        "summedAds": "Cu un filtru de canal sau inbox, acest rând este suma reclamelor sale, deci persoanele acoperite nu sunt disponibile.",
+        "noBudget": "Niciun buget stabilit la acest nivel.",
+        "otherCurrency": "Venitul și cheltuielile sunt în monede diferite, deci nu pot fi împărțite.",
+        "severalCurrencies": "Cheltuielile sunt în mai multe monede, deci nu sunt împărțite la comenzi.",
+        "noTotal": "Bugetele nu se adună.",
+        "noTotalReach": "Neînsumat: o persoană poate vedea mai multe reclame.",
+        "reachRangeTooLong": "{network} oferă acoperirea doar pentru intervale de cel mult 92 de zile.",
+        "reachReadInParts": "{network} citește intervalele de peste 365 de zile în două părți, așa că persoanele atinse nu pot fi adunate."
+      },
+      "coverage": {
+        "title": "Lipsesc unele cifre de la rețeaua de reclame. Cifrele noastre sunt complete.",
+        "titleSelection": "Lipsesc unele cifre de la rețeaua de reclame, deci și cifrele noastre pentru acele conturi de reclame pot fi incomplete.",
+        "item": "{network}: {reason}",
+        "notConnected": "neconectat",
+        "stale": "cifre din {time}",
+        "retryAfter": "Încearcă din nou peste {minutes} min.",
+        "partial": "{count, plural, =0 {lista conturilor de publicitate este incompletă} one {# cont de publicitate nu a putut fi citit} other {# conturi de publicitate nu au putut fi citite}} ({reason})",
+        "reasons": {
+          "reconnectRequired": "reconectează-te ca să vezi cifrele de la rețeaua de reclame",
+          "adAccountNotFound": "contul de reclame nu a fost găsit",
+          "accountThrottled": "rețeaua limitează accesul pentru moment",
+          "appThrottled": "rețeaua limitează accesul pentru moment",
+          "rateLimited": "rețeaua limitează accesul pentru moment",
+          "providerUnavailable": "rețeaua nu răspunde",
+          "tooManyAds": "prea multe reclame de citit",
+          "tooMuchData": "prea multe date de citit",
+          "rangeTooOld": "rețeaua nu are date atât de vechi",
+          "notSupported": "încă nu putem citi cifrele ei"
+        }
+      },
+      "wholeDays": "Numărat în zile întregi: {from} – {to}.",
+      "infoTip": {
+        "title": "Cum numără această pagină",
+        "body": "Meta, Google și TikTok urmează o singură regulă: o conversație, un număr de telefon sau o comandă merge la ultimul clic al clientului pe o reclamă în 7 zile. Zilele de dinaintea începerii numărării afișează \"-\".",
+        "dismiss": "Am înțeles",
+        "linkClicks": "Coloanele de clicuri Meta folosesc acum clicurile pe link (mai puține clicuri, CTR mai mic, CPC mai mare)."
+      },
+      "sortCurrency": "Sortează după monedă",
+      "noMatch": "Nimic nu se potrivește cu filtrele",
+      "notCountedTitle": "Nenumărat pentru această perioadă",
+      "tooLarge": {
+        "title": "Acest raport este prea mare",
+        "tooManyRows": "Are mai mult de 10.000 de rânduri. Restrânge intervalul de date, rețeaua, canalul sau căsuțele de intrare.",
+        "rangeTooLong": "Intervalul depășește 366 de zile. Alege un interval mai scurt."
+      },
+      "rowActions": {
+        "seeContacts": "Vezi contactele care au dat clic pe această reclamă",
+        "seeContactsUnavailable": "Nu se pot afișa contactele care au dat clic: această reclamă are prea multe materiale creative"
+      },
+      "budget": {
+        "daily": "Zilnic",
+        "lifetime": "Pe toată durata",
+        "of": {
+          "campaign": "Bugetul campaniei",
+          "adSet": "Bugetul setului de reclame"
+        },
+        "shared": "Buget partajat · {count, plural, one {# campanie} other {# campanii}}"
+      },
+      "status": {
+        "delivery": "Livrare: {status}",
+        "review": "{count, plural, one {# notă de revizuire} other {# de note de revizuire}}"
+      },
+      "drill": {
+        "label": "Filtrat după",
+        "clear": "Șterge"
+      },
+      "summedAdsNote": "Cu un filtru de canal sau inbox, cifrele rețelei pentru o campanie sau un set de reclame sunt suma reclamelor potrivite, deci acoperirea și frecvența nu sunt disponibile.",
+      "performanceMaxNote": "Campaniile Performance Max ale Google ({count}) nu au grupuri de anunțuri sau anunțuri, deci această filă însumează mai puțin decât Campanii.",
+      "tiktokNote": "TikTok: campaniile GMV Max nu sunt incluse (TikTok le raportează separat), iar achizițiile numără doar achizițiile pe site.",
+      "adTypes": {
+        "RESPONSIVE_SEARCH_AD": "Anunț adaptabil în rețeaua de căutare",
+        "EXPANDED_TEXT_AD": "Anunț text extins",
+        "TEXT_AD": "Anunț text",
+        "EXPANDED_DYNAMIC_SEARCH_AD": "Anunț dinamic în rețeaua de căutare",
+        "CALL_AD": "Anunț de apel",
+        "RESPONSIVE_DISPLAY_AD": "Anunț display adaptabil",
+        "SHOPPING_PRODUCT_AD": "Anunț Shopping",
+        "APP_AD": "Anunț pentru aplicație"
+      },
+      "nouns": {
+        "ad": "{count, plural, one {reclamă} other {reclame}}",
+        "campaign": "{count, plural, one {campanie} other {campanii}}",
+        "adSet": "{count, plural, one {set de reclame} other {seturi de reclame}}",
+        "adGroup": "{count, plural, one {grup de anunțuri} other {grupuri de anunțuri}}"
+      }
+    },
+    "columnsDrawer": {
+      "open": "Personalizează coloanele",
+      "title": "Personalizează coloanele",
+      "description": "Alege coloanele afișate în tabelul de reclame. Modificările se salvează automat.",
+      "presets": "Șabloane",
+      "preset": {
+        "performance": "Performanță",
+        "leads": "Clienți potențiali",
+        "sales": "Vânzări",
+        "messages": "Mesaje",
+        "delivery": "Livrare"
+      },
+      "shown": "Afișate ({count})",
+      "reorderHint": "Trage pentru a reordona. De la tastatură: focalizează mânerul, apasă Spațiu, apoi folosește săgețile.",
+      "move": "Mută {column}",
+      "search": "Caută coloane"
+    },
+    "viewPreferences": {
+      "reset": "Resetează",
+      "done": "Gata",
+      "saveError": "Vizualizarea nu a putut fi salvată. Încearcă din nou."
+    },
+    "overviewCards": {
+      "label": "Carduri din prezentare generală",
+      "edit": "Editează cardurile",
+      "networkLeftOut": "Fără datele din {networks}.",
+      "networkNone": "Încă nu există date de la nicio rețea de reclame."
+    },
+    "output": {
+      "download": "Descarcă CSV",
+      "downloading": "Se descarcă…",
+      "print": "Tipărește",
+      "downloadFailed": "Fișierul nu a putut fi descărcat. Încearcă din nou.",
+      "tooLarge": {
+        "tooManyRows": "Raportul are peste 10.000 de rânduri. Restrânge intervalul, rețeaua, canalul sau inbox-urile pentru a-l descărca.",
+        "rangeTooLong": "Intervalul depășește 366 de zile. Alege unul mai scurt pentru a-l descărca.",
+        "fileTooLarge": "Fișierul ar depăși 8 MB. Alege mai puține coloane sau un interval mai scurt."
+      },
+      "printSummary": {
+        "dates": "Date",
+        "search": "Căutare",
+        "allInboxes": "Toate căsuțele"
+      }
+    },
+    "entity": {
+      "statusColumn": "Pornit/Oprit",
+      "select": "Selectează {name}",
+      "turnOnRow": "Pornește {name}",
+      "turnOffRow": "Oprește {name}",
+      "wait": "Așteaptă {seconds} s înainte de a-l schimba din nou",
+      "status": {
+        "failed": "Modificarea nu a putut fi trimisă. Încearcă din nou."
+      },
+      "result": {
+        "updated": "Modificat",
+        "unchanged": "Este deja în această stare",
+        "rejected": "Nemodificat",
+        "unverified": "Neconfirmat: verifică starea înainte să reîncerci"
+      },
+      "code": {
+        "invalidId": "ID invalid",
+        "notFound": "nu se găsește în conturile de publicitate conectate",
+        "notConnected": "nicio rețea de publicitate conectată",
+        "notSupported": "această rețea nu poate face asta aici încă",
+        "inventoryUnavailable": "contul de publicitate nu poate fi citit acum",
+        "tooSoon": "modificat acum mai puțin de 30 de secunde",
+        "throttled": "rețeaua limitează accesul: încearcă mai târziu",
+        "permissionMissing": "conexiunii îi lipsește permisiunea",
+        "reconnectRequired": "reconectează rețeaua de publicitate",
+        "providerRejected": "rețeaua a refuzat modificarea",
+        "providerUnavailable": "rețeaua nu răspunde",
+        "writeUnconfirmed": "rețeaua nu a confirmat modificarea",
+        "readBackFailed": "noua stare nu a putut fi verificată"
+      },
+      "bulk": {
+        "label": "Rânduri selectate",
+        "selected": "{count, plural, one {# rând selectat} other {# de rânduri selectate}}",
+        "max": "Cel mult {max} rânduri odată",
+        "turnOn": "Pornește",
+        "turnOff": "Oprește",
+        "clear": "Golește selecția"
+      },
+      "confirm": {
+        "title": "Pornești {count} {noun}?",
+        "body": "Odată pornit, poate începe imediat să cheltuiască bugetul de publicitate.",
+        "action": "Pornește"
+      },
+      "advice": {
+        "label": "{count, plural, one {Necesită îmbunătățiri} other {Necesită îmbunătățiri (#)}}",
+        "open": "Sfaturi de la rețeaua de publicitate pentru {name} ({count})",
+        "title": "Necesită îmbunătățiri",
+        "openInNetwork": "Deschide în rețeaua de publicitate",
+        "source": "Sfaturi trimise de rețeaua de publicitate, nu de noi.",
+        "noText": "Rețeaua de reclame nu a trimis o descriere cu această recomandare."
+      }
+    },
+    "trackingLinks": {
+      "create": "Creează link",
+      "note": "Pentru rețelele pe care nu le putem conecta încă: Zalo Ads, LINE Ads, Telegram Ads.",
+      "empty": "Încă nu există linkuri de urmărire.",
+      "deleted": "Link șters",
+      "deleteTitle": "Ștergi acest link?",
+      "deleteBody": "Intrările lui de cost se șterg și ele. Clienții deja numărați rămân în raport, fără numele reclamei.",
+      "linkUnavailable": "Această căsuță nu mai poate crea linkul (deconectată sau lipsește pagina, numărul ori numele botului).",
+      "columns": {
+        "ad": "Reclamă",
+        "network": "Rețea",
+        "inbox": "Inbox de primire",
+        "actions": "Acțiuni"
+      },
+      "actions": {
+        "copy": "Copiază linkul",
+        "costs": "Costuri",
+        "viewReport": "Vezi în raportul Ads",
+        "menuAria": "Acțiuni pentru {name}"
+      },
+      "form": {
+        "title": "Creează un link de urmărire",
+        "description": "Lipește linkul în reclamă pentru a vedea din ce reclamă îți scrie fiecare client.",
+        "name": "Numele reclamei",
+        "namePlaceholder": "Banner Zalo ianuarie",
+        "campaign": "Numele campaniei",
+        "network": "Rețea de reclame",
+        "inbox": "Inbox de primire",
+        "inboxPlaceholder": "Alege o căsuță",
+        "noInbox": "Nicio căsuță de mesaje nu poate purta încă un link de urmărire. Conectează mai întâi o căsuță Messenger, Instagram, WhatsApp, Telegram, LINE sau Zalo.",
+        "noTelegramInbox": "Telegram Ads poate trimite doar către un bot Telegram. Conectați mai întâi o căsuță Telegram.",
+        "greeting": "Salut",
+        "greetingHint": "Completat automat în caseta de chat Zalo a clientului când deschide linkul. Cel mult {max} caractere.",
+        "greetingPreview": "Previzualizarea linkului"
+      },
+      "ready": {
+        "title": "Link gata",
+        "paste": "Lipește acest link în reclamă:",
+        "counted": "Clienții care ating linkul și apoi trimit un mesaj sunt numărați pentru această reclamă.",
+        "visibleRef": "Câmpul de mesaj al clientului va afișa \"/ref-…\". Clientul trebuie să îl trimită nemodificat.",
+        "telegramBot": "Telegram Ads trebuie să trimită către un bot Telegram.",
+        "done": "Gata"
+      },
+      "cost": {
+        "title": "Introdu costul",
+        "from": "De la data",
+        "to": "Până la data",
+        "amount": "Sumă",
+        "currency": "Monedă",
+        "hint": "Suma se împarte egal pe zilele alese, cu restul în ultima zi.",
+        "saved": "Cost salvat"
+      },
+      "costs": {
+        "title": "Costuri",
+        "empty": "Niciun cost introdus încă.",
+        "range": "{from} – {to}",
+        "deleted": "Intrare de cost ștearsă",
+        "deleteTitle": "Ștergi această intrare de cost?",
+        "deleteBody": "Costul acestor zile este scos din raport."
+      },
+      "errors": {
+        "channelUnsupported": "Acest canal nu poate purta un link de urmărire.",
+        "nameTaken": "Alt link are deja acest nume.",
+        "limit": "S-a atins limita de linkuri de urmărire.",
+        "invalidDates": "Datele nu sunt valide: data de final nu poate fi înaintea celei de început.",
+        "invalidAmount": "Suma nu este validă.",
+        "overlap": "O intrare de cost acoperă deja unele dintre aceste zile.",
+        "currencyMismatch": "Costul acestui link este în altă monedă. Folosește aceeași monedă.",
+        "generic": "Ceva nu a mers. Încearcă din nou.",
+        "telegramNeedsBot": "Telegram Ads poate trimite doar către un bot Telegram. Alegeți o căsuță Telegram.",
+        "invalidDate": "Introduceți o dată validă.",
+        "greetingNeedsZalo": "Doar un link către o căsuță Zalo are salut."
+      },
+      "edit": {
+        "title": "Editați linkul de urmărire",
+        "saved": "Link salvat"
       }
     }
   },
@@ -1268,6 +1821,7 @@
   },
   "inboxTranslation": {
     "settings": {
+      "platformBilling": "Deschiderea mesajelor vechi, testarea, previzualizarea și trimiterea traducerilor pot consuma credite AI. Textul ajunge la furnizorul ales.",
       "title": "Traducerea conversațiilor",
       "description": "Traduceți mesajele clienților pentru echipa dvs. și răspunsurile dvs. pentru clienți, direct în Inbox.",
       "saved": "Setările de traducere au fost salvate",
@@ -1694,6 +2248,15 @@
     "syncMessages": "Sincronizează mesajele din canal",
     "syncMessagesDone": "{count} mesaje lipsă sincronizate",
     "syncMessagesUpToDate": "Mesajele sunt actualizate",
+    "syncMessagesAndContact": "Sincronizează mesajele și informațiile de contact din canal",
+    "syncContact": "Sincronizează informațiile de contact din canal",
+    "syncMessagesFailed": "Mesajele nu au putut fi sincronizate",
+    "syncContactDone": "Informațiile de contact au fost sincronizate",
+    "syncContactUpToDate": "Informațiile de contact sunt la zi",
+    "syncContactCoolingDown": "Informațiile de contact au fost verificate acum câteva clipe. Încearcă din nou peste câteva minute.",
+    "syncContactUnavailable": "Canalul nu a returnat informații de contact. Încearcă din nou mai târziu.",
+    "syncContactFailed": "Informațiile de contact nu au putut fi sincronizate",
+    "syncContactFactsFailed": "Canalul nu a returnat starea de urmărire. Încearcă din nou mai târziu.",
     "archive": "Arhivează",
     "archiveConversation": "Arhivează conversația",
     "assign": "Atribuie",
@@ -1832,7 +2395,10 @@
     "stop": "Stop",
     "resume": "Resume",
     "viewRuns": "Vezi rulările",
-    "editSchedule": "Editează programarea"
+    "editSchedule": "Editează programarea",
+    "copyNamed": "Copiază {name}",
+    "showNamed": "Afișează {name}",
+    "hideNamed": "Ascunde {name}"
   },
   "errors": {
     "superAdminRequired": "Trebuie să fii superadministrator al spațiului de lucru pentru a face acest lucru.",
@@ -1906,7 +2472,8 @@
         "noExtractableContent": "Nu s-a putut extrage conținut. Verificați rândul de antet al foii de calcul sau este posibil ca fișierul să fie o scanare ori să fie gol.",
         "noEmbeddingProvider": "Nu este configurat niciun furnizor de embedding.",
         "enqueueFailed": "Fișierul a fost salvat, dar procesarea nu a putut fi pusă în coadă. Reindexați-l pentru a încerca din nou.",
-        "unknown": "Procesarea a eșuat în mod neașteptat."
+        "unknown": "Procesarea a eșuat în mod neașteptat.",
+        "creditsExhausted": "Proprietarul spațiului de lucru a rămas fără credite AI. Cumpără mai multe credite AI, apoi reprocesează fișierul."
       }
     },
     "reindex": {
@@ -1941,11 +2508,12 @@
       "conflict": "Acest fișier este în curs de procesare, deci noii parametri nu au fost aplicați. Încercați din nou când se termină procesarea."
     },
     "chunks": {
-      "indexOutdated": "Unele segmente nu au încă o poziție. Reindexați fișierul pentru a le numerota."
+      "indexOutdated": "Unele segmente nu au încă o poziție. Reindexați fișierul pentru a le numerota.",
+      "embeddingModelChanged": "Acest fișier a fost încorporat cu alt model de embedding, așa că căutarea și agenții AI îl ignoră. Reprocesează-l pentru a-l încorpora cu {model}. {aiPlatform, select, true {Reprocesarea consumă credite AI.} other {}}"
     },
     "description": "Oferă agenților acces la PDF-uri, documente și altele",
     "title": "Cunoștințe",
-    "noEmbeddingProvider": "Nu este configurat niciun furnizor de încorporări. Încorporările fișierelor AI necesită integrarea OpenAI sau Gemini. DeepSeek și Claude nu acceptă modele de încorporare.",
+    "noEmbeddingProvider": "Niciun furnizor de embedding disponibil. Conectează o integrare OpenAI sau Gemini ori activează AI Platform cu OpenAI sau Gemini ca furnizor. DeepSeek, Claude și Muse nu pot încorpora fișiere AI.",
     "testQuery": {
       "title": "Test query",
       "description": "Alegeți fișiere, puneți o întrebare și vedeți care segment răspunde. Doar pasul de regăsire este simulat; nu se generează niciun răspuns AI.",
@@ -1994,7 +2562,8 @@
         "allBelowThreshold": "Au fost găsite segmente, dar toate sunt sub prag. Încercați un prag de test mai mic.",
         "noMatches": "Nu au fost găsite segmente potrivite.",
         "agentHasNoFiles": "Acest agent nu are fișiere de cunoștințe."
-      }
+      },
+      "embeddingOutdatedFiles": "Au fost ignorate {count, plural, one {# fișier} other {# fișiere}} încorporate cu alt model de embedding. Reprocesează-le pentru a le include în căutare."
     },
     "create": {
       "trigger": "Adaugă cunoștințe",
@@ -2020,7 +2589,8 @@
         "invalidRedirect": "URL-ul redirecționează către o adresă nevalidă.",
         "uploadPathNotAllowed": "Fișierul încărcat nu este permis. Încarcă-l din nou."
       }
-    }
+    },
+    "creditsExhausted": "Proprietarul spațiului de lucru a rămas fără credite AI, așa că fișierele AI nu pot fi încorporate prin AI Platform. Cumpără mai multe credite AI sau conectează propria cheie OpenAI ori Gemini."
   },
   "aiFunctions": {
     "description": "Configurează funcții LLM pentru a face agentul AI mai inteligent",
@@ -2095,6 +2665,7 @@
     "messagesSent": "Mesaje trimise",
     "selectRange": "Selectează intervalul",
     "dateFilterPreset": "Presetare filtru de dată",
+    "refresh": "Reîmprospătează",
     "noResults": "Niciun rezultat.",
     "noData": "Nu există date",
     "errorLogRetentionNotice": "Se păstrează doar jurnalele de erori din ultimele {days} zile.",
@@ -2191,7 +2762,11 @@
       "mac": "Ai atins limita de contacte active lunar. Actualizează planul pentru a ajunge la mai multe."
     },
     "pastDue": {
-      "message": "Ultima plată a eșuat. Actualizează metoda de plată pentru a menține activ spațiul de lucru."
+      "message": "Ultima plată a eșuat. Actualizează metoda de plată pentru a menține activ spațiul de lucru.",
+      "bannerTitle": "Plată eșuată",
+      "bannerDescription": "Crearea de resurse noi este dezactivată până când actualizezi metoda de plată. Poți în continuare să deconectezi canale și să programezi ștergerea spațiului de lucru.",
+      "bannerCta": "Actualizează plata",
+      "createDisabled": "Crearea unui nou {feature} este dezactivată până când actualizezi metoda de plată."
     },
     "trial": {
       "planName": "Probă",
@@ -2824,7 +3399,7 @@
       "fromGoogleAd": "Din Google Ads",
       "fromTiktokAd": "Din reclamă TikTok",
       "clickedAd": "A dat clic pe reclamă",
-      "clickedAdProvider": "Platformă de reclame accesată",
+      "clickedAdProvider": "Rețea de reclame accesată",
       "visitedWebPage": "Pagină web vizitată",
       "visitedWebParam": "Vizită cu parametru de campanie",
       "privateReplyReceived": "A primit răspuns privat de la o postare",
@@ -2835,7 +3410,10 @@
       "adProviders": {
         "meta": "Meta",
         "google": "Google",
-        "tiktok": "TikTok"
+        "tiktok": "TikTok",
+        "zalo": "Zalo",
+        "line": "LINE",
+        "telegram": "Telegram"
       },
       "ctwaConversion": "Conversie anunț",
       "lastUserInputTypes": {
@@ -2924,6 +3502,9 @@
       },
       "adPrefix": "anunț",
       "allAds": "toate anunțurile"
+    },
+    "clickedAdSelector": {
+      "inboxCount": "{count, plural, one {# inbox} other {# inboxuri}}"
     },
     "noTopic": "Fără subiect",
     "trackingSince": "Urmărit din {date}. Activitatea anterioară nu este inclusă.",
@@ -3014,6 +3595,9 @@
     "zaloPersonal": {
       "label": "Zalo Personal"
     },
+    "tiktokPersonal": {
+      "label": "TikTok Personal"
+    },
     "telegram": {
       "label": "Telegram",
       "botToken": "Token bot",
@@ -3081,6 +3665,7 @@
       "anyConditions": "Oricare dintre condițiile de mai jos.",
       "label": "Filtru de contacte",
       "onlyContactsMatch": "Numai contactele care corespund",
+      "invalidFilter": "Filtru nevalid dintr-un link: nicio persoană de contact nu corespunde. Eliminați-l pentru a vedea contactele.",
       "moreOptions": "Mai multe opțiuni"
     },
     "contactNote": {
@@ -3381,10 +3966,10 @@
       "label": "ID contact"
     },
     "channelIdentity": {
-      "psid": "PSID (ID specific Paginii)",
-      "igsid": "IGSID (ID specific Instagram)",
+      "psid": "PSID",
+      "igsid": "IGSID",
       "whatsappId": "WhatsApp ID",
-      "bsuid": "BSUID (ID de utilizator specific afacerii)",
+      "bsuid": "BSUID",
       "zaloUserId": "ID utilizator Zalo",
       "telegramChatId": "ID chat Telegram",
       "tiktokUserId": "ID utilizator TikTok",
@@ -3392,11 +3977,19 @@
       "webchatGuestId": "ID vizitator Webchat",
       "externalId": "ID extern",
       "channelId": "ID canal",
-      "lineUserId": "ID utilizator LINE"
+      "lineUserId": "ID utilizator LINE",
+      "hint": {
+        "psid": "ID specific Paginii",
+        "igsid": "ID specific Instagram",
+        "bsuid": "ID de utilizator specific afacerii"
+      }
     },
     "channelProfile": {
       "followsBusiness": "Urmărește afacerea",
       "followerCount": "Urmăritori",
+      "followsOfficialAccount": "Urmărește OA",
+      "isFriend": "Prieten",
+      "addedAsFriend": "Adăugat ca prieten",
       "yes": "Da",
       "no": "Nu",
       "messagingWindow": {
@@ -4145,7 +4738,8 @@
       "label": "Token de acces API"
     },
     "fullName": {
-      "label": "Nume complet"
+      "label": "Nume complet",
+      "hint": "Numele afișat în inbox-ul tău."
     },
     "botFields": {
       "label": "Câmpurile botului"
@@ -4384,7 +4978,9 @@
       "featureMessagingDescription": "Primește și trimite mesaje directe. TikTok nu oferă mesageria conturilor înregistrate în SEE, Elveția sau Regatul Unit — dezactiveaz-o pentru acestea.",
       "featureComments": "Comentarii",
       "featureCommentsDescription": "Primește comentarii pentru automatizarea comentariilor: răspuns public, apreciere și ascundere.",
-      "featuresReconnectHint": "Modificările se aplică conturilor conectate de acum înainte. Reconectează conturile existente pentru a le actualiza permisiunile."
+      "featuresReconnectHint": "Modificările se aplică conturilor conectate de acum înainte. Reconectează conturile existente pentru a le actualiza permisiunile.",
+      "welcomeFlowDescription": "Trimis când cineva scrie acestui cont TikTok pentru prima dată, în locul Cuvintelor cheie și al Răspunsului implicit.",
+      "businessAccountRequired": "TikTok necesită un cont Business. Conturile personale și de Creator nu pot fi conectate."
     },
     "drip": {
       "label": "Campanie progresivă"
@@ -4615,6 +5211,13 @@
       "dataManager": "API Data Manager (recomandat)",
       "legacy": "API de încărcare vechi"
     },
+    "googleAdsAccessLevel": {
+      "label": "Nivel de acces Google Ads",
+      "hint": "Setați nivelul de acces aprobat de Google pentru acest proiect Google Cloud.",
+      "explorer": "Explorer",
+      "basic": "Basic",
+      "standard": "Standard"
+    },
     "referralName": {
       "label": "Numele celui care a recomandat"
     },
@@ -4721,6 +5324,19 @@
     "beta": "Beta",
     "smsOptIn": {
       "label": "Abonare la SMS"
+    },
+    "tiktokAds": {
+      "label": "TikTok Ads",
+      "appId": "ID aplicație",
+      "secret": "Secretul aplicației",
+      "secretKeepHint": "Lasă gol pentru a păstra secretul aplicației salvat.",
+      "secretIsSet": "Un secret al aplicației este setat.",
+      "secretIsNotSet": "Niciun secret al aplicației setat.",
+      "secretRequired": "Introdu secretul aplicației: încă nu este salvat niciunul.",
+      "authorizationUrl": "URL de autorizare pentru agentul de publicitate",
+      "authorizationUrlHint": "Copiază-l din pagina aplicației tale TikTok (Basic Information). Trebuie să fie o adresă TikTok care începe cu https://.",
+      "redirectUrl": "URL de redirecționare",
+      "redirectUrlHint": "Adaugă acest URL la URL-urile de redirecționare ale aplicației pe TikTok."
     }
   },
   "channels": {
@@ -4738,7 +5354,7 @@
     },
     "missingScopes": {
       "generic": "Conexiune anulată: unele permisiuni nu au fost acordate. Conectează-te din nou și acceptă toate permisiunile solicitate.",
-      "tiktok": "Conexiunea TikTok a fost anulată: unele permisiuni nu au fost acordate. Conectează-te din nou și acceptă toate permisiunile solicitate."
+      "tiktok": "Conectarea la TikTok a eșuat. Doar conturile TikTok Business pot fi conectate. Dacă acesta este un cont personal sau de Creator, comută-l la un cont Business în aplicația TikTok (Profil → ≡ → Setări și confidențialitate → Cont → Comută la cont Business), apoi conectează-te din nou."
     },
     "channelLimitReached": {
       "generic": "Planul tău nu mai are loc pentru alt canal."
@@ -4750,7 +5366,8 @@
         "pageNotFound": "Contul Facebook autorizat nu are acces la această pagină. Autentifică-te cu contul corect și acordă toate permisiunile solicitate.",
         "accountNotFound": "Contul autorizat nu corespunde contului conectat. Autentifică-te cu contul corect.",
         "cancelled": "Reconectarea a fost anulată. Încearcă din nou și acordă permisiunile solicitate.",
-        "failed": "Reconectarea a eșuat. Te rugăm să încerci din nou."
+        "failed": "Reconectarea a eșuat. Te rugăm să încerci din nou.",
+        "systemUserPage": "Această pagină este conectată cu un token System User, deci nu poate fi reconectată prin autentificare. Folosește Actualizează tokenul în pagina de setări Messenger."
       }
     },
     "tokenRefreshErrorDialog": {
@@ -5042,6 +5659,7 @@
     "leaveEmptyToKeepSecret": "Lasă gol pentru a păstra secretul curent",
     "needToAddSettings": "Trebuie să adaugi setări pentru a folosi această integrare",
     "noDataAvailable": "Niciun date disponibile",
+    "noSavedReplyMatches": "Niciun răspuns salvat nu începe cu „{shortcut}”",
     "noResults": "Niciun rezultat.",
     "savedSuccessfully": "Salvat cu succes",
     "syncedSuccessfully": "Sincronizat cu succes",
@@ -5495,6 +6113,130 @@
         "cancelledDescription": "The Facebook login was cancelled. Open the link again to retry.",
         "failedTitle": "Could not add the account"
       }
+    },
+    "systemUser": {
+      "badge": "System User",
+      "connectedWithLabel": "Conectată prin",
+      "connectedWithFacebookLogin": "autentificare Facebook",
+      "updateToken": "Actualizează tokenul",
+      "switchToSystemUser": "Treci la System User",
+      "connect": {
+        "manualOption": "Conectare manuală cu token de acces System User",
+        "assignPages": "Accounts → Pages → pagina ta → Assign people. Bifează system user și activează Messages and calls și Community activity (plus Content dacă publici postări din {brand}).",
+        "generateToken": "System users → Generate token. Alege aplicația, setează Expiration la Never și bifează:",
+        "pasteToken": "Copiază tokenul (Meta îl afișează o singură dată) și lipește-l mai jos.",
+        "selectPages": "Selectează paginile",
+        "guideTitle": "Configurează în Meta Business Suite (business.facebook.com → Settings)",
+        "guideStep1": "Users → System users → Add. Creează un system user cu rol Admin (sau alege unul existent), apoi Assign assets → Apps → aplicația ta Meta."
+      },
+      "permissions": {
+        "copy": "Copiază permisiunile",
+        "advancedTitle": "Avansat: mai multe permisiuni (opțional)",
+        "advancedDescription": "Bifează-le și pe acestea, ca să nu mai ai nevoie de un token nou mai târziu. Dacă sari peste una, doar funcția respectivă rămâne dezactivată.",
+        "recommended": "Recomandat · la fel ca autentificarea Facebook",
+        "addOns": "Suplimente · doar dacă le folosești",
+        "notListed": "Nu apare în lista Meta? Adaug-o mai întâi în cazul de utilizare al aplicației tale."
+      },
+      "features": {
+        "readComments": "Citire comentarii",
+        "manageComments": "Răspuns, apreciere și ascundere comentarii",
+        "publishPosts": "Publicare postări",
+        "pageAds": "Reclame pentru pagină",
+        "utilityMessages": "Mesaje utilitare",
+        "businessAssets": "Resurse de business",
+        "leadAds": "Lead Ads",
+        "conversionsApi": "Conversions API",
+        "marketingMessages": "Mesaje de marketing",
+        "catalog": "Catalog Meta"
+      },
+      "ownApp": {
+        "webhookHint": "În developers.facebook.com → aplicația ta → Use cases → Messenger → Webhooks, setează aceste două valori. Trimiterea funcționează imediat; webhookul este cel care aduce mesajele.",
+        "callbackUrl": "URL de callback",
+        "verifyToken": "Token de verificare",
+        "subscribeFields": "Abonează-te la aceste câmpuri",
+        "webhookTitle": "Setează acest webhook în aplicația ta Meta",
+        "unsignedWebhookNotice": "{brand} nu verifică semnătura Meta pe webhook-urile acestei aplicații, așa că păstrează URL-ul de callback privat."
+      },
+      "token": {
+        "label": "Token de acces System User",
+        "placeholder": "Lipește tokenul",
+        "verify": "Verifică tokenul"
+      },
+      "preview": {
+        "app": "Aplicație",
+        "type": "Tip",
+        "expires": "Expiră",
+        "expiresNever": "Never",
+        "expiresUnknown": "Nu a fost raportat de Meta",
+        "expiresWarning": "Acest token expiră. Paginile lui nu vor mai funcționa când expiră, iar tokenul nu poate fi reînnoit. Generează unul cu Expiration setat la Never.",
+        "required": "Permisiuni necesare",
+        "allGranted": "Toate acordate",
+        "permissionsUnknown": "Meta nu a raportat permisiunile",
+        "notGranted": "Permisiuni opționale neacordate",
+        "notGrantedHint": "Nu sunt obligatorii: Pagina se conectează și mesajele funcționează normal. Doar funcțiile suplimentare de mai jos rămân dezactivate; pentru a folosi una, generează un token nou care include permisiunea ei și alege Actualizează tokenul."
+      },
+      "pages": {
+        "title": "Paginile la care are acces acest System User",
+        "empty": "Nicio pagină nu este atribuită încă acestui System User. Atribuie pagina (pasul 2), apoi verifică din nou.",
+        "hint": "O pagină care lipsește aici nu este încă atribuită System User (pasul 2).",
+        "ready": "Gata de conectare",
+        "thisWorkspace": "Deja conectată aici",
+        "otherWorkspace": "Conectată în alt spațiu de lucru",
+        "missingTask": "Atribuie pagina cu Messages and calls",
+        "missingPageToken": "Meta nu a furnizat tokenul paginii"
+      },
+      "update": {
+        "title": "Actualizează tokenul System User",
+        "description": "{page}. Lipește un token nou din Business Suite → System users → Generate token. Pagina rămâne conectată; se schimbă doar tokenul.",
+        "switchTitle": "Treci la System User",
+        "switchDescription": "{page} este conectată cu autentificarea Facebook. Lipește un token System User pentru aceeași aplicație Meta ca să o muți fără deconectare, astfel încât un profil restricționat să nu o mai strice.",
+        "moreFeaturesHint": "Ai nevoie de mai multe funcții? Bifează permisiuni suplimentare când îl generezi.",
+        "sameApp": "Aceeași aplicație",
+        "appMatches": "{appId} · se potrivește",
+        "pageAssigned": "Această pagină este încă atribuită",
+        "yes": "Da",
+        "no": "Nu",
+        "newlyGranted": "Acordate recent",
+        "noLongerGranted": "Nu mai sunt acordate",
+        "stillMissing": "Încă lipsesc",
+        "permissions": "Permisiuni",
+        "permissionsUnknown": "Meta nu a raportat permisiunile acestui token, așa că nu pot fi comparate.",
+        "alsoOthers": "Folosește acest token și pentru {count, plural, one {# altă pagină conectată} other {# de alte pagini conectate}} cu același System User",
+        "save": "Salvează tokenul",
+        "saved": "Token actualizat",
+        "close": "Închide"
+      },
+      "outcomes": {
+        "quotaExceeded": "Neactualizată. Limita de canale a planului tău a oprit această pagină; celelalte pagini au fost actualizate.",
+        "failed": "Neactualizată. A apărut o eroare neașteptată la această pagină; celelalte pagini au fost actualizate.",
+        "updated": "Actualizată",
+        "subscriptionFailed": "Tokenul a fost salvat, dar abonarea la webhook la Meta a eșuat, așa că mesajele pot să nu ajungă. Salvează același token din nou pentru a reîncerca.",
+        "notListed": "Această pagină nu se află în lista de pagini a tokenului. Atribuie-o System User.",
+        "missingTask": "Atribuie pagina System User cu Messages and calls.",
+        "missingPageToken": "Meta nu a furnizat un token pentru această pagină.",
+        "conflict": "Neactualizată. Pagina s-a schimbat în timpul salvării; încearcă din nou."
+      },
+      "conflicts": {
+        "gone": "Neactualizată. Pagina a fost deconectată.",
+        "appChanged": "Neactualizată. Aplicația Meta s-a schimbat; deconectează pagina și conecteaz-o din nou.",
+        "systemUserChanged": "Neactualizată. Această pagină folosește alt System User.",
+        "credentialChanged": "Neactualizată. Datele de autentificare ale aplicației Meta s-au schimbat în timpul salvării; încearcă din nou.",
+        "modified": "Neactualizată. Pagina s-a schimbat în timpul salvării; încearcă din nou."
+      },
+      "errors": {
+        "tokenForAnotherApp": "Acest token aparține altei aplicații Meta decât cea folosită de această pagină sau de acest cont. Generează-l pentru aplicația corectă.",
+        "tokenInvalid": "Meta a respins acest token. Este invalid, expirat sau revocat: generează unul nou și lipește-l din nou.",
+        "tokenNotSystemUser": "Acesta nu este un token System User. În Business Suite → System users, generează tokenul pentru un system user.",
+        "tokenMissingScopes": "Tokenului îi lipsesc permisiuni necesare: {scopes}. Generează un token nou cu ele bifate.",
+        "appCredentialsInvalid": "Aplicația Meta pe care {brand} o folosește pentru acest workspace este configurată greșit. Contactează asistența.",
+        "providerUnavailable": "Meta nu răspunde momentan. Nu s-a schimbat nimic; încearcă din nou într-un moment.",
+        "systemUserMismatch": "Această pagină a fost conectată cu alt System User. Deconecteaz-o și conecteaz-o din nou cu acest token.",
+        "ownAppChanged": "Aplicația Meta s-a schimbat în timp ce această pagină se conecta. Încearcă din nou.",
+        "ownAppInUse": "Aplicația ta Meta este folosită de {count, plural, one {# pagină} other {# pagini}}. Deconectează-le înainte de a conecta un token de la altă aplicație Meta.",
+        "manualTokenUpdateRequired": "Această pagină folosește un token System User lipit. Actualizează tokenul în loc să te autentifici din nou.",
+        "connectSessionLimitReached": "Prea multe conexiuni așteaptă în acest spațiu de lucru. Finalizează sau anulează una mai întâi.",
+        "tokenForAnotherAppNamed": "Acest token aparține aplicației Meta {appName} (ID {appId}), care nu este cea folosită de acest cont sau de această Pagină. Roagă proprietarul workspace-ului să verifice o dată acest token pentru a adăuga aplicația."
+      }
     }
   },
   "omnichannel": {
@@ -5838,6 +6580,11 @@
       "moreSettings": "Mai multe setări",
       "goToInbox": "Du-mă acolo",
       "multipleTitle": "Căsuțele tale WhatsApp sunt pregătite!"
+    },
+    "manualWebhook": {
+      "title": "Setează acest webhook în aplicația ta Meta",
+      "subscribeFields": "Abonează-te la aceste câmpuri",
+      "unsignedNotice": "Pentru acest număr nu este configurat un Meta App Secret, deci {brand} nu verifică semnătura webhook-urilor primite. Păstrează Callback URL-ul privat."
     },
     "phoneVerification": {
       "title": "Verifică numărul de telefon WhatsApp",
@@ -6559,6 +7306,151 @@
     },
     "signedOutScanQr": "Zalo a deconectat acest cont. Scanați codul QR pentru a vă autentifica din nou."
   },
+  "tiktokPersonal": {
+    "connected": "Cont TikTok conectat",
+    "renewed": "Autentificare TikTok reînnoită",
+    "reconnected": "Cont TikTok reconectat",
+    "reconnect": "Reconectează",
+    "statusLabel": "Stare",
+    "status": {
+      "connected": "Conectat",
+      "needsReauth": "Necesită reconectare",
+      "paused": "Întrerupt",
+      "disconnected": "Deconectat"
+    },
+    "lastError": {
+      "sessionExpired": "TikTok nu mai acceptă această autentificare (deconectată sau expirată). Apăsați Reconectare și scanați codul QR cu aplicația TikTok.",
+      "proxyUnreachable": "None of this channel's proxies works, so messages stopped. The channel keeps retrying and resumes by itself when a proxy answers; or fix the proxies."
+    },
+    "errors": {
+      "generic": "A apărut o eroare. Încearcă din nou."
+    },
+    "qr": {
+      "title": "Conectează un cont TikTok personal",
+      "description": "Scanează codul QR cu aplicația TikTok de pe telefon.",
+      "imageAlt": "Cod QR de autentificare TikTok",
+      "expiresIn": "Codul expiră în {seconds} s",
+      "step1": "Deschide aplicația TikTok pe telefon",
+      "step2": "Tap the search bar, then the scan icon",
+      "step3": "Scanează acest cod și confirmă autentificarea",
+      "noteReplyOnly": "Messages arrive only from people who already chat with this account.",
+      "noteContent": "Text and photos are supported; videos and voice messages are not sent.",
+      "noteRisk": "Aceasta este o conexiune neoficială. Trimiterea multor mesaje sau scrierea către necunoscuți poate face ca TikTok să restricționeze contul.",
+      "newCode": "Creează un cod QR nou",
+      "expired": "Codul QR a expirat. Creează unul nou.",
+      "cancelled": "Autentificarea a fost anulată.",
+      "preparing": "Se pregătește codul QR…",
+      "scanned": "Scanat. Confirmă autentificarea pe telefon.",
+      "confirmWithin": "Waiting for you to confirm on the phone ({seconds}s left). If the app shows no Confirm button, close this and scan a new code.",
+      "errors": {
+        "channelDuplicated": "Acest cont TikTok este deja conectat la alt spațiu de lucru.",
+        "channelLimitReached": "Planul tău nu mai are loc pentru alt canal.",
+        "qrNotReady": "Codul QR nu a putut fi pregătit. Încearcă din nou peste câteva minute.",
+        "browserMissing": "The server has no Chrome browser to show TikTok's QR code. Ask the administrator to install it.",
+        "ticketGuardMissing": "TikTok did not finish the login. Please scan a new QR code.",
+        "unknown": "Contul TikTok nu a putut fi conectat. Încearcă din nou.",
+        "proxyFailed": "None of the proxies answered, so TikTok's QR page could not load. Check the proxies and try again.",
+        "captchaRequired": "TikTok asked for a captcha after the scan, which cannot be solved here. Wait a while, or try through other proxies.",
+        "verifyUnsupported": "TikTok asked for a check that cannot be done here. Wait a while, or try through other proxies."
+      },
+      "proxyStepDescription": "Step 1 of 2: add the proxies this account goes out through.",
+      "proxyWhy": "TikTok holds logins from foreign servers for review, and they never complete. With proxies in your country (e.g. Vietnam), TikTok sees the login, and every message later, come from there.",
+      "continue": "Continue",
+      "changeProxies": "Change proxies",
+      "verify": {
+        "title": "TikTok wants to make sure it's you",
+        "description": "TikTok sees this login from a new device or address, so it asks for one more check before letting it in. Pick a method; what you type is passed to TikTok once and not stored.",
+        "timeLeft": "Time left: {time}",
+        "chooseMethod": "Choose how to verify:",
+        "unsupportedMethod": "Cannot be done here",
+        "codeSentTo": "TikTok sent a code to {target}. Enter it below.",
+        "codeNotSent": "TikTok has not sent a code yet. Tap Resend code.",
+        "codeLabel": "Verification code",
+        "totpLabel": "Code from your authenticator app",
+        "pinLabel": "PIN",
+        "passwordLabel": "TikTok password",
+        "passwordNote": "Used once to answer TikTok, then forgotten: it is not saved.",
+        "submit": "Verify",
+        "resend": "Resend code",
+        "back": "Other method",
+        "accepted": "Verified. Finishing the login…",
+        "tiktokSays": "TikTok says: {message}",
+        "errors": {
+          "tooManyAttempts": "TikTok refuses more tries for now. Wait a while (up to a few hours), then create a new QR code.",
+          "rejected": "TikTok did not accept it. Check and try again.",
+          "notSent": "TikTok could not send the code. Try Resend code, or another method.",
+          "timeout": "TikTok did not answer in time. Try again.",
+          "unsupported": "This method cannot be done here. Choose another one.",
+          "pageChanged": "TikTok's page did not respond as expected. Choose another method or create a new QR code."
+        }
+      },
+      "skipProxies": "Skip proxies (local testing only)",
+      "phoneProxyConfirm": "I connected this proxy on my phone and opened TikTok through it",
+      "phoneProxyHint": "Set the same proxy in the phone's Wi-Fi or proxy settings, then open the TikTok app and make sure you are logged in. TikTok then already knows this address, so the QR login is not held for an identity check.",
+      "phoneProxyFirst": "Confirm first that the phone uses this proxy and is logged in to TikTok."
+    },
+    "proxy": {
+      "title": "Proxy pentru acest cont TikTok",
+      "description": "Everything this channel does on TikTok goes through a proxy: receiving and sending messages, photos and login checks. Use proxies in your country. List spares too: when the proxy in use stops working, the channel moves to the next working one.",
+      "column": "Proxy",
+      "edit": "Proxy",
+      "missing": "No proxy",
+      "spares": "+{count} spare",
+      "none": "No proxy saved: this channel goes out through the server's address. Add proxies below.",
+      "savedList": "Proxy-uri salvate:",
+      "inUse": "În uz",
+      "listLabel": "Adrese proxy (câte una pe linie)",
+      "listPlaceholder": "http://user:password@IP:port\nhttp://user:password@IP:port",
+      "listHint": "În ordinea preferinței: se folosește primul care funcționează, celelalte sunt de rezervă. Până la 10.",
+      "tooMany": "Până la {max} proxy-uri.",
+      "test": "Testează",
+      "lineOk": "Linia {line}: TikTok poate fi accesat ({ms} ms).",
+      "lineFailed": "Linia {line}: {reason}",
+      "reasons": {
+        "invalidUrl": "Adresă de proxy invalidă. Folosește http://utilizator:parolă@IP:port.",
+        "blocked": "Această adresă este privată sau internă și nu poate fi folosită.",
+        "unreachable": "Nu răspunde nimic la această adresă. Verifică IP-ul și portul.",
+        "authFailed": "Nume de utilizator sau parolă greșite.",
+        "rejected": "Proxy-ul a refuzat conectarea la TikTok.",
+        "tiktokUnreachable": "Proxy-ul nu a putut ajunge la TikTok.",
+        "timeout": "Proxy-ul nu a răspuns la timp."
+      },
+      "testFirst": "Testați proxy-urile înainte de salvare: cel puțin unul trebuie să funcționeze.",
+      "save": "Salvează",
+      "saved": "Proxies saved",
+      "needsRescan": "TikTok a deconectat contul după schimbarea adresei. Scanează din nou codul QR.",
+      "singleLabel": "Proxy address",
+      "singlePlaceholder": "http://user:password@IP:port",
+      "singleHint": "One proxy in your country. Everything this account does on TikTok goes through it.",
+      "singleOk": "TikTok can be reached through this proxy ({ms} ms)."
+    },
+    "historySync": {
+      "open": "Mesaje vechi",
+      "title": "Sincronizează mesajele vechi",
+      "description": "Importă în inbox conversațiile TikTok 1:1 ale acestui cont, cu contactele și orele originale.",
+      "noteWindow": "Merge înapoi până la 90 de zile, cel mult cele mai recente 500 de conversații. Conversațiile de grup sunt omise.",
+      "noteNoAutomation": "Mesajele vechi nu pornesc niciodată fluxuri, reguli de cuvinte cheie, răspunsuri AI sau notificări, iar mesajele aflate deja în inbox nu sunt duplicate.",
+      "noteListener": "Pornește în mai puțin de un minut cât timp contul este conectat și face pauze între apelurile către TikTok ca să nu fie semnalat contul, așa că multe conversații pot dura. Poți închide această fereastră.",
+      "aiReads": "Permite AI-ului să citească mesajele vechi",
+      "start": "Pornește sincronizarea",
+      "startAgain": "Sincronizează din nou",
+      "stop": "Oprește sincronizarea",
+      "close": "Închide",
+      "started": "Sincronizarea mesajelor vechi a pornit",
+      "stopped": "Sincronizarea mesajelor vechi a fost oprită",
+      "progress": "{done} din {total} conversații",
+      "counts": "{contacts} contacte și {messages} mesaje importate",
+      "sessionExpired": "TikTok nu mai acceptă autentificarea acestui cont. Scanează din nou codul QR, apoi sincronizează din nou.",
+      "status": {
+        "waiting": "Se așteaptă conectarea contului",
+        "listing": "Se citește lista de conversații",
+        "running": "Se importă mesajele",
+        "succeeded": "Gata",
+        "partial": "Gata, unele conversații au eșuat",
+        "failed": "Eșuat"
+      }
+    }
+  },
   "telegram": {
     "description": "Această integrare îți permite să creezi boți Telegram.",
     "title": "Telegram"
@@ -6585,7 +7477,109 @@
     "title": "Meniuri persistente utilizator"
   },
   "webhooks": {
-    "title": "Webhook-uri"
+    "title": "Webhook-uri",
+    "list": {
+      "inboxes": "Inbox-uri",
+      "allInboxes": "Toate inbox-urile (automat)",
+      "inboxCount": "{count, plural, one {# inbox} other {# de inbox-uri}}"
+    },
+    "messages": {
+      "title": "Mesaje",
+      "group": "Conversații",
+      "events": {
+        "label": "Evenimente",
+        "placeholder": "Selectează evenimente",
+        "required": "Selectează cel puțin un eveniment.",
+        "received": "Mesaj primit",
+        "sent": "Mesaj trimis",
+        "read": "Mesaj citit",
+        "failed": "Mesaj eșuat"
+      },
+      "inboxes": {
+        "label": "Inbox-uri",
+        "all": "Toate inbox-urile",
+        "allHint": "Include inbox-urile pe care le conectezi mai târziu.",
+        "selected": "Doar inbox-urile selectate",
+        "selectedHint": "Inbox-urile pe care le conectezi mai târziu nu sunt incluse.",
+        "placeholder": "Selectează inbox-uri",
+        "required": "Selectează cel puțin un inbox.",
+        "removed": "Inbox eliminat"
+      },
+      "summary": {
+        "all": "Trimite {events} din toate inbox-urile, inclusiv din cele pe care le conectezi mai târziu.",
+        "selected": "{count, plural, one {Trimite {events} dintr-un inbox selectat.} other {Trimite {events} din # de inbox-uri selectate.}}"
+      },
+      "receipts": {
+        "read": {
+          "some": "Evenimentele de citire sunt trimise doar pentru canalele care raportează citirile: {channels}.",
+          "none": "Niciun canal din aceste inbox-uri nu raportează citirile, deci nu se vor trimite evenimente de citire."
+        },
+        "failed": {
+          "some": "Eșecurile pe care un canal le raportează după trimitere provin de la: {channels}. Trimiterile refuzate imediat sunt raportate pentru fiecare inbox.",
+          "none": "Trimiterile refuzate imediat sunt raportate. Niciunul dintre aceste canale nu raportează eșecuri ulterior."
+        }
+      }
+    },
+    "security": {
+      "title": "Secret de semnare",
+      "description": "Fiecare livrare este semnată cu acest secret, astfel încât serverul tău să poată verifica faptul că provine cu adevărat de la noi.",
+      "reveal": "Afișează secretul",
+      "hide": "Ascunde secretul",
+      "rotate": "Rotește secretul",
+      "rotateTitle": "Rotești secretul de semnare?",
+      "rotateBody": "Un secret nou este creat acum. Secretul curent continuă să funcționeze 24 de ore, așa că ai timp să îți actualizezi serverul. După aceea, livrările sunt semnate doar cu secretul nou.",
+      "rotateConfirm": "Rotește secretul",
+      "rotated": "Secret de semnare nou creat. Cel anterior funcționează 24 de ore.",
+      "rotateFailed": "Secretul de semnare nu a putut fi rotit.",
+      "rotateGraceActive": "Secretul de semnare anterior este încă valid, deci nu poate fi rotit din nou încă. Îl poți roti din nou după {date}.",
+      "revealFailed": "Secretul de semnare nu a putut fi încărcat.",
+      "helpLabel": "Despre secretul de semnare",
+      "help": "<h>Pentru ce este secretul de semnare?</h><p>Permite serverului tău să confirme că o solicitare provine cu adevărat de la noi și nu a fost falsificată sau modificată.</p><h>Cum verifici o solicitare</h><ol><li>Citește antetele <code>webhook-id</code>, <code>webhook-timestamp</code> și <code>webhook-signature</code>.</li><li>Calculează HMAC-SHA256 pentru <code>webhook-id.webhook-timestamp.body</code> cu acest secret (elimină <code>whsec_</code>, apoi decodează-l din base64) și codifică rezultatul în base64.</li><li>Antetul <code>webhook-signature</code> arată astfel: <code>v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=</code>. <code>v1</code> este versiunea semnăturii, iar partea de după virgulă este semnătura. Dacă este egală cu rezultatul tău de la pasul 2, solicitarea este autentică; în caz contrar, ignor-o. Cât timp un secret este rotit, antetul conține două semnături separate printr-un spațiu: este suficientă o singură potrivire.</li></ol>",
+      "adminOnly": "Doar administratorii spațiului de lucru pot vedea sau roti secretul de semnare."
+    },
+    "status": {
+      "disabledTitle": "Livrările sunt dezactivate",
+      "disabledBody": "Endpointul tău a răspuns cu HTTP 410 (Gone), așa că livrările au fost dezactivate. Evenimentele sunt în continuare înregistrate. Corectează sau înlocuiește URL-ul, apoi reia.",
+      "pausedTitle": "Livrările sunt în pauză",
+      "pausedBody": "Endpointul tău a eșuat repetat, așa că livrările sunt în pauză până la {time}. Evenimentele continuă să fie înregistrate și sunt trimise când livrările se reiau.",
+      "resumed": "Livrările au fost reluate.",
+      "resumeFailed": "Livrările nu au putut fi reluate."
+    },
+    "history": {
+      "filterStatus": "Filtrează după stare",
+      "filterEvent": "Filtrează după eveniment",
+      "allStatuses": "Toate stările",
+      "allEvents": "Toate evenimentele",
+      "retention": "Se afișează ultimele 3 zile.",
+      "adminOnlyHint": "Doar administratorii spațiului de lucru pot vedea ce a fost trimis și îl pot retrimite.",
+      "empty": "Încă nu există livrări.",
+      "emptyHint": "Livrările apar aici de îndată ce un eveniment de mesaj se potrivește cu acest webhook.",
+      "error": "Livrările nu au putut fi încărcate.",
+      "attempts": "{count, plural, one {# încercare} other {# de încercări}}",
+      "lastError": "Ultima eroare",
+      "responseStatus": "Endpointul tău a răspuns cu HTTP {status}.",
+      "payload": "Ce a fost trimis",
+      "payloadError": "Nu s-a putut încărca ce a fost trimis.",
+      "resent": "Livrare pusă în coadă pentru retrimitere.",
+      "resendFailed": "Livrarea nu a putut fi retrimisă. Webhookul poate fi dezactivat sau o copie așteaptă deja.",
+      "status": {
+        "pending": "În așteptare",
+        "processing": "Se trimite",
+        "succeeded": "Livrat",
+        "failed": "Eșuat",
+        "skipped": "Omis"
+      },
+      "title": "Istoricul livrărilor",
+      "description": "Ce a fost trimis către acest webhook în ultimele 3 zile.",
+      "back": "Înapoi la webhook",
+      "resendErrors": {
+        "webhookDeliveryInProgress": "Această livrare este încă în curs de trimitere. Așteaptă să se termine, apoi retrimite-o.",
+        "webhookUnavailable": "Acest webhook este dezactivat sau a fost șters. Activează-l sau reia-l, apoi trimite din nou.",
+        "webhookDeliveryAlreadyQueued": "O copie a acestei livrări așteaptă deja să fie trimisă.",
+        "notFound": "Această livrare nu mai este disponibilă. Livrările sunt păstrate 3 zile."
+      }
+    },
+    "editorDescription": "Alege ce evenimente sunt trimise și unde. Fiecare livrare este semnată."
   },
   "reflinks": {
     "title": "Linkuri de intrare",
@@ -7287,7 +8281,8 @@
     "deepseek": "DeepSeek",
     "muse": "Muse",
     "openrouter": "OpenRouter",
-    "openaiCompatible": "Compatibil cu OpenAI"
+    "openaiCompatible": "Compatibil cu OpenAI",
+    "aiPlatform": "AI Platform"
   },
   "smtp": {
     "setting": {
@@ -7595,7 +8590,7 @@
   },
   "contactAdReferrals": {
     "title": "Istoric reclame",
-    "empty": "Nu a fost înregistrat încă niciun clic pe reclame pentru acest contact."
+    "empty": "Acest contact nu a dat încă clic pe nicio reclamă."
   },
   "contactTouchpoints": {
     "title": "Înscris prin",
@@ -7625,10 +8620,10 @@
   },
   "adsReferralStats": {
     "title": "Contacte după reclamă",
-    "description": "Contactele la care a ajuns fiecare reclamă și conversiile atribuite clicurilor sale. Clicurile se numără de la începutul urmăririi.",
+    "description": "Contacte și conversii atribuite fiecărei reclame, de la începutul urmăririi.",
     "ad": "Reclamă",
     "contacts": "Contacte",
-    "firstTouch": "Prima atingere",
+    "firstTouch": "Primul clic",
     "leads": "Lead-uri",
     "purchases": "Achiziții",
     "revenue": "Venituri",
@@ -8297,9 +9292,12 @@
     "portalPaymentProcessor": "Procesator de plăți",
     "portalPlans": "Planuri",
     "portalBilling": "Configurare facturare",
+    "portalCustomers": "Clienți",
+    "portalUnappliedPayments": "Plăți neaplicate",
     "portalTopUpPacks": "Pachete de reîncărcare",
     "portalPricingPage": "Prețuri",
     "portalSmtp": "Setări SMTP",
+    "portalResellerApi": "API pentru reselleri",
     "portalUsage": "Utilizare",
     "portalUsers": "Sub-conturi",
     "portalWorkspaces": "Spații de lucru",
@@ -8676,7 +9674,11 @@
       "ownerEmail": "Owner email",
       "memberEmails": "Member emails",
       "membersHint": "Fiecare membru primește permisiunile selectate mai jos. E-mailurile noi primesc prin e-mail o parolă temporară.",
-      "createdSummary": "Spațiu de lucru creat pentru {ownerEmail} — {memberCount} membri adăugați, {newAccountCount} conturi noi au primit prin e-mail o parolă temporară."
+      "createdSummary": "Spațiu de lucru creat pentru {ownerEmail} — {memberCount} membri adăugați, {newAccountCount} conturi noi au primit prin e-mail o parolă temporară.",
+      "deleteDescription": "Toate contactele, setările și datele acestui spațiu de lucru vor fi șterse definitiv la aproximativ 24 de ore după confirmare. Poți anula până când începe ștergerea. Locul pentru spațiu de lucru din planul proprietarului revine abia după finalizarea ștergerii, după aproximativ 24 de ore.",
+      "ownerDeletionPending": "Proprietarul acestui spațiu de lucru a cerut ștergerea contului său, așa că ștergerea spațiului nu poate fi anulată separat.",
+      "deletionRequestFailed": "Solicitarea nu a putut fi finalizată. Încercați din nou.",
+      "deleteConfirmHint": "Tastați <code>{name}</code> pentru confirmare."
     },
     "admins": {
       "title": "Platform administrators",
@@ -8898,7 +9900,8 @@
     "description": "Bifează o funcție pentru a o ascunde din spațiile de lucru ale acestui tenant.",
     "hint": "Lasă toate funcțiile nebifate pentru a le afișa pe toate.",
     "hiddenByPlatform": "Ascunsă de administratorul platformei — nu poți reactiva această funcție.",
-    "metaAds": "Meta Ads"
+    "metaAds": "Meta Ads",
+    "tiktokAds": "TikTok Ads"
   },
   "platformDefaultTemplate": {
     "title": "Șablon implicit",
@@ -10396,7 +11399,8 @@
       "connectLinks": "Gestionează linkurile de conectare",
       "rename": "Redenumește spații",
       "delete": "Șterge spații",
-      "workspaceData": "Accesează datele spațiului (inbox, contacte, fluxuri…)"
+      "workspaceData": "Accesează datele spațiului (inbox, contacte, fluxuri…)",
+      "aiCreditUsage": "Read personal AI credit balance and usage"
     }
   },
   "connectLinkDialog": {
@@ -10442,7 +11446,12 @@
     "errorDuplicated": "Acest cont este deja conectat la spațiul de lucru.",
     "errorUnavailable": "Acest link nu mai poate fi folosit. Cereți persoanei care vi l-a trimis unul nou.",
     "errorProviderRejected": "Furnizorul nu a acceptat acest cont. Încercați alt cont sau cereți un link nou.",
-    "errorInternal": "Ceva nu a funcționat de partea noastră. Încercați din nou într-un moment."
+    "errorInternal": "Ceva nu a funcționat de partea noastră. Încercați din nou într-un moment.",
+    "autoConnectDescription": "Se conectează contul tău. Pagina se va actualiza automat.",
+    "noSelectableTarget": "Niciunul dintre aceste conturi nu poate fi conectat cu acest link.",
+    "targetConnectedHere": "Deja conectat la acest spațiu de lucru",
+    "targetConnectedElsewhere": "Deja asociat cu alt spațiu de lucru",
+    "targetUnavailable": "Acest cont nu poate fi conectat"
   },
   "connectSessionPage": {
     "metadataTitle": "Connecting…",
@@ -10954,11 +11963,11 @@
       "cleared": "Codul de test a fost șters. Evenimentele viitoare vor fi trimise fără el.",
       "send": "Trimite eveniment de test",
       "sent": "Eveniment de test trimis. Apare în Test events din Events Manager în cel mult un minut.",
-      "sendHint": "Trimite un Purchase exemplu (100 USD) către un ID de mesagerie introdus de tine. Nu se folosește niciun contact salvat.",
+      "sendHint": "Trimite un eveniment exemplu ViewContent către un id de mesagerie pe care îl introduci. Nu se folosește niciun contact salvat.",
       "activeNotice": "Modul de testare este activ. Meta folosește în continuare aceste evenimente. Dezactivează-l după testare.",
       "openTestEvents": "Deschide Test events",
       "dialogTitle": "Trimite eveniment de test",
-      "dialogDescription": "Trimite un exemplu de achiziție (100 USD) către Meta. Apare în Evenimente de test, iar Meta îl poate folosi.",
+      "dialogDescription": "Trimite un eveniment exemplu ViewContent către Meta. Apare în Evenimente de test, iar Meta îl numără în rapoarte.",
       "messagingIdLabel": {
         "messenger": "ID contact (page_scoped_user_id)",
         "instagram": "ID contact (ig_sid)",
@@ -10997,7 +12006,7 @@
       "orderIdLabel": "ID comandă (Order ID)",
       "identifierLabel": "E-mail sau telefon",
       "currencyLabel": "Monedă",
-      "testMode": "Modul de testare este activ: evenimentele ajung în Events Manager → Evenimente de test, nu la reclamele tale.",
+      "testMode": "Modul de testare este activ: evenimentele apar și în Events Manager → Evenimente de test. Meta le numără în continuare în rapoarte și reclame.",
       "noPermission": "Cere unui administrator al spațiului de lucru permisiunea Conversii pentru a trimite semnale.",
       "loadFailed": "Starea Conversions API nu a putut fi încărcată.",
       "sendFailed": "Semnalul nu a putut fi trimis. Încearcă din nou.",
@@ -11706,7 +12715,7 @@
       "dailyBudget": {
         "label": "Buget zilnic",
         "placeholder": "de ex. 2000",
-        "description": "Introdu suma în cea mai mică unitate monetară a contului tău publicitar (de ex. cenți pentru USD)."
+        "description": "În cea mai mică unitate a monedei: dong pentru VND (50000 = 50.000 ₫), cenți pentru USD (1000 = 10 USD)."
       },
       "countries": {
         "label": "Țări"
@@ -11837,6 +12846,44 @@
       "refresh": "Reîmprospătează",
       "whatsappPageRequiredNote": "Reclamele Click-to-WhatsApp necesită în continuare o Pagină Facebook conectată (o cerință Meta) — o vei alege la crearea unei reclame.",
       "emptyDashboardNote": "Reclamele create aici apar automat în prezentarea generală a reclamelor și în statistici."
+    },
+    "partnership": {
+      "cta": "Reclamă în parteneriat",
+      "title": "Reclamă în parteneriat",
+      "description": "Alege o postare a unui creator care îți etichetează brandul pentru a o difuza ca reclamă. Reclama este creată dezactivată și rulează doar când o activezi.",
+      "postsLabel": "Postările creatorilor",
+      "emptyTitle": "Nicio postare încă",
+      "emptyHint": "Postările apar aici când un creator îți etichetează contul de Instagram ca partener plătit sau te invită să colaborezi și permite reclame pe postare.",
+      "viewPost": "Vezi postarea",
+      "ready": "Pregătită pentru reclame",
+      "notReady": "Indisponibilă pentru reclame",
+      "reasons": {
+        "pending": "Creatorul nu a aprobat încă reclamele pentru această postare.",
+        "revoked": "Creatorul a retras permisiunea pentru reclame la această postare.",
+        "other": "Meta nu permite încă reclame cu această postare.",
+        "copyrightedMusic": "Această postare conține muzică protejată de drepturi de autor, deci nu poate fi folosită ca reclamă."
+      },
+      "loadMore": "Încarcă mai multe",
+      "loadFailed": "Postările creatorilor nu au putut fi încărcate.",
+      "businessMissing": "Acest cont publicitar nu este într-un Meta Business Manager, deci nu poate difuza reclame în parteneriat. Alege alt cont publicitar.",
+      "postRequired": "Alege mai întâi o postare.",
+      "validation": {
+        "adAccountRequired": "Alege un cont de reclame.",
+        "nameRequired": "Introdu un nume pentru reclamă.",
+        "nameTooLong": "Folosește cel mult 120 de caractere.",
+        "budgetRequired": "Introdu un buget mai mare de 0.",
+        "countriesRequired": "Alege cel puțin o țară.",
+        "budgetDecimals": "Prea multe zecimale pentru {currency}."
+      },
+      "createDraft": "Creează reclama",
+      "created": "Reclama în parteneriat a fost creată. Este dezactivată și rulează doar când o activezi.",
+      "lookup": {
+        "placeholder": "Link postare sau cod reclamă",
+        "find": "Caută",
+        "invalid": "Introdu linkul unei postări Instagram sau un cod de reclamă.",
+        "notFound": "Nu am găsit postarea. Verifică linkul sau codul și dacă creatorul permite reclame pe ea."
+      },
+      "defaultName": "Parteneriat @{creator} {date}"
     },
     "insights": {
       "title": "Performanță",
@@ -14649,6 +15696,13 @@
     "previewLabel": "Previzualizare culoare temă",
     "previewPlaceholder": "Numele etichetei"
   },
+  "tagPosition": {
+    "column": "Nr.",
+    "label": "Ordine de afișare",
+    "placeholder": "Nesetat",
+    "hint": "Etichetele cu număr apar primele, în această ordine. Lăsați gol pentru a afișa eticheta după ele (cele colorate primele).",
+    "invalid": "Introduceți un număr întreg de la 1 la {max} sau lăsați gol."
+  },
   "composerTags": {
     "title": "Etichete",
     "searchLabel": "Caută etichete",
@@ -15822,8 +16876,7 @@
       "failed": "{kind, select, video {Acest videoclip nu poate fi citit} other {Această imagine nu poate fi citită}}",
       "retry": "Încearcă din nou",
       "uploadAnother": "{kind, select, video {Încarcă alt videoclip} other {Încarcă altă imagine}}",
-      "publishWait": "{kind, select, video {Așteaptă finalizarea optimizării videoclipului} other {Așteaptă finalizarea optimizării imaginii}}",
-      "scheduleHint": "{kind, select, video {Postarea va fi publicată după optimizarea videoclipului} other {Postarea va fi publicată după optimizarea imaginii}}"
+      "originalHint": "{kind, select, video {Se optimizează încă: dacă nu e gata la publicare, se publică videoclipul original} other {Se optimizează încă: dacă nu e gata la publicare, se publică imaginea originală}}"
     },
     "changedElsewhere": {
       "title": "Postarea a fost modificată în altă parte",
@@ -15849,7 +16902,10 @@
     "removedOn": "Eliminat {time}",
     "dueOn": "Programat {time}",
     "viewOnNetwork": "Vezi pe {network}",
-    "settingsTitle": "Setările postării"
+    "settingsTitle": "Setările postării",
+    "backToSharedTitle": "Folosești din nou conținutul comun?",
+    "backToSharedBody": "Textul și fișierele proprii ale acestui canal sunt șterse și va publica conținutul comun. Dacă reactivezi personalizarea, pornește de la conținutul comun.",
+    "backToSharedConfirm": "Folosește conținutul comun"
   },
   "postCommentVariables": {
     "group": "Comentariu la postare",
@@ -16970,6 +18026,14 @@
       "notFound": "Această postare nu este încă în lista ta de postări.",
       "error": "Postarea nu a putut fi căutată."
     },
+    "inboxShortcut": {
+      "label": "Filtrează conversațiile din această căsuță",
+      "alreadyApplied": "Se filtrează deja după această căsuță.",
+      "limitReached": "Filtrul de căsuțe este plin ({max} căsuțe).",
+      "confirmTitle": "Adaugi această căsuță în filtru?",
+      "confirmDescription": "Filtrul de căsuțe are deja alte căsuțe ({count}). {name} va fi adăugată, iar căsuțele deja alese rămân în filtru.",
+      "confirm": "Adaugă în filtru"
+    },
     "empty": "Nicio conversație",
     "invalid": "Aceste filtre nu pot fi aplicate.",
     "invalidFilter": "Filtrul \"{filter}\" face referire la ceva ce nu mai există.",
@@ -17262,7 +18326,7 @@
       },
       "step1": {
         "title": "Despre ce vrei să postezi?",
-        "description": "Alege o idee. AI sugerează pe baza paginii, a postărilor anterioare, a produselor și a întrebărilor clienților.",
+        "description": "Alege o idee. AI sugerează pe baza paginii, a postărilor anterioare și a întrebărilor clienților.",
         "more": "Vezi alte idei",
         "haveOwn": "Ai deja ceva?",
         "ownIdea": "Ideea mea",
@@ -17295,7 +18359,10 @@
         "doneEditing": "Gata",
         "replaceTitle": "Folosești alt început?",
         "replaceDescription": "Postarea se rescrie pornind de la acest început, iar modificările tale se pierd.",
-        "replaceConfirm": "Rescrie"
+        "replaceConfirm": "Rescrie",
+        "askLabel": "Cere AI să modifice postarea",
+        "askPlaceholder": "De exemplu: fă-o mai lungă, adaugă programul",
+        "ask": "Întreabă AI"
       },
       "step3": {
         "title": "Alege imaginea",
@@ -17476,7 +18543,6 @@
       "voice": "Voce off",
       "voiceHint": "Citește fiecare propoziție cu voce tare",
       "noVoiceAi": "Nu este conectată nicio IA vocală, deci videoclipul nu are sunet. Conectează OpenAI sau ElevenLabs pentru a adăuga o voce.",
-      "unavailable": "Pe acest server nu se pot crea încă videoclipuri. Încarcă propriul videoclip.",
       "render": "Montează videoclipul",
       "drawsMissing": "IA desenează o imagine pentru fiecare scenă care nu are una.",
       "dialogTitle": "Creează un videoclip din această postare",
@@ -17726,7 +18792,6 @@
       "topicLabel": "Despre ce să scrie",
       "topicPlaceholder": "De exemplu: sfaturi pentru prepararea cafelei acasă",
       "topicIdeas": {
-        "product": "Prezintă un produs",
         "questions": "Răspunde la o întrebare frecventă a clienților",
         "behindScenes": "Din culise"
       },
@@ -17743,7 +18808,7 @@
       "datesCount": "{count} din {max} date alese",
       "datesRemove": "Elimină {date}",
       "imageTitle": "Imagine pentru fiecare postare",
-      "imageNote": "O fotografie a produsului, dacă există, altfel AI-ul desenează una.",
+      "imageNote": "AI desenează o imagine pentru fiecare postare.",
       "leadNote": "AI-ul termină de scris cu 1 zi înainte de ora publicării și te anunță. Dacă nu ai aprobat până atunci, postarea nu se publică.",
       "cost": "Aproximativ {count} apeluri de scriere AI și până la {count} imagini desenate de AI pe lună, taxate în contul tău AI.",
       "costTotal": "Aproximativ {count} apeluri de scriere AI și până la {count} imagini desenate de AI în total, taxate în contul tău AI.",
@@ -17851,6 +18916,388 @@
       "hint": "AI scrie postarea, slide-urile și videoclipul în această limbă."
     }
   },
+  "aiPlatform": {
+    "callBilling": "Fiecare apel AI reușit poate consuma credite. O acțiune poate iniția mai multe apeluri.",
+    "feedBilling": "Fluxurile programate cu AI pentru postări pot consuma credite pe articol și rețea, inclusiv pentru ciornele de test.",
+    "imageCount": "Imagini de generat: {count}",
+    "speechEstimate": "Narațiune pentru {count} scene: circa {price} credite. Scenele finalizate se taxează chiar dacă apare o eroare ulterior.",
+    "voiceCreditsExhausted": "Videoclipul nu are sunet deoarece s-au epuizat creditele AI.",
+    "title": "AI Platform",
+    "description": "Cheile AI, modelele și prețurile de cost folosite de spațiile de lucru ChatbotX prin AI Platform, plus adaosul.",
+    "resellerDescription": "Cheile AI, modelele și prețurile de cost folosite de spațiile de lucru ale clienților tăi prin AI Platform, plus adaosul tău.",
+    "tabs": {
+      "providers": "Furnizori și prețuri",
+      "transactions": "Tranzacții"
+    },
+    "transactions": {
+      "history": "Istoric zilnic",
+      "settled": "Decontată",
+      "paid": "Cu plată",
+      "feature": "Funcție",
+      "id": "ID tranzacție",
+      "viewSummary": "Vezi rezumatul",
+      "cost": "Cost estimat (USD)",
+      "unknownCost": "Apeluri cu cost necunoscut: {count}",
+      "notFound": "Tranzacția nu a fost găsită.",
+      "failure": "Motivul eșecului",
+      "keyOwner": "Proprietarul cheii",
+      "responseModel": "Modelul răspunsului",
+      "providerOutcome": "Rezultatul furnizorului",
+      "businessOutcome": "Rezultatul operațiunii",
+      "finish": "Motivul încheierii",
+      "audio": "Audio (ms)",
+      "cacheRead": "Tokenuri citite din cache",
+      "cacheWrite": "Tokenuri scrise în cache",
+      "runId": "ID execuție",
+      "step": "Indicele pasului",
+      "attempt": "Încercare",
+      "jobId": "ID sarcină",
+      "conversationId": "ID conversație",
+      "outcomes": {
+        "interrupted": "Întrerupt",
+        "filtered": "Conținut filtrat",
+        "empty": "Răspuns gol",
+        "operationFailed": "Operațiune eșuată",
+        "sendFailed": "Livrare eșuată",
+        "notStored": "Rezultat nesalvat",
+        "invalidVector": "Dimensiuni invalide ale vectorului",
+        "settlementFailed": "Decontare eșuată",
+        "missingUsage": "Lipsesc datele de utilizare",
+        "numericOverflow": "Suma depășește limita de stocare",
+        "evidenceUnavailable": "Lipsesc dovezile pentru facturare",
+        "job": "Sarcină în fundal",
+        "timeout": "Timp expirat",
+        "stored": "Rezultat salvat"
+      },
+      "requestId": "ID cerere furnizor"
+    },
+    "markup": {
+      "title": "Adaos",
+      "description": "Se adaugă la prețul de cost al fiecărui model. 1 credit = 0,001 $.",
+      "label": "Adaos (%)",
+      "invalid": "Introdu un procent între 0 și 1000, cu cel mult 2 zecimale.",
+      "example": "Un client folosește <strong>{cost}</strong> preț de cost → debitat <strong>{charged}</strong> = <strong>{credits} credite</strong>",
+      "appliesNext": "Salvarea se aplică următorului apel AI. Utilizarea anterioară nu este recalculată.",
+      "current": "Curent: {percent}",
+      "margin": "Marjă brută: <strong>{margin}</strong> la fiecare {cost}"
+    },
+    "provider": {
+      "active": "Activ",
+      "keySaved": "Cheie salvată",
+      "noKey": "Nicio cheie",
+      "setKey": "Setează cheia",
+      "replaceKey": "Înlocuiește cheia",
+      "removeKey": "Elimină cheia",
+      "setActive": "Folosește acest furnizor",
+      "activated": "{provider} este acum furnizorul activ.",
+      "activeHint": "Spațiile de lucru pe AI Platform folosesc acest furnizor.",
+      "keyHidden": "O cheie salvată este stocată criptat și nu este afișată niciodată.",
+      "keyDialogTitle": "Cheie API {provider}",
+      "listTitle": "Furnizori",
+      "statusActive": "Activ",
+      "statusHasKey": "Cheie salvată",
+      "statusEmpty": "Fără cheie",
+      "updatedOn": "Salvat ultima dată {date}",
+      "keyAndModels": "Cheie salvată · {enabled}/{total} modele active",
+      "noKeyNoticeTitle": "{provider} nu are încă o cheie",
+      "noKeyNotice": "Puteți alege deja modele și seta prețuri; se salvează. Acest furnizor nu funcționează până nu adăugați cheia API.",
+      "removeKeyTitle": "Elimini cheia activă pentru {provider}?",
+      "removeKeyDescription": "Se dezactivează {provider}. Spațiile afectate pierd accesul la AI Platform până când activezi un furnizor. Modelele, prețurile și opțiunile implicite se păstrează."
+    },
+    "models": {
+      "model": "Model",
+      "enabled": "Activ",
+      "credits": "Preț de vânzare (credite)",
+      "inputPer1M": "Intrare / 1M",
+      "outputPer1M": "Ieșire / 1M",
+      "perCall": "Per apel",
+      "save": "Salvează modelele",
+      "saveFailed": "Modelele nu au putut fi salvate.",
+      "invalidPrice": "Introdu prețuri USD valide (cel mult 6 zecimale) pentru {model}.",
+      "creditToken": "{input} intrare / {output} ieșire per 1M tokeni",
+      "creditEmbedding": "{input} per 1M tokeni",
+      "creditPerCall": "{perCall} per apel",
+      "typeImage": "Imagine",
+      "filterAll": "Toate",
+      "filterLabel": "Tip de model",
+      "onlyEnabled": "Doar modelele activate",
+      "emptyFilter": "Niciun model nu corespunde filtrului.",
+      "issuesTitle": "Necesită atenție",
+      "noChatModel": "Acest furnizor este activ, dar nu are niciun model de chat activat: agenții și pașii AI vor eșua.",
+      "unsavedChanges": "{count, plural, one {# modificare nesalvată} other {# modificări nesalvate}}",
+      "noChanges": "Nicio modificare nesalvată",
+      "typeStt": "STT",
+      "typeTts": "TTS",
+      "groups": {
+        "chat": "Chat",
+        "embedding": "Embedding",
+        "image": "Imagini",
+        "speech": "Voce"
+      },
+      "groupWithUnit": "{group} · {unit}",
+      "unitPer1M": "USD / 1M tokenuri",
+      "billingUnit": "Unitate de facturare",
+      "unitPerMinute": "USD / min",
+      "unitPerCall": "USD / apel",
+      "searchPlaceholder": "Caută modele, ex. gpt-5",
+      "costIn": "Intrare",
+      "costOut": "Ieșire",
+      "exampleCall": "Apel → Credite",
+      "exampleCallHint": "{input} tokenuri intrare + {output} ieșire",
+      "defaultColumn": "Implicit pentru",
+      "off": "Dezactivat",
+      "notPriced": "Încă nu se poate calcula",
+      "unusable": "Inutilizabil",
+      "exampleCredits": "{credits} credite",
+      "enterPrice": "introduceți prețul",
+      "discard": "Renunță la modificări",
+      "saveBarErrors": "{count, plural, one {# eroare} other {# erori}}: {model} este activat fără preț de cost",
+      "setDefault": "Setează {model} ca model implicit pentru {capability}",
+      "optionalPrice": "opțional",
+      "providerCost": "Preț · Furnizor (USD)",
+      "providerCostHint": "Tarife înainte de adaos pe milion de tokeni, apel sau minut.",
+      "versionOrder": "Primul model activ pe funcție este implicit. Schimbă ordinea cu săgețile.",
+      "sellInput": "Preț · Intrare",
+      "sellOutput": "Preț · Ieșire",
+      "exampleInputUsd": "Intrare · {tokens} tokens · {price}",
+      "exampleOutputUsd": "Ieșire · {tokens} tokens · {price}",
+      "exampleTotalUsd": "Σ {price}",
+      "remove": "Elimină",
+      "removeModel": "Elimină {model}?",
+      "restoreModel": "Restabilește {model}",
+      "removeHint": "Salvarea elimină modelul și prețul. Îl poți adăuga din nou.",
+      "editName": "Nume · {model}",
+      "editKey": "Cheie · {model}",
+      "invalidIdentity": "Introdu un nume și o cheie valide. Caractere permise · A–Z a–z 0–9 . - _ : /",
+      "embeddingKeyFixed": "Cheia de embedding este fixă pentru a păstra indexul.",
+      "retirementDate": "Retragere · {date}",
+      "saveFirst": "Salvează sau anulează modificările înainte de adăugare.",
+      "emptyTitle": "Niciun model",
+      "emptyHint": "Alege o sugestie sau adaugă manual.",
+      "moveUp": "↑ {model}",
+      "moveDown": "↓ {model}",
+      "suggest": "Sugestii",
+      "suggestTitle": "Sugestii",
+      "suggestDescription": "Modelele se adaugă dezactivate în această ordine. Setările implicite sugerate se aplică la prima activare.",
+      "suggestNone": "Toate sugestiile sunt adăugate.",
+      "suggestUse": "Funcții",
+      "suggestAdded": "Adăugat",
+      "suggestDefaultFor": "Implicit · {capabilities}",
+      "suggestAdd": "{count, plural, =0 {Adaugă} one {Adaugă (#)} other {Adaugă (#)}}",
+      "suggestFailed": "Adăugarea a eșuat.",
+      "addModel": "Adaugă · Model",
+      "addTitle": "Adaugă · Model",
+      "addDescription": "Alege o sugestie sau adaugă manual. Adaugă modele de embedding doar din sugestii.",
+      "addId": "Model ID",
+      "addIdHint": "ID permanent pentru fluxuri, utilizare și prețuri.",
+      "addName": "Nume",
+      "addKey": "Cheie · Furnizor",
+      "addKeyHint": "Nume editabil transmis către API.",
+      "addCapabilities": "Funcții",
+      "addSubmit": "Adaugă · Model",
+      "addFailed": "Adăugarea a eșuat.",
+      "reload": "Renunță și reîncarcă"
+    },
+    "capabilities": {
+      "chat": "Chat",
+      "imageInput": "Intrare imagine",
+      "fileInput": "Intrare fișier",
+      "imageGenerate": "Generare imagini",
+      "imageEdit": "Editare imagini",
+      "speechToText": "Vorbire în text",
+      "textToSpeech": "Text în vorbire",
+      "embedding": "Embedding"
+    },
+    "credits": {
+      "title": "Credite AI",
+      "limit": "Limită",
+      "used": "Folosite",
+      "remaining": "Rămase"
+    },
+    "workspace": {
+      "enableLabel": "Folosește AI Platform",
+      "enableDescription": "Rulează agenți AI și pași AI cu AI-ul platformei, plătit cu credite AI. Nu ai nevoie de propria cheie API.",
+      "provider": "Furnizor",
+      "creditsDescription": "1 credit = 0,001 USD din utilizarea AI. Creditele aparțin proprietarului spațiului de lucru și sunt împărțite de toate spațiile sale. AI se oprește când se termină.",
+      "models": "Modele disponibile",
+      "capabilities": "Poate",
+      "price": "Preț (credite)",
+      "defaultHint": "Evidențiat: modelul implicit pentru acea utilizare, ales când un agent AI sau un pas AI lasă modelul pe Implicit.",
+      "autoReplyLabel": "Răspuns automat IA",
+      "autoReplyDescription": "Toți agenții acestui spațiu folosesc mai întâi AI Platform. Fără o selecție, se folosește modelul de chat implicit."
+    },
+    "errors": {
+      "generic": "Ceva nu a mers. Încearcă din nou.",
+      "notConfigured": "AI Platform nu este configurat.",
+      "credentialUnreadable": "Cheia salvată nu poate fi citită. Salveaz-o din nou.",
+      "callReplayed": "Această solicitare AI a fost deja procesată.",
+      "platformBusy": "Platforma AI este ocupată. Încearcă din nou în curând.",
+      "requestTooLarge": "Această solicitare depășește limitele modelului.",
+      "creditsExhausted": "Nu mai sunt credite AI.",
+      "capabilityUnavailable": "Furnizorul activ nu oferă acest lucru.",
+      "modelNotInCatalog": "Un model sau tipul său de preț nu este valid pentru acest furnizor.",
+      "noChatModel": "Activează cel puțin un model de chat înainte de a folosi acest furnizor.",
+      "keyNotFound": "Salvează mai întâi o cheie API pentru acest furnizor.",
+      "tenantNotFound": "Tenantul nu a fost găsit.",
+      "modelInUse": "Dezactivează modelul, elimină opțiunile implicite și salvează înainte de ștergere.",
+      "configurationChanged": "Configurația s-a schimbat. Reîncarcă și încearcă din nou."
+    },
+    "usage": {
+      "from": "De la",
+      "to": "Până la",
+      "workspaceId": "ID workspace",
+      "empty": "Nicio utilizare în acest interval.",
+      "day": "Zi",
+      "account": "Cont",
+      "workspace": "Workspace",
+      "calls": "Apeluri",
+      "inputTokens": "Tokeni de intrare",
+      "outputTokens": "Tokeni de ieșire",
+      "cost": "Cost (USD)",
+      "credits": "Credite",
+      "deletedAccount": "Cont șters",
+      "deletedWorkspace": "Workspace șters",
+      "loadMore": "Încarcă mai mult",
+      "provider": "Furnizor",
+      "allProviders": "Toți furnizorii",
+      "apply": "Aplică",
+      "clearFilters": "Șterge filtrele",
+      "range7": "7 zile",
+      "range30": "30 de zile",
+      "range90": "90 de zile",
+      "rangeCustom": "Personalizat",
+      "rangeLabel": "Interval de date",
+      "utcNote": "{from} – {to}, zile în UTC",
+      "margin": "Marjă (USD)",
+      "kpi": {
+        "calls": "Apeluri",
+        "tokens": "Tokenuri",
+        "tokensHint": "{input} intrare / {output} ieșire",
+        "cost": "Preț de cost",
+        "credits": "Credite debitate",
+        "margin": "Marjă brută"
+      }
+    },
+    "flow": {
+      "defaultModel": "Implicit",
+      "defaultModelNamed": "Implicit ({model})",
+      "tokenPrice": "{input} / {output} credite per 1M tokeni (intrare / ieșire)",
+      "embeddingPrice": "{input} credite per 1M tokeni",
+      "perMinutePrice": "{price} Credite / min",
+      "perCallPrice": "{price} credite per apel",
+      "modelDescription": "Implicit folosește modelul ales de platformă pentru această utilizare. Prețuri în credite AI (1 credit = 0,001 $).",
+      "warnings": {
+        "workspaceDisabled": "AI Platform este dezactivat pentru acest workspace. Acest pas va eșua.",
+        "notAvailable": "AI Platform nu este disponibil pentru acest workspace. Acest pas va eșua.",
+        "capabilityUnavailable": "Furnizorul AI actual nu poate face asta. Pasul va eșua fără a debita credite.",
+        "modelNotEnabled": "Modelul selectat nu mai este activat. Se va folosi modelul implicit."
+      },
+      "imageSize": {
+        "square": "Pătrat (1:1)",
+        "landscape": "Peisaj (3:2)",
+        "portrait": "Portret (2:3)",
+        "description": "Se aplică furnizorului AI folosit de platformă."
+      }
+    },
+    "agent": {
+      "use": "Folosește AI Platform",
+      "description": "Răspunde întâi cu AI-ul platformei, plătit din creditele AI ale proprietarului. Când creditele se termină sau AI Platform e dezactivat, agentul folosește modelul următor.",
+      "warnings": {
+        "workspaceDisabled": "AI Platform este dezactivat pentru acest workspace. Agentul îl sare și folosește modelul următor.",
+        "notAvailable": "AI Platform nu este disponibil pentru acest workspace. Agentul îl sare și folosește modelul următor.",
+        "capabilityUnavailable": "Furnizorul AI actual nu poate conversa. Agentul îl sare și folosește modelul următor.",
+        "modelNotEnabled": "Modelul selectat nu mai este activat. Se va folosi modelul implicit."
+      }
+    },
+    "header": {
+      "scopePlatform": "ChatbotX",
+      "scopeReseller": "Revânzător",
+      "scopeResellerNamed": "Revânzător: {name}",
+      "runningProvider": "Activ: {provider}",
+      "noRunningProvider": "Niciun furnizor activ"
+    },
+    "deactivateDialog": {
+      "title": "Dezactivați {provider}?",
+      "description": "Cererile AI Platform noi nu vor fi disponibile până când un furnizor va fi activat din nou. Cheia, modelele și prețurile salvate vor fi păstrate."
+    },
+    "switchDialog": {
+      "title": "Treceți la {provider}?",
+      "description": "Spațiile de lucru de pe AI Platform trec imediat de la {from} la {to}.",
+      "descriptionFirst": "Spațiile de lucru de pe AI Platform încep imediat să folosească {provider}.",
+      "filesWarning": "Fișierele AI încorporate cu furnizorul actual vor trebui reprocesate, ceea ce consumă creditele AI ale clienților.",
+      "confirm": "Treceți la {provider}"
+    },
+    "summary": {
+      "runningProvider": "Furnizor activ",
+      "keySavedOn": "Cheie salvată {date}",
+      "markup": "Adaos",
+      "enabledModels": "Modele activate",
+      "enabledOf": "din {total} ale furnizorului activ",
+      "needsAttention": "Necesită atenție",
+      "allGood": "Totul este configurat",
+      "typeCount": "{type} {count}",
+      "modelCount": "{count, plural, one {# model} other {# modele}}",
+      "missingPriceHint": "Activat fără preț de cost",
+      "noRunningHint": "Niciun furnizor activ",
+      "noChatHint": "Furnizorul activ nu are model de chat",
+      "markupExample": "{cost} cost → {credits} credite"
+    },
+    "rules": {
+      "title": "Reguli de preț",
+      "noPriceNoUse": "Un model fără preț de cost nu poate fi folosit și nu este niciodată gratuit.",
+      "needChat": "Trebuie activat cel puțin un model de chat.",
+      "cachedTokens": "Tokenurile din cache sunt taxate la prețul de intrare.",
+      "costOnly": "Administratorul introduce doar prețul de cost (câmpurile cu chenar). Prețul de vânzare și creditele se calculează."
+    },
+    "priceSuggestions": {
+      "trigger": "Obține prețurile",
+      "title": "Preț · Furnizor",
+      "description": "Alege prețurile și salvează modelele.",
+      "loadFailed": "Preluare eșuată. Prețuri neschimbate. Reîncearcă.",
+      "loading": "Obține prețurile…",
+      "source": "Sursă · {name}",
+      "officialPricing": "Tarife oficiale",
+      "fetchedAt": "Preluat la {date}",
+      "select": "Aplică",
+      "currentPrice": "Actual (USD)",
+      "suggestedPrice": "Furnizor (USD)",
+      "selectModel": "Aplică · {model}",
+      "missing": "Cost lipsă",
+      "changed": "Preț diferit",
+      "same": "Neschimbat",
+      "unavailable": "—",
+      "tiered": "Tarif de bază. Verifică treptele după context înainte de aplicare.",
+      "tokenPrice": "{input} / {output} · 1M tokens",
+      "embeddingPrice": "{input} / 1M tokens · Intrare",
+      "longContext": "Peste 272K Intrare → Intrare ×2, Ieșire ×1.5",
+      "flash": "Gemini 3.6 Flash SKU · Verifică modelul și prețul. USD / 1M ≤ 2026-12-31: 0.75 / 3.75 → 1.50 / 7.50.",
+      "peak": "USD / 1M (Citire / Intrare / Ieșire) 0.003 / 0.15 / 0.60. În zilele lucrătoare, cu excepția sărbătorilor chinezești 01–04, 06–10 UTC ×2.",
+      "cache": "Citire ×0.1, Scriere 5 min ×1.25, 1 h ×2.",
+      "minutePrice": "{price} / min (Estimare)",
+      "embeddingUsage": "Numărul de tokeni de embedding lipsește pentru apelurile plătite.",
+      "imageUsage": "Ieșirea de imagine nu se contorizează separat. Confirmă prețul pe apel pentru dimensiune și număr fixe.",
+      "wrongUnit": "Unitate de facturare incompatibilă.",
+      "modelReview": "Verifică modelul și prețul.",
+      "callPrice": "{price} / apel",
+      "apply": "Aplică ({count})",
+      "manual": "Preț / apel",
+      "manualHint": "Introdu separat un preț fix pe apel. Furnizorul facturează în unitățile de mai sus.",
+      "rates": {
+        "input": "Intrare · {price} / 1M tokens",
+        "output": "Ieșire · {price} / 1M tokens",
+        "imageInput": "Imagine · Intrare · {price} / 1M tokens",
+        "imageOutput": "Imagine · Ieșire · {price} / 1M tokens",
+        "textInput": "Text · Intrare · {price} / 1M tokens",
+        "textOutput": "Text · Ieșire · {price} / 1M tokens",
+        "audioInput": "Audio · Intrare · {price} / 1M tokens",
+        "audioOutput": "Audio · Ieșire · {price} / 1M tokens",
+        "perMinute": "Estimare · {price} / min",
+        "per1MCharacters": "{price} / 1M caractere"
+      },
+      "tokenOrder": "Intrare / Ieșire",
+      "sharedInputHint": "La tariful pe token, textul de intrare folosește tariful imaginii sau al sunetului. Ieșirea are tarif propriu."
+    }
+  },
   "botPauseDuration": {
     "label": "Pune botul pe pauză pentru",
     "presets": {
@@ -17869,5 +19316,138 @@
     "pausedIndefinitely": "Botul este în pauză pe termen nedefinit",
     "pause": "Pune botul pe pauză",
     "invalidAmount": "Introduceți un număr întreg de cel puțin 1, în total cel mult 365 de zile."
+  },
+  "channelHealth": {
+    "tab": "Informații integrare",
+    "open": "Informații integrare",
+    "title": "Informații integrare",
+    "description": "Starea contului, a tokenului și a webhook-ului, așa cum o raportează canalul.",
+    "refresh": "Actualizează informațiile",
+    "refreshing": "Se actualizează…",
+    "refreshed": "Informațiile canalului au fost actualizate",
+    "refreshFailed": "Informațiile canalului nu au putut fi actualizate",
+    "refreshHint": "Citește din nou contul din canal și îi actualizează numele. Tokenul de acces nu se modifică.",
+    "loadFailed": "Starea canalului nu a putut fi încărcată",
+    "checkedAt": "Actualizat {time}",
+    "source": {
+      "live": "Din API-ul canalului",
+      "database": "Salvat în sistem"
+    },
+    "databaseOnly": "Acest canal nu are API pentru citirea contului, așa că sunt afișate datele salvate.",
+    "error": {
+      "authorization": "Canalul a refuzat tokenul salvat. Reconectează acest canal.",
+      "api": "Canalul nu a putut fi citit acum. Sunt afișate datele salvate; încearcă din nou mai târziu."
+    },
+    "status": {
+      "ok": "Funcțional",
+      "warning": "Necesită atenție",
+      "error": "Problemă",
+      "unknown": "Necunoscut"
+    },
+    "sections": {
+      "checks": "Verificări",
+      "details": "Detalii"
+    },
+    "account": {
+      "externalId": "ID",
+      "openProfile": "Deschide profilul"
+    },
+    "never": "Nu expiră niciodată",
+    "tokenValid": "Valid",
+    "tokenInvalid": "Nevalid",
+    "webhookUrlNotVerifiable": "Nu poate fi verificat pentru aplicația ta. Dacă mesajele sosesc, webhook-ul indică aici.",
+    "items": {
+      "connection": "Starea conexiunii",
+      "totalContacts": "Total contacte",
+      "token": "Token de acces",
+      "tokenExpiresAt": "Tokenul expiră",
+      "dataAccessExpiresAt": "Accesul la date expiră",
+      "scopes": "Permisiuni acordate",
+      "webhook": "Abonare webhook",
+      "webhookUrl": "URL webhook",
+      "webhookError": "Ultima eroare webhook",
+      "pendingUpdates": "Actualizări în așteptare",
+      "followers": "Urmăritori",
+      "mediaCount": "Postări",
+      "category": "Categorie",
+      "verified": "Verificat",
+      "accountType": "Tip cont",
+      "phoneNumber": "Număr de telefon",
+      "qualityRating": "Evaluare calitate",
+      "messagingLimit": "Limită de mesaje",
+      "nameStatus": "Starea numelui afișat",
+      "chatMode": "Mod chat",
+      "provider": "Furnizor",
+      "accountStatus": "Starea contului",
+      "lastPolledAt": "Ultima verificare a căsuței",
+      "lastPollError": "Ultima eroare a căsuței",
+      "connectedAt": "Conectat la"
+    }
+  },
+  "aiCreditUsage": {
+    "title": "AI Credit",
+    "balance": "Account balance",
+    "monthlyBalance": "Credite lunare",
+    "lifetimeBalance": "Credite pe viață",
+    "balanceLeft": "{remaining} rămase din {limit}",
+    "credits": "AI credits",
+    "creditsUsed": "Credits charged in this period",
+    "calls": "Recorded AI calls",
+    "pending": "Pending",
+    "settled": "Settled",
+    "failed": "Not charged",
+    "free": "No charge",
+    "unsettled": "Not finalized",
+    "quotaHint": "Current Monthly + Lifetime credits, shared across your workspaces. Report filters do not change this allowance.",
+    "noQuota": "No credit allowance",
+    "overLimit": "Usage exceeds the allowance. The negative balance is shown as recorded.",
+    "balanceError": "Could not load your balance.",
+    "loadingBalance": "Loading AI credits…",
+    "loading": "Loading usage…",
+    "loadError": "Could not load this report. Check your access and UTC date range, then refresh.",
+    "empty": "No recorded AI calls match these filters.",
+    "pendingOnly": "All calls in this range are pending. Charges have not been finalized.",
+    "freeOnly": "All recorded calls in this range have settled with no charge.",
+    "coverage": "UTC throughout. Completed records are retained for 400 days. Detailed history before the charge ledger rollout may be unavailable; its completeness date is not confirmed. Legacy and BYOK usage are not added.",
+    "semantics": "A call is one recorded provider attempt, not a message. Settled means the fee is finalized, not that the business task succeeded. A later settlement may update an earlier day.",
+    "noSourceSplit": "This record stores the total fee only; the Monthly/Lifetime debit split is not available.",
+    "workspace": "Workspace",
+    "unavailableWorkspace": "Workspace no longer accessible",
+    "otherWorkspaces": "Other workspaces",
+    "allocation": "Allocation by workspace",
+    "feature": "Feature",
+    "status": "Charge status",
+    "chargeType": "Billing mode",
+    "freeGrant": "Free grant",
+    "paidGrant": "Credit-funded grant",
+    "all": "All",
+    "from": "From date (UTC)",
+    "to": "To date (UTC)",
+    "apply": "Apply",
+    "reset": "Reset filters",
+    "lastDays": "Last {days} days",
+    "chart": "Credit usage (UTC)",
+    "byDay": "By day",
+    "byFeature": "By feature",
+    "bars": "Bars",
+    "line": "Line",
+    "history": "Call history",
+    "createdAt": "Created at (UTC)",
+    "completedAt": "Finalized at (UTC)",
+    "details": "Details",
+    "openDetails": "View call {id}",
+    "callId": "Call ID",
+    "notFound": "This call is unavailable in your current scope and filters.",
+    "export": "Export CSV",
+    "exporting": "Exporting…",
+    "exportHint": "CSV includes all matching records, up to 5,000 rows and 31 UTC days. Narrow the filters for larger reports.",
+    "exportError": "Could not export. Check your access and narrow the filters to at most 31 days and 5,000 rows.",
+    "previous": "Previous",
+    "next": "Next",
+    "refresh": "Refresh",
+    "advancedFilters": "Filtre avansate",
+    "featureHint": "Include funcțiile AI acceptate. Funcțiile fără apeluri înregistrate nu afișează date.",
+    "statusHint": "Acesta este statutul taxei, nu rezultatul sarcinii. O taxă finalizată nu înseamnă că sarcina a reușit.",
+    "reportNotes": "Despre acest raport"
   }
 }

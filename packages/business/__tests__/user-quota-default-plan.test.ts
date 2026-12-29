@@ -51,6 +51,7 @@ const snapshot = {
   contactsLimit: 1000,
   macLimit: 100,
   planName: "Free",
+  aiResale: true,
   saasMode: false,
   ssoSaml: false,
   teamMembersLimit: 1,
@@ -79,6 +80,29 @@ beforeEach(() => {
   isBillingEnabled.mockResolvedValue(true)
 })
 
+describe("reseller AI configuration", () => {
+  test.each([
+    ["active", true, null, true],
+    ["active", false, null, false],
+    ["trial", true, new Date("2099-01-01"), true],
+    ["trial", true, new Date("2000-01-01"), false],
+    ["past_due", true, null, false],
+    ["expired", true, null, false],
+    [null, true, null, false],
+  ] as const)("checks the published quota %s, aiResale %s, end %s", async (planStatus, aiResale, periodEnd, allowed) => {
+    findFirstQuota.mockResolvedValue({ planStatus, aiResale, periodEnd })
+    expect(await userQuotaService.canConfigureResellerAi(USER)).toBe(allowed)
+    expect(findFirstQuota).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: USER } }),
+    )
+  })
+
+  test("a missing quota cannot grant configuration access from cache", async () => {
+    stubStore({ aiResale: true, planStatus: "active" }, snapshot)
+    expect(await userQuotaService.canConfigureResellerAi(USER)).toBe(false)
+  })
+})
+
 describe("userQuotaService default-plan overlay (macLimit)", () => {
   test("an older snapshot without monthlyBotMessagesLimit remains unlimited", async () => {
     findFirstQuota.mockResolvedValue(null)
@@ -97,6 +121,11 @@ describe("userQuotaService default-plan overlay (macLimit)", () => {
 
     expect(quota?.macLimit).toBe(100)
     expect(quota?.contactsLimit).toBe(1000)
+    // The fallback row never grants AI resale; only enterprise publishes it.
+    expect(quota?.aiResale).toBe(false)
+    expect(quota?.monthlyAiCreditsLimit).toBe(0)
+    expect(quota?.monthlyAiCreditsUsed).toBe(0)
+    expect(quota?.aiCreditPlanGranted).toBe(0)
   })
 
   test("usage-only row (planStatus null) inherits macLimit from the snapshot", async () => {

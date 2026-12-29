@@ -1,3 +1,4 @@
+import { normalizeAIModelId } from "@chatbotx.io/business/ai-platform/client"
 import { db } from "@chatbotx.io/database/client"
 import type {
   IntegrationClaudeModel,
@@ -13,7 +14,7 @@ import type { ImageModel } from "ai"
 import { providerSdkFactories } from "../core/factory"
 // OfficeActor: a customer's own OpenAI key goes to OpenAI (OFFICEACTOR-CHANGES.md).
 import { officeActorOwnKeySettings } from "../officeactor/own-key"
-import { type AIProvider, aiProviders } from "../schemas"
+import { aiProviders, byokAiProviders } from "../schemas"
 
 /**
  * Any AI integration row that carries a `secretText` auth + model config.
@@ -71,6 +72,11 @@ export async function getAIIntegrationInDB(props: {
       return await db.query.integrationMuseModel.findFirst({
         where,
       })
+    // No integration row: an AI Platform run resolves its key per run with
+    // `resolvePlatformGrant` (`createPlatformLanguageModel`). Returning null
+    // here keeps `getCachedAIIntegration` from ever caching a grant.
+    case aiProviders.enum.aiPlatform:
+      return null
     default:
       return null
   }
@@ -104,11 +110,11 @@ export async function getOpenaiCompatibleIntegrationInDB(props: {
 }
 
 function resolveProviderFactory(provider: string) {
-  const parsed = aiProviders.safeParse(provider)
+  const parsed = byokAiProviders.safeParse(provider)
   if (!parsed.success) {
     throw new Error(`Unsupported provider: ${provider}`)
   }
-  return providerSdkFactories[parsed.data as AIProvider]
+  return providerSdkFactories[parsed.data]
 }
 
 export function createAIProviderInstance(props: {
@@ -138,55 +144,7 @@ export function getAIModel(model: AIIntegrationModel, provider: string) {
   return createAIProviderInstance({ model, provider })
 }
 
-const legacyModelIdMap: Partial<Record<AIProvider, Record<string, string>>> = {
-  [aiProviders.enum.deepseek]: {
-    "deepseek-v4-flash": "deepseek-flash",
-  },
-  [aiProviders.enum.claude]: {
-    "claude-3-5-sonnet-20241022": "claude-sonnet-4-6",
-    "claude-3-5-haiku-20241022": "claude-haiku-4-5-20251001",
-    "claude-3-opus-20240229": "claude-opus-4-8",
-    "claude-3-sonnet-20240229": "claude-sonnet-4-6",
-    "claude-3-haiku-20240307": "claude-haiku-4-5-20251001",
-    "claude-opus-4.6": "claude-opus-4-6",
-    "claude-4.5-haiku-20251001": "claude-haiku-4-5-20251001",
-    "claude-4.5-sonnet-20250929": "claude-sonnet-4-5-20250929",
-    "claude-sonnet-4.5-20250929": "claude-sonnet-4-5-20250929",
-    "claude-4.5-opus-20251101": "claude-opus-4-5-20251101",
-  },
-  [aiProviders.enum.gemini]: {
-    "gemini-3-flash": "gemini-3.5-flash",
-    "gemini-2.5-flash-lite": "gemini-3.5-flash",
-    "gemini-2.5-flash": "gemini-3.5-flash",
-    "gemini-2.5-pro": "gemini-3.5-flash",
-    "gemini-3.1-flash-image-preview": "gemini-3.1-flash-image",
-    "gemini-3-pro-image-preview": "gemini-3-pro-image",
-  },
-  [aiProviders.enum.openrouter]: {
-    "anthropic/claude-3-5-sonnet": "anthropic/claude-sonnet-4.5",
-    "anthropic/claude-3-5-haiku": "anthropic/claude-haiku-4.5",
-    "google/gemini-2.5-pro-preview": "google/gemini-2.5-pro",
-  },
-}
-
-export function normalizeAIModelId(provider: string, modelId: string) {
-  const parsed = aiProviders.safeParse(provider)
-  if (!parsed.success) {
-    return modelId
-  }
-
-  if (
-    parsed.data === aiProviders.enum.deepseek &&
-    (modelId === "deepseek-chat" || modelId === "deepseek-reasoner")
-  ) {
-    throw new Error(
-      `DeepSeek legacy model ${modelId} requires a mode-aware migration`,
-    )
-  }
-
-  return legacyModelIdMap[parsed.data]?.[modelId] ?? modelId
-}
-
+export { normalizeAIModelId } from "@chatbotx.io/business/ai-platform/client"
 export function createAIModelInstance(props: {
   model: AIIntegrationModel
   provider: string

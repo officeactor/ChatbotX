@@ -9,7 +9,9 @@ import {
   messageService,
   messageUsageService,
   queueWorkspaceRealtimeEvent,
+  recordStoredMessageWebhookEventBestEffort,
   reviewService,
+  type StoredMessageEvent,
   threadControlService,
   whatsappFlowService,
 } from "@chatbotx.io/business"
@@ -32,6 +34,7 @@ import type {
 } from "@chatbotx.io/database/types"
 import { emit } from "@chatbotx.io/event-bus"
 import {
+  BROADCAST_PAYLOAD_TYPE,
   isBulkOutboundMetadata,
   type MetadataPayload,
   messageEventTypeSchema,
@@ -82,6 +85,7 @@ import {
 } from "../../services/integrations"
 import { assertChannelPostStillSendable } from "../utils/channel-post-send-check"
 import { runWithCommentHelper } from "../utils/comment-helper-auth"
+import { withInboxSendFeedback } from "../utils/inbox-send-feedback"
 import {
   shouldSuppressRetryableChannelError,
   willSendRetry,
@@ -352,6 +356,42 @@ async function withEmailThread<
   }
 }
 
+/**
+ * `message_sent` / `message_failed` for an outgoing message of a direct
+ * conversation (comment and review threads are never announced). Best effort:
+ * never throws, so a recording failure cannot touch an accepted send.
+ */
+export const recordOutgoingWebhookEvent = async (
+  {
+    conversation,
+    contactInbox,
+    message,
+  }: {
+    conversation: Pick<ConversationModel, "id" | "sourceId" | "workspaceId">
+    contactInbox: Pick<ContactInboxModel, "channel" | "contactId" | "inboxId">
+    message: Pick<MessageModel, "id" | "createdAt">
+  },
+  kind: StoredMessageEvent,
+  occurredAt?: Date,
+): Promise<void> => {
+  if (conversationKindOfSource(conversation.sourceId) !== "direct") {
+    return
+  }
+  await recordStoredMessageWebhookEventBestEffort(
+    {
+      channelType: contactInbox.channel,
+      contactId: contactInbox.contactId,
+      conversationId: conversation.id,
+      createdAt: message.createdAt,
+      inboxId: contactInbox.inboxId,
+      messageId: message.id,
+      occurredAt,
+      workspaceId: conversation.workspaceId,
+    },
+    kind,
+  )
+}
+
 export async function sendMessageToChannel(
   data: ChatJobSendChannelMessage["data"],
   attemptsMade = 0,
@@ -370,6 +410,7 @@ export async function sendMessageToChannel(
     isBulkBroadcast,
     sendFrom,
   } = data
+  const isBroadcastSend = metadata?.type === BROADCAST_PAYLOAD_TYPE
   const isBulkOutbound =
     isBulkOutboundMetadata(metadata, isBulkBroadcast) ||
     isBulkOutboundMetadata(message.contentAttributes?.metadata, isBulkBroadcast)
@@ -381,6 +422,8 @@ export async function sendMessageToChannel(
   let routingContactInbox = contactInbox
   // Set once the review guard passed for a reply to the review message itself.
   let isReviewRootReply = false
+  // Set once the channel accepted the message: nothing after it may announce a failure.
+  let isDispatched = false
   try {
     routingContactInbox = await threadControlService.refreshForRouting({
       workspaceId: conversation.workspaceId,
@@ -555,10 +598,12 @@ export async function sendMessageToChannel(
           channelPostId: sourceChannelPostId,
         },
         send: () =>
-          integration.runChannelHandler(
-            "comment",
-            "sendPrivateReply",
-            handlerData,
+          withInboxSendFeedback(contactInbox, () =>
+            integration.runChannelHandler(
+              "comment",
+              "sendPrivateReply",
+              handlerData,
+            ),
           ),
       })
     } else if (isComment) {
@@ -574,16 +619,25 @@ export async function sendMessageToChannel(
           : "manual",
         ctx,
         send: (sendCtx) =>
-          integration.runChannelHandler("comment", "sendComment", {
-            ...handlerData,
-            ctx: sendCtx,
-          }),
+          withInboxSendFeedback(contactInbox, () =>
+            integration.runChannelHandler("comment", "sendComment", {
+              ...handlerData,
+              ctx: sendCtx,
+            }),
+          ),
       })
     } else {
-      result = await integration.runChannelHandler(
-        "message",
-        "sendMessage",
-        handlerData,
+      result = await withInboxSendFeedback(contactInbox, () =>
+        integration.runChannelHandler("message", "sendMessage", handlerData),
+      )
+    }
+
+    isDispatched = true
+    // Right after acceptance, before any bookkeeping (D2). Never throws.
+    if (isDeliveredDirectMessage({ message, result })) {
+      await recordOutgoingWebhookEvent(
+        { conversation, contactInbox, message },
+        { event: "sent" },
       )
     }
 
@@ -835,7 +889,16 @@ export async function sendMessageToChannel(
         error,
         channel: contactInbox.channel,
         willRetryOnThrow,
+        isBroadcast: isBroadcastSend,
       })
+    // The snapshot is taken before `settleFailedOutgoingMessage` deletes the row.
+    // An accepted send never produces `message_failed` (a throw after dispatch is bookkeeping).
+    if (!(willRetry || isDispatched)) {
+      await recordOutgoingWebhookEvent(
+        { conversation, contactInbox, message },
+        { event: "failed", error: errorData },
+      )
+    }
     await emit(messageEventTypeSchema.enum["message:failed"], {
       context: {
         workspaceId: conversation.workspaceId,
@@ -881,7 +944,9 @@ export async function sendMessageToChannel(
     }
     if (
       isReconciledSendError ||
-      shouldSuppressRetryableChannelError(error, contactInbox.channel)
+      shouldSuppressRetryableChannelError(error, contactInbox.channel, {
+        isBroadcast: isBroadcastSend,
+      })
     ) {
       return { messageIds: [], sentCount: 0 }
     }
@@ -1914,6 +1979,7 @@ export async function sendFlowStepToChannel({
   isTemplateMessage = false,
   stepQuestion,
   precedesStepQuestion,
+  dispatch = { accepted: false },
 }: {
   conversation: ConversationModel
   contactInbox: ContactInboxModel
@@ -1941,6 +2007,8 @@ export async function sendFlowStepToChannel({
   stepQuestion?: boolean
   /** A later step of this node asks a question (see `ChatJobSendFlowStep`). */
   precedesStepQuestion?: boolean
+  /** Set to `accepted` right after the channel took the message, so a caller can tell a later bookkeeping throw from a failed send. */
+  dispatch?: { accepted: boolean }
 }): Promise<OutgoingSendResult> {
   // The caller's row is the flow step as it was loaded; a handover may have
   // landed since. Re-read the current routing state (zero queries when the
@@ -2010,32 +2078,34 @@ export async function sendFlowStepToChannel({
         channelPostId: commentAnchor?.channelPostId,
       },
       send: () =>
-        integration.runChannelHandler("message", "sendFlowStep", {
-          ctx,
-          data: {
-            contact: {
-              ...dispatchContactInbox,
-              sourceConversationId: resolveSourceConversationId(
-                conversation,
-                contactInbox.channel,
-              ),
+        withInboxSendFeedback(contactInbox, () =>
+          integration.runChannelHandler("message", "sendFlowStep", {
+            ctx,
+            data: {
+              contact: {
+                ...dispatchContactInbox,
+                sourceConversationId: resolveSourceConversationId(
+                  conversation,
+                  contactInbox.channel,
+                ),
+              },
+              flowId,
+              flowVersionId,
+              step: resolvedStep,
+              productMessage,
+              quickReplies,
+              metadata,
+              richResponse,
+              sendFrom,
+              commentAnchor,
+              emailThread,
+              ...voiceAnswerHints(conversation, contactInbox, {
+                stepQuestion,
+                precedesStepQuestion,
+              }),
             },
-            flowId,
-            flowVersionId,
-            step: resolvedStep,
-            productMessage,
-            quickReplies,
-            metadata,
-            richResponse,
-            sendFrom,
-            commentAnchor,
-            emailThread,
-            ...voiceAnswerHints(conversation, contactInbox, {
-              stepQuestion,
-              precedesStepQuestion,
-            }),
-          },
-        }),
+          }),
+        ),
     })
   } catch (error) {
     // A hung-up voice caller is not a rejected send; the caller settles it.
@@ -2053,6 +2123,19 @@ export async function sendFlowStepToChannel({
       metadata,
     })
     throw error
+  }
+
+  dispatch.accepted = true
+  // Right after acceptance, before any bookkeeping (D2). Never throws.
+  if (result.sentCount > 0 && messageId && messageCreatedAt) {
+    await recordOutgoingWebhookEvent(
+      {
+        conversation,
+        contactInbox,
+        message: { id: messageId, createdAt: messageCreatedAt },
+      },
+      { event: "sent" },
+    )
   }
 
   await updateMessageSourceId(

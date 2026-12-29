@@ -34,6 +34,7 @@
     "@chatbotx.io/integration-webchat": "workspace:*",
     "@chatbotx.io/integration-whatsapp": "workspace:*",
     "@chatbotx.io/integration-zalo": "workspace:*",
+    "@chatbotx.io/integration-tiktok-personal": "workspace:*",
     "@chatbotx.io/integration-zalo-personal": "workspace:*",
     "@chatbotx.io/logger": "workspace:*",
     "@chatbotx.io/redis": "workspace:*",
@@ -51,7 +52,10 @@
   },
   "exports": {
     ".": "./src/index.ts",
-    "./messenger-teardown": "./src/messenger-teardown.ts"
+    "./messenger-teardown": "./src/messenger-teardown.ts",
+    "./messenger-system-user": "./src/messenger-system-user.ts",
+    "./messenger-system-user-connect": "./src/messenger-system-user-connect.ts",
+    "./meta-token-match": "./src/meta-token-match.ts"
   },
   "scripts": {
     "check-types": "tsc --noEmit",

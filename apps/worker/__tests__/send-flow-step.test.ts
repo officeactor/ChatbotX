@@ -198,7 +198,14 @@ vi.mock("@chatbotx.io/database/schema", () => {
   }
 })
 
+const mockRecordStoredWebhookEvent = vi.hoisted(() =>
+  vi.fn().mockResolvedValue(undefined),
+)
+
 vi.mock("@chatbotx.io/business", () => ({
+  recordStoredMessageWebhookEventBestEffort: mockRecordStoredWebhookEvent,
+  recordMessageWebhookEventBestEffort: vi.fn().mockResolvedValue(undefined),
+  recordMessageWebhookEvent: vi.fn().mockResolvedValue(undefined),
   broadcastService: { markContactFailed: mockMarkContactFailed },
   appointmentCalendarService: {
     findByPublicLinkSlug: mockFindAppointmentCalendarBySlug,
@@ -975,7 +982,7 @@ describe("sendFlowStep", () => {
     )
     expect(mockBroadcast).not.toHaveBeenCalled()
     expect(mockRecordOutboundFlowStep).toHaveBeenCalledWith(
-      expect.objectContaining({ bumpActivity: false }),
+      expect.objectContaining({ closeHumanReplyWindow: false }),
     )
     expect(mockMarkReadByOutbound).toHaveBeenCalledWith(
       expect.objectContaining({ silent: true }),
@@ -998,7 +1005,6 @@ describe("sendFlowStep", () => {
     )
     expect(mockRecordOutboundFlowStep).toHaveBeenCalledWith(
       expect.objectContaining({
-        bumpActivity: true,
         // Proactive broadcast sends never close the waiting window.
         closeHumanReplyWindow: false,
       }),
@@ -1038,6 +1044,26 @@ describe("sendFlowStep", () => {
       })
     })
 
+    test("announces message_failed before the row is settled", async () => {
+      const order: string[] = []
+      mockRecordStoredWebhookEvent.mockImplementationOnce(() => {
+        order.push("webhook")
+        return Promise.resolve()
+      })
+      mockSettleFailedOutgoingMessage.mockImplementationOnce(() => {
+        order.push("settle")
+        return Promise.resolve("removed")
+      })
+
+      await sendFlowStep(baseParams)
+
+      expect(order).toEqual(["webhook", "settle"])
+      expect(mockRecordStoredWebhookEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ messageId: "msg-created" }),
+        expect.objectContaining({ event: "failed" }),
+      )
+    })
+
     test("of a flow sent from the inbox passes sendFrom so the message is kept", async () => {
       await sendFlowStep({ ...baseParams, sendFrom: "inbox" })
 
@@ -1057,6 +1083,19 @@ describe("sendFlowStep", () => {
         expect.objectContaining({ silent: true }),
       )
     })
+  })
+
+  test("a throw after the channel accepted the step never announces message_failed", async () => {
+    mockSendFlowStepToChannel.mockImplementationOnce(
+      (input: { dispatch: { accepted: boolean } }) => {
+        input.dispatch.accepted = true
+        return Promise.reject(new Error("bookkeeping failed"))
+      },
+    )
+
+    await sendFlowStep(baseParams)
+
+    expect(mockRecordStoredWebhookEvent).not.toHaveBeenCalled()
   })
 
   test("VoiceCallEndedError settles silently", async () => {
@@ -1287,7 +1326,7 @@ describe("sendFlowStep", () => {
     )
   })
 
-  test("keeps a second automatic broadcast step out of realtime and the inbox sort", async () => {
+  test("keeps a second automatic broadcast step out of realtime", async () => {
     await sendFlowStep({
       ...baseParams,
       isBulkBroadcast: true,
@@ -1301,7 +1340,7 @@ describe("sendFlowStep", () => {
 
     expect(mockBroadcast).not.toHaveBeenCalled()
     expect(mockRecordOutboundFlowStep).toHaveBeenCalledWith(
-      expect.objectContaining({ bumpActivity: false }),
+      expect.objectContaining({ closeHumanReplyWindow: false }),
     )
     expect(mockMarkReadByOutbound).toHaveBeenCalledWith(
       expect.objectContaining({ silent: true }),
@@ -2284,7 +2323,6 @@ describe("sendFlowStep", () => {
       contactInboxId: "ci-1",
       contactId: "contact-1",
       at: createdMessage.createdAt,
-      bumpActivity: true,
       closeHumanReplyWindow: true,
       lastStep: undefined,
       currentStep: "step-1",
@@ -2609,7 +2647,6 @@ describe("sendChatMessage", () => {
       contactInboxId: "ci-1",
       contactId: "contact-1",
       at: createdMessage.createdAt,
-      bumpActivity: true,
       closeHumanReplyWindow: true,
     })
     expect(mockInvalidateTracking).toHaveBeenCalledWith({
@@ -2673,7 +2710,7 @@ describe("sendChatMessage", () => {
     )
   })
 
-  test("keeps a broadcast continuation visible in realtime and the inbox sort", async () => {
+  test("keeps a broadcast continuation visible in realtime", async () => {
     await sendChatMessage({
       conversation: fakeConversation as never,
       contactInbox: fakeContactInbox as never,
@@ -2681,16 +2718,13 @@ describe("sendChatMessage", () => {
       metadata: { type: "broadcast", broadcastId: "b-1" } as never,
     })
 
-    expect(mockRecordOutboundMessageActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ bumpActivity: true }),
-    )
     expect(mockBroadcast).toHaveBeenCalledWith(
       "ws-1",
       expect.objectContaining({ eventType: "messageCreated" }),
     )
   })
 
-  test("keeps an initial broadcast chat prompt out of realtime and the inbox sort", async () => {
+  test("keeps an initial broadcast chat prompt out of realtime", async () => {
     await sendChatMessage({
       conversation: fakeConversation as never,
       contactInbox: fakeContactInbox as never,
@@ -2700,7 +2734,7 @@ describe("sendChatMessage", () => {
     })
 
     expect(mockRecordOutboundMessageActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ bumpActivity: false }),
+      expect.objectContaining({ closeHumanReplyWindow: false }),
     )
     expect(mockBroadcast).not.toHaveBeenCalled()
   })

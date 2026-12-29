@@ -1,13 +1,15 @@
+import { ChatbotXException } from "@chatbotx.io/business/errors"
 import {
-  type FeedAiModelChecker,
-  type FeedPostWriter,
   isAiIntegrationId,
   modelConfigFromChoice,
-  resolvePostAiModel,
-  shortestLimit,
-  socialPostAiService,
-} from "@chatbotx.io/business"
-import { ChatbotXException } from "@chatbotx.io/business/errors"
+} from "@chatbotx.io/business/post-ai-model-choice"
+import { resolvePostAiModel } from "@chatbotx.io/business/social-post-ai/ai-choice"
+import { socialPostAiService } from "@chatbotx.io/business/social-post-ai/service"
+import { shortestLimit } from "@chatbotx.io/business/social-post-ai/text-limits"
+import type {
+  FeedAiModelChecker,
+  FeedPostWriter,
+} from "@chatbotx.io/business/social-post-feed/writer"
 import { briefOf } from "./feed-post-brief"
 import { asProviderFailure } from "./post-studio/shared"
 import type { PostWriterRequest } from "./post-writer"
@@ -31,7 +33,12 @@ export const isFeedAiModelUsable: FeedAiModelChecker = async (input) => {
     return false
   }
   try {
+    if (input.integrationId === "aiPlatform") {
+      await resolvePostAiModel(input)
+      return true
+    }
     await resolveTranslationModel({
+      feature: "feedPostWriter",
       modelConfig: modelConfigFromChoice(input),
       workspaceId: input.workspaceId,
     })
@@ -49,7 +56,7 @@ export const isFeedAiModelUsable: FeedAiModelChecker = async (input) => {
 
 /**
  * The text of a feed item's post, written by the model the feed picked (or the
- * one chosen for Inbox translation) through the same guarded path as the
+ * workspace Posts writing choice) through the same guarded path as the
  * composer's "Write with AI": the workspace's AI rate limits apply, a repeat
  * of the same item is replayed instead of paid twice, and the answer is cut to
  * the shortest limit of the feed's networks. One shared text for every
@@ -86,6 +93,7 @@ export const writeFeedPost: FeedPostWriter = async (input) => {
   }
   const resolveModel = async () =>
     await resolveTranslationModel({
+      feature: "feedPostWriter",
       modelConfig: await resolvePostAiModel({
         integrationId: input.integrationId ?? undefined,
         model: input.model ?? undefined,

@@ -1,0 +1,322 @@
+"use client"
+
+import type {
+  AdsTimeReport,
+  AdsTimeReportMetrics,
+} from "@chatbotx.io/business/ads-attribution/time-report-schema"
+import {
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@chatbotx.io/ui/components/ui/table"
+import { cn } from "@chatbotx.io/ui/lib/utils"
+import { useLocale, useTranslations } from "next-intl"
+import {
+  type AdsTimeNetworkColumn,
+  adConversationTotal,
+  bucketLabels,
+  formatCloseRate,
+  formatRevenue,
+  isProvisional,
+  networkColumns,
+  networkCount,
+  networkLabel,
+} from "../lib/ads-time-report"
+import { formatCount } from "../lib/format-ads-metric"
+import {
+  ColumnHelp,
+  MissingValue,
+  notCountedReason,
+  PHONES_NOTE_KEYS,
+  ProvisionalBadge,
+  ReportValueLines,
+  STICKY_FIRST,
+  STICKY_FIRST_TOTAL,
+} from "./ads-report-table-parts"
+
+type CellKind = "conversation" | "order"
+
+type Cell = {
+  id: string
+  text: string | string[] | null
+  kind: CellKind
+  strong?: boolean
+}
+
+type Header = { id: string; label: string; help?: string }
+
+const missingReason = (
+  coverage: AdsTimeReportMetrics["coverage"],
+  t: ReturnType<typeof useTranslations>,
+  locale: string,
+): string =>
+  coverage.complete
+    ? t("ads.time.unavailableWithNetwork")
+    : notCountedReason(coverage, t, locale)
+
+function CellValue({
+  cell,
+  metrics,
+}: {
+  cell: Cell
+  metrics: AdsTimeReportMetrics
+}) {
+  const t = useTranslations()
+  const locale = useLocale()
+  if (cell.text === null) {
+    const coverage =
+      cell.kind === "order" ? metrics.orderCoverage : metrics.coverage
+    // A null rate with a fully counted period is a division by zero, not a gap in the data.
+    return cell.kind === "order" && coverage.complete ? (
+      "-"
+    ) : (
+      <MissingValue reason={missingReason(coverage, t, locale)} />
+    )
+  }
+  if (Array.isArray(cell.text)) {
+    return <ReportValueLines lines={cell.text} />
+  }
+  return cell.text
+}
+
+/** A column title with a one-line explanation, reachable by hover, focus and screen readers. */
+function ColumnHeader({ header }: { header: Header }) {
+  const t = useTranslations()
+  return (
+    <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
+      {header.label}
+      {header.help ? (
+        <ColumnHelp
+          help={header.help}
+          helpLabel={t("ads.time.table.helpLabel", { column: header.label })}
+        />
+      ) : null}
+    </span>
+  )
+}
+
+/** The cells of one row, in column order. */
+function cellsOf(
+  metrics: AdsTimeReportMetrics,
+  networks: readonly AdsTimeNetworkColumn[],
+  locale: string,
+): Cell[] {
+  const count = (id: string, value: number | null, kind: CellKind): Cell => ({
+    id,
+    text: value === null ? null : formatCount(locale, value),
+    kind,
+  })
+  return [
+    {
+      ...count("adConversations", adConversationTotal(metrics), "conversation"),
+      strong: true,
+    },
+    ...networks.map((network) =>
+      count(
+        `network-${network ?? "other"}`,
+        networkCount(metrics, network),
+        "conversation",
+      ),
+    ),
+    count("organic", metrics.organicConversations, "conversation"),
+    count("all", metrics.allConversations, "conversation"),
+    count("phones", metrics.phonesFromAds, "conversation"),
+    count("new", metrics.newOrders, "order"),
+    count("closed", metrics.closedOrders, "order"),
+    count("unknown", metrics.unknownOrders, "order"),
+    {
+      id: "closeRate",
+      text:
+        metrics.closeRate === null
+          ? null
+          : formatCloseRate(locale, metrics.closeRate),
+      kind: "order",
+    },
+    {
+      id: "revenue",
+      text: formatRevenue(locale, metrics.revenueByCurrency),
+      kind: "order",
+    },
+  ]
+}
+
+function Row({
+  cells,
+  label,
+  metrics,
+  total,
+}: {
+  cells: readonly Cell[]
+  label: React.ReactNode
+  metrics: AdsTimeReportMetrics
+  total?: boolean
+}) {
+  const cellClass = cn(
+    "text-right tabular-nums",
+    total && "bg-muted font-medium",
+  )
+  return (
+    <TableRow className={total ? "hover:bg-muted" : undefined}>
+      <TableHead
+        className={cn(
+          "min-w-40 whitespace-nowrap font-medium shadow-[1px_0_0_var(--color-border)]",
+          total ? STICKY_FIRST_TOTAL : STICKY_FIRST,
+        )}
+        scope="row"
+      >
+        {label}
+      </TableHead>
+      {cells.map((cell) => (
+        <TableCell
+          className={cn(cellClass, cell.strong && "font-bold")}
+          key={cell.id}
+        >
+          <CellValue cell={cell} metrics={metrics} />
+        </TableCell>
+      ))}
+    </TableRow>
+  )
+}
+
+/**
+ * The buckets newest first, with the total row pinned to the bottom of the
+ * scrolling area and the time column pinned to the left. One conversation
+ * column per network that has data; revenue is one line per currency.
+ */
+export function AdsTimeTable({
+  bucket,
+  report,
+}: {
+  bucket: "day" | "hour"
+  report: AdsTimeReport
+}) {
+  const t = useTranslations()
+  const locale = useLocale()
+  const networks = networkColumns(report)
+  const labels = bucketLabels(report.buckets, {
+    bucket,
+    locale,
+    timezone: report.timezone,
+  })
+  const rows = report.buckets
+    .map((item, index) => ({ item, label: labels[index] ?? item.start }))
+    .reverse()
+  const headers: Header[] = [
+    {
+      id: "adConversations",
+      label: t("ads.time.table.adConversations"),
+      help: t("ads.time.table.help.adConversations"),
+    },
+    ...networks.map((network) => ({
+      id: `network-${network ?? "other"}`,
+      label: t("ads.time.table.networkConversations", {
+        network: networkLabel(network, t),
+      }),
+      help: t("ads.time.table.help.network"),
+    })),
+    {
+      id: "organic",
+      label: t("ads.time.table.organic"),
+      help: t("ads.time.table.help.organic"),
+    },
+    {
+      id: "all",
+      label: t("ads.time.table.allConversations"),
+    },
+    {
+      id: "phones",
+      label: t("ads.time.table.phones"),
+      help: t("ads.time.table.help.phones"),
+    },
+    {
+      id: "new",
+      label: t("ads.time.table.newOrders"),
+      help: t("ads.time.table.help.newOrders"),
+    },
+    {
+      id: "closed",
+      label: t("ads.time.table.closedOrders"),
+      help: t("ads.time.table.help.closed"),
+    },
+    {
+      id: "unknown",
+      label: t("ads.time.table.unknownOrders"),
+      help: t("ads.time.table.help.unknown"),
+    },
+    {
+      id: "closeRate",
+      label: t("ads.time.table.closeRate"),
+      help: t("ads.time.table.help.closeRate"),
+    },
+    {
+      id: "revenue",
+      label: t("ads.time.table.revenue"),
+      help: t("ads.time.table.help.revenue"),
+    },
+  ]
+
+  return (
+    <div className="flex flex-col gap-2">
+      <section
+        aria-label={t("ads.time.table.caption")}
+        className="max-h-[32rem] overflow-auto rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        data-testid="ads-time-table"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard reachable
+        tabIndex={0}
+      >
+        <table className="w-full caption-bottom text-sm">
+          <caption className="sr-only">{t("ads.time.table.caption")}</caption>
+          <TableHeader className="sticky top-0 z-20 bg-background shadow-[0_1px_0_var(--color-border)]">
+            <TableRow>
+              <TableHead className={cn(STICKY_FIRST, "z-30")} scope="col">
+                {t("ads.time.table.time")}
+              </TableHead>
+              {headers.map((header) => (
+                <TableHead
+                  className="min-w-28 whitespace-nowrap text-right"
+                  key={header.id}
+                  scope="col"
+                >
+                  <ColumnHeader header={header} />
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map(({ item, label }) => (
+              <Row
+                cells={cellsOf(item, networks, locale)}
+                key={item.start}
+                label={
+                  <span className="flex items-center gap-2">
+                    {label}
+                    {isProvisional(item, report.provisionalSince) ? (
+                      <ProvisionalBadge
+                        hint={t("ads.time.provisionalHint")}
+                        label={t("ads.time.provisional")}
+                      />
+                    ) : null}
+                  </span>
+                }
+                metrics={item}
+              />
+            ))}
+          </TableBody>
+          <tfoot className="sticky bottom-0 z-20 shadow-[0_-1px_0_var(--color-border)]">
+            <Row
+              cells={cellsOf(report.totals, networks, locale)}
+              label={t("ads.time.table.total")}
+              metrics={report.totals}
+              total
+            />
+          </tfoot>
+        </table>
+      </section>
+      <p className="text-muted-foreground text-xs">
+        {t(PHONES_NOTE_KEYS[report.phoneCountMode])}
+      </p>
+    </div>
+  )
+}

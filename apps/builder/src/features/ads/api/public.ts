@@ -81,7 +81,11 @@ import {
   referralStatsResponse,
 } from "../schema/referral-stats"
 
+import { adsEntityManagementPublicRouter } from "./public-entity-management"
+import { adsExportPublicRouter } from "./public-export"
 import { adsReportingPublicRouter } from "./public-reporting"
+import { adsSyncPublicRouter } from "./public-sync"
+import { adsTrackingLinksPublicRouter } from "./public-tracking-links"
 
 const workspaceTokenAuthAPI = workspaceTokenAuthAPIForScope("ads")
 
@@ -606,8 +610,12 @@ const adsReferralPublicRouter = {
 
 export const adsPublicRouter = {
   ...adsReportingPublicRouter,
+  ...adsExportPublicRouter,
   ...adsReferralPublicRouter,
   ...adsConversionRulesPublicRouter,
   ...adsAnalyticsPublicRouter,
   ...adsCampaignPublicRouter,
+  ...adsEntityManagementPublicRouter,
+  ...adsTrackingLinksPublicRouter,
+  ...adsSyncPublicRouter,
 }

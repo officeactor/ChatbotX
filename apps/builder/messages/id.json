@@ -22,6 +22,15 @@
     "syncMessages": "Sinkronkan pesan dari kanal",
     "syncMessagesDone": "{count} pesan yang hilang disinkronkan",
     "syncMessagesUpToDate": "Pesan sudah terbaru",
+    "syncMessagesAndContact": "Sinkronkan pesan dan info kontak dari kanal",
+    "syncContact": "Sinkronkan info kontak dari kanal",
+    "syncMessagesFailed": "Pesan tidak dapat disinkronkan",
+    "syncContactDone": "Info kontak disinkronkan",
+    "syncContactUpToDate": "Info kontak sudah terbaru",
+    "syncContactCoolingDown": "Info kontak baru saja diperiksa. Coba lagi dalam beberapa menit.",
+    "syncContactUnavailable": "Kanal tidak mengembalikan info kontak. Coba lagi nanti.",
+    "syncContactFailed": "Info kontak tidak dapat disinkronkan",
+    "syncContactFactsFailed": "Saluran tidak mengembalikan status mengikuti. Coba lagi nanti.",
     "archive": "Arsipkan",
     "archiveConversation": "Arsipkan Percakapan",
     "assign": "Tetapkan",
@@ -160,7 +169,10 @@
     "stop": "Stop",
     "resume": "Resume",
     "viewRuns": "Lihat eksekusi",
-    "editSchedule": "Ubah jadwal"
+    "editSchedule": "Ubah jadwal",
+    "copyNamed": "Salin {name}",
+    "showNamed": "Tampilkan {name}",
+    "hideNamed": "Sembunyikan {name}"
   },
   "errors": {
     "superAdminRequired": "Anda harus menjadi super admin workspace untuk melakukan ini.",
@@ -168,6 +180,7 @@
   },
   "inboxTranslation": {
     "settings": {
+      "platformBilling": "Membuka pesan lama, menguji, melihat pratinjau dan mengirim terjemahan dapat memakai kredit AI. Teks dikirim ke penyedia pilihan Anda.",
       "title": "Terjemahan percakapan",
       "description": "Terjemahkan pesan pelanggan untuk tim Anda, dan balasan Anda untuk pelanggan, langsung di Kotak Masuk.",
       "saved": "Pengaturan terjemahan disimpan",
@@ -322,7 +335,8 @@
         "noExtractableContent": "Tidak ada konten yang dapat diekstrak. Periksa baris header spreadsheet, atau file mungkin berupa hasil pindaian atau kosong.",
         "noEmbeddingProvider": "Penyedia embedding belum dikonfigurasi.",
         "enqueueFailed": "File tersimpan tetapi pemrosesan tidak dapat diantrekan. Indeks ulang untuk mencoba lagi.",
-        "unknown": "Pemrosesan gagal secara tak terduga."
+        "unknown": "Pemrosesan gagal secara tak terduga.",
+        "creditsExhausted": "Pemilik workspace kehabisan kredit AI. Beli kredit AI lagi, lalu proses ulang file."
       }
     },
     "reindex": {
@@ -357,11 +371,12 @@
       "conflict": "File ini sedang diproses, sehingga parameter baru tidak diterapkan. Coba lagi setelah pemrosesan selesai."
     },
     "chunks": {
-      "indexOutdated": "Beberapa chunk belum memiliki posisi. Indeks ulang file untuk memberi nomor."
+      "indexOutdated": "Beberapa chunk belum memiliki posisi. Indeks ulang file untuk memberi nomor.",
+      "embeddingModelChanged": "File ini di-embed dengan model embedding lain, jadi pencarian dan agen AI melewatinya. Proses ulang untuk meng-embed-nya dengan {model}. {aiPlatform, select, true {Proses ulang menggunakan kredit AI.} other {}}"
     },
     "description": "Berikan Agen Anda Akses ke PDF, Dokumen, dan Lainnya",
     "title": "Pengetahuan",
-    "noEmbeddingProvider": "Tidak ada penyedia embedding yang dikonfigurasi. Embedding file AI memerlukan integrasi OpenAI atau Gemini. DeepSeek dan Claude tidak mendukung model embedding.",
+    "noEmbeddingProvider": "Tidak ada penyedia embedding. Hubungkan integrasi OpenAI atau Gemini, atau aktifkan AI Platform dengan penyedia OpenAI atau Gemini. DeepSeek, Claude, dan Muse tidak dapat meng-embed file AI.",
     "testQuery": {
       "title": "Test query",
       "description": "Pilih file, ajukan pertanyaan, dan lihat chunk mana yang menjawabnya. Hanya langkah pengambilan yang disimulasikan; tidak ada jawaban AI yang dihasilkan.",
@@ -410,7 +425,8 @@
         "allBelowThreshold": "Chunk ditemukan tetapi semuanya di bawah ambang batas. Coba ambang batas uji yang lebih rendah.",
         "noMatches": "Tidak ada chunk yang cocok.",
         "agentHasNoFiles": "Agen ini tidak memiliki file knowledge."
-      }
+      },
+      "embeddingOutdatedFiles": "{count, plural, one {# file} other {# file}} yang di-embed dengan model embedding lain dilewati. Proses ulang agar disertakan dalam pencarian."
     },
     "create": {
       "trigger": "Tambah pengetahuan",
@@ -436,7 +452,8 @@
         "invalidRedirect": "URL dialihkan ke alamat yang tidak valid.",
         "uploadPathNotAllowed": "File yang diunggah tidak diizinkan. Harap unggah ulang."
       }
-    }
+    },
+    "creditsExhausted": "Pemilik workspace kehabisan kredit AI, jadi file AI tidak dapat di-embed melalui AI Platform. Beli kredit AI lagi atau hubungkan kunci OpenAI atau Gemini Anda sendiri."
   },
   "aiFunctions": {
     "description": "Konfigurasikan fungsi LLM agar agen AI Anda lebih cerdas",
@@ -511,6 +528,7 @@
     "messagesSent": "Pesan Terkirim",
     "selectRange": "Pilih rentang",
     "dateFilterPreset": "Preset filter tanggal",
+    "refresh": "Muat ulang",
     "noResults": "Tidak ada hasil.",
     "noData": "Tidak ada data",
     "errorLogRetentionNotice": "Hanya log kesalahan {days} hari terakhir yang disimpan.",
@@ -607,7 +625,11 @@
       "mac": "Anda telah mencapai batas kontak aktif bulanan. Tingkatkan paket untuk menjangkau lebih banyak."
     },
     "pastDue": {
-      "message": "Pembayaran terakhir Anda gagal. Perbarui metode pembayaran agar workspace tetap aktif."
+      "message": "Pembayaran terakhir Anda gagal. Perbarui metode pembayaran agar workspace tetap aktif.",
+      "bannerTitle": "Pembayaran gagal",
+      "bannerDescription": "Pembuatan sumber daya baru dinonaktifkan hingga Anda memperbarui metode pembayaran. Anda masih dapat memutuskan kanal dan menjadwalkan penghapusan workspace.",
+      "bannerCta": "Perbarui pembayaran",
+      "createDisabled": "Pembuatan {feature} baru dinonaktifkan hingga Anda memperbarui metode pembayaran."
     },
     "trial": {
       "planName": "Uji coba",
@@ -1240,7 +1262,7 @@
       "fromGoogleAd": "Dari Google Ads",
       "fromTiktokAd": "Dari iklan TikTok",
       "clickedAd": "Mengeklik iklan",
-      "clickedAdProvider": "Platform iklan yang diklik",
+      "clickedAdProvider": "Jaringan iklan yang diklik",
       "visitedWebPage": "Halaman web yang dikunjungi",
       "visitedWebParam": "Berkunjung dengan parameter kampanye",
       "privateReplyReceived": "Menerima balasan pribadi dari postingan",
@@ -1251,7 +1273,10 @@
       "adProviders": {
         "meta": "Meta",
         "google": "Google",
-        "tiktok": "TikTok"
+        "tiktok": "TikTok",
+        "zalo": "Zalo",
+        "line": "LINE",
+        "telegram": "Telegram"
       },
       "ctwaConversion": "Konversi iklan",
       "lastUserInputTypes": {
@@ -1340,6 +1365,9 @@
       },
       "adPrefix": "iklan",
       "allAds": "semua iklan"
+    },
+    "clickedAdSelector": {
+      "inboxCount": "{count, plural, one {# kotak masuk} other {# kotak masuk}}"
     },
     "noTopic": "Tanpa topik",
     "trackingSince": "Dilacak sejak {date}. Aktivitas sebelumnya tidak disertakan.",
@@ -1430,6 +1458,9 @@
     "zaloPersonal": {
       "label": "Zalo Pribadi"
     },
+    "tiktokPersonal": {
+      "label": "TikTok Personal"
+    },
     "telegram": {
       "label": "Telegram",
       "botToken": "Token Bot",
@@ -1497,6 +1528,7 @@
       "anyConditions": "Salah satu kondisi di bawah.",
       "label": "Filter kontak",
       "onlyContactsMatch": "Hanya kontak yang cocok dengan",
+      "invalidFilter": "Filter dari tautan tidak valid: tidak ada kontak yang cocok. Hapus untuk melihat kontak.",
       "moreOptions": "Opsi Lainnya"
     },
     "contactNote": {
@@ -1797,10 +1829,10 @@
       "label": "ID Kontak"
     },
     "channelIdentity": {
-      "psid": "PSID (ID khusus Halaman)",
-      "igsid": "IGSID (ID khusus Instagram)",
+      "psid": "PSID",
+      "igsid": "IGSID",
       "whatsappId": "WhatsApp ID",
-      "bsuid": "BSUID (ID pengguna khusus bisnis)",
+      "bsuid": "BSUID",
       "zaloUserId": "ID Pengguna Zalo",
       "telegramChatId": "ID Chat Telegram",
       "tiktokUserId": "ID Pengguna TikTok",
@@ -1808,11 +1840,19 @@
       "webchatGuestId": "ID Tamu Webchat",
       "externalId": "ID Eksternal",
       "channelId": "ID Kanal",
-      "lineUserId": "ID Pengguna LINE"
+      "lineUserId": "ID Pengguna LINE",
+      "hint": {
+        "psid": "ID khusus Halaman",
+        "igsid": "ID khusus Instagram",
+        "bsuid": "ID pengguna khusus bisnis"
+      }
     },
     "channelProfile": {
       "followsBusiness": "Mengikuti bisnis",
       "followerCount": "Pengikut",
+      "followsOfficialAccount": "Mengikuti OA",
+      "isFriend": "Teman",
+      "addedAsFriend": "Ditambahkan sebagai teman",
       "yes": "Ya",
       "no": "Tidak",
       "messagingWindow": {
@@ -2561,7 +2601,8 @@
       "label": "Token Akses API"
     },
     "fullName": {
-      "label": "Nama Lengkap"
+      "label": "Nama Lengkap",
+      "hint": "Nama yang ditampilkan di kotak masuk Anda."
     },
     "botFields": {
       "label": "Kolom Bot"
@@ -2800,7 +2841,9 @@
       "featureMessagingDescription": "Terima dan kirim pesan langsung. TikTok tidak menyediakan pesan untuk akun yang terdaftar di EEA, Swiss, atau Inggris — matikan untuk akun tersebut.",
       "featureComments": "Komentar",
       "featureCommentsDescription": "Terima komentar untuk otomatisasi komentar: balasan publik, suka, dan sembunyikan.",
-      "featuresReconnectHint": "Perubahan berlaku untuk akun yang terhubung mulai sekarang. Hubungkan ulang akun yang ada untuk memperbarui izinnya."
+      "featuresReconnectHint": "Perubahan berlaku untuk akun yang terhubung mulai sekarang. Hubungkan ulang akun yang ada untuk memperbarui izinnya.",
+      "welcomeFlowDescription": "Dikirim saat seseorang mengirim pesan ke akun TikTok ini untuk pertama kali, menggantikan Kata kunci dan Balasan default.",
+      "businessAccountRequired": "TikTok memerlukan akun Business. Akun pribadi dan Kreator tidak dapat dihubungkan."
     },
     "drip": {
       "label": "Drip"
@@ -3031,6 +3074,13 @@
       "dataManager": "API Data Manager (direkomendasikan)",
       "legacy": "API unggah lama"
     },
+    "googleAdsAccessLevel": {
+      "label": "Tingkat akses Google Ads",
+      "hint": "Atur sesuai tingkat akses yang disetujui Google untuk proyek Google Cloud ini.",
+      "explorer": "Explorer",
+      "basic": "Basic",
+      "standard": "Standard"
+    },
     "referralName": {
       "label": "Nama perujuk"
     },
@@ -3137,6 +3187,19 @@
     "beta": "Beta",
     "smsOptIn": {
       "label": "Persetujuan SMS"
+    },
+    "tiktokAds": {
+      "label": "TikTok Ads",
+      "appId": "ID aplikasi",
+      "secret": "Rahasia aplikasi",
+      "secretKeepHint": "Kosongkan untuk mempertahankan rahasia aplikasi yang tersimpan.",
+      "secretIsSet": "Rahasia aplikasi sudah diatur.",
+      "secretIsNotSet": "Rahasia aplikasi belum diatur.",
+      "secretRequired": "Masukkan rahasia aplikasi: belum ada yang tersimpan.",
+      "authorizationUrl": "URL otorisasi pengiklan",
+      "authorizationUrlHint": "Salin dari halaman aplikasi TikTok Anda (Basic Information). Harus alamat TikTok yang diawali https://.",
+      "redirectUrl": "URL pengalihan",
+      "redirectUrlHint": "Tambahkan URL ini ke URL pengalihan aplikasi di TikTok."
     }
   },
   "flows": {
@@ -4027,17 +4090,19 @@
       "automationRules": "Aturan otomatisasi",
       "groupResources": "Sumber daya",
       "soon": "Segera",
-      "backToMainMenu": "Menu utama"
+      "backToMainMenu": "Menu utama",
+      "time": "Waktu",
+      "trackingLinks": "Tautan pelacakan"
     },
     "soon": {
-      "campaigns": "Lihat kampanye, set iklan, dan iklan dalam satu pohon, nyalakan atau matikan, serta ubah anggaran dan jadwal.",
-      "creatives": "Pustaka gambar, video, dan materi iklan, dengan pratinjau untuk setiap penempatan.",
-      "audiences": "Kelola audiens yang sudah dibuat dan buat audiens serupa, audiens situs web, dan audiens interaksi.",
+      "campaigns": "Lihat kampanye, set iklan, dan iklan di satu tempat; nyalakan atau matikan, serta ubah anggaran dan jadwal.",
+      "creatives": "Pustaka gambar, video, dan materi kreatif, dengan pratinjau untuk setiap penempatan.",
+      "audiences": "Kelola audiens dan buat audiens serupa, audiens situs web, dan audiens interaksi.",
       "automationRules": "Jeda iklan atau ubah anggaran saat sebuah metrik melewati batas, dan dapatkan peringatan saat iklan ditolak atau anggarannya habis."
     },
     "connectAccounts": {
       "adAccountName": "Nama Akun Iklan",
-      "adAccountsReconnectBanner": "Token akun iklan Meta Anda telah berakhir atau kehilangan izin. Hubungkan kembali Iklan Facebook agar pelaporan iklan tetap tersedia.",
+      "adAccountsReconnectBanner": "Akses ke akun iklan Meta Anda telah berakhir atau dicabut. Hubungkan kembali Iklan Facebook agar laporan iklan tetap tampil.",
       "adAccountsEmpty": "Tidak ditemukan akun iklan Meta untuk koneksi Iklan Facebook ini.",
       "reconnect": "Hubungkan Kembali",
       "reconnectSuccess": "Akun WhatsApp berhasil dihubungkan kembali.",
@@ -4067,14 +4132,14 @@
       "retarget": "Retarget",
       "thoseWhoStartedConversation": "Mereka yang memulai percakapan",
       "retargetDialog": {
-        "title": "Retarget kontak iklan",
+        "title": "Retarget pelanggan dari iklan",
         "createAudience": "Buat audiens",
         "useExistingAudience": "Gunakan audiens yang ada",
         "audienceName": "Nama audiens",
         "audiencePrefix": "Iklan",
         "confirm": "Mulai sinkronisasi",
-        "success": "Sinkronisasi audiens retarget dimasukkan ke antrean.",
-        "error": "Gagal memasukkan sinkronisasi audiens retarget ke antrean.",
+        "success": "Menyinkronkan audiens retarget.",
+        "error": "Tidak dapat memulai sinkronisasi audiens retarget.",
         "pickChannel": "Pilih saluran",
         "pickInbox": "Pilih kotak masuk"
       },
@@ -4091,13 +4156,13 @@
         "contactName": "Nama kontak",
         "phone": "Telepon",
         "adId": "ID Iklan",
-        "occurredAt": "Terjadi pada",
+        "occurredAt": "Waktu",
         "channel": "Saluran"
       },
       "inboxFilter": {
         "label": "Kotak masuk",
         "chooseChannel": "Pilih saluran terlebih dahulu",
-        "dropped": "{count, plural, one {# kotak masuk di tautan tidak tersedia dan diabaikan.} other {# kotak masuk di tautan tidak tersedia dan diabaikan.}}",
+        "dropped": "{count, plural, one {# kotak masuk di tautan tidak dapat dipakai dan dilewati.} other {# kotak masuk di tautan tidak dapat dipakai dan dilewati.}}",
         "clear": "Hapus filter kotak masuk",
         "more": "Kotak masuk: {count}"
       }
@@ -4117,10 +4182,10 @@
       "noTags": "Tidak ditemukan tag.",
       "keywordRules": "Aturan kata kunci",
       "selectKeywordRules": "Pilih aturan kata kunci",
-      "noKeywordRules": "Tidak ditemukan aturan kata kunci masuk.",
+      "noKeywordRules": "Belum ada aturan kata kunci untuk pesan masuk.",
       "replyOptions": "Opsi balasan",
       "firstReplyOnly": "Hanya pesan pertama",
-      "dedupeNote": "Maksimal 1 peristiwa per hari untuk setiap percakapan per aturan."
+      "dedupeNote": "Setiap percakapan mengirim maksimal 1 peristiwa per hari untuk setiap aturan."
     },
     "overview": {
       "lastUpdated": "Terakhir diperbarui {time}",
@@ -4128,8 +4193,8 @@
       "conversationsOnly": "Percakapan dari semua iklan, dihitung dari kotak masuk Anda.",
       "otherAds": "Percakapan dari iklan lain",
       "groups": {
-        "facebook": "Data Facebook",
-        "conversations": "Data percakapan"
+        "facebook": "Dari Facebook",
+        "conversations": "Dari percakapan"
       },
       "chart": {
         "title": "Performa dari waktu ke waktu",
@@ -4137,22 +4202,22 @@
         "spend": "Pengeluaran ({currency}, sumbu kiri)",
         "conversations": "Percakapan dari iklan (sumbu kanan)",
         "description": "Pengeluaran dan percakapan dari iklan per hari, {from} – {to}.",
-        "inboxSpendCaption": "Biaya untuk seluruh akun iklan; percakapan untuk kotak masuk yang dipilih."
+        "inboxSpendCaption": "Pengeluaran mencakup seluruh akun iklan; percakapan mencakup kotak masuk yang dipilih."
       },
       "actions": {
         "connectMeta": "Hubungkan Meta",
         "reconnect": "Hubungkan kembali"
       },
       "warnings": {
-        "throttled": "Facebook membatasi panggilan untuk akun iklan ini. Menampilkan data dari {time}; akan diperbarui sekitar {minutes} menit lagi.",
-        "providerUnavailable": "Facebook tidak dapat dijangkau. Menampilkan data dari {time}; data akan diperbarui saat Facebook tersedia kembali.",
-        "rateLimited": "Terlalu banyak laporan diminta untuk workspace ini. Menampilkan data dari {time}; data akan diperbarui dalam sekitar {minutes} menit.",
-        "someSourcesNeedReconnect": "{source} perlu dihubungkan kembali. Akun iklan yang hanya dapat dibaca oleh koneksi ini tidak disertakan."
+        "throttled": "Facebook membatasi akses ke akun iklan ini. Menampilkan data dari {time}; akan diperbarui sekitar {minutes} menit lagi.",
+        "providerUnavailable": "Facebook tidak dapat dijangkau. Menampilkan data dari {time}; data akan diperbarui saat Facebook kembali normal.",
+        "rateLimited": "Workspace ini meminta terlalu banyak laporan. Menampilkan data dari {time}; data akan diperbarui dalam sekitar {minutes} menit.",
+        "someSourcesNeedReconnect": "{source} perlu dihubungkan kembali. Akun iklan yang hanya dapat dibaca koneksi ini tidak dihitung."
       },
       "states": {
         "notConnected": {
           "title": "Hubungkan Meta untuk melihat statistik iklan",
-          "body": "Statistik dibaca dari akun iklan Anda dan ditampilkan di samping percakapan yang dibawa iklan Anda ke ChatbotX."
+          "body": "Lihat biaya dan hasil iklan di samping percakapan yang dibawa iklan Anda ke ChatbotX."
         },
         "notConnectedMember": {
           "title": "Meta belum terhubung",
@@ -4164,7 +4229,7 @@
         },
         "adAccountNotFound": {
           "title": "Akun iklan tidak ditemukan",
-          "body": "Akun iklan yang dipilih tidak lagi dapat dijangkau melalui koneksi saat ini. Pilih akun lain."
+          "body": "Akun iklan yang dipilih tidak lagi dapat diakses. Pilih akun lain."
         },
         "tooLarge": {
           "title": "Laporan terlalu besar",
@@ -4175,13 +4240,13 @@
         },
         "unavailable": {
           "title": "Statistik sementara tidak tersedia",
-          "body": "Facebook membatasi panggilan untuk akun iklan ini. Coba lagi sekitar {minutes} menit lagi.",
+          "body": "Facebook membatasi akses ke akun iklan ini. Coba lagi sekitar {minutes} menit lagi.",
           "providerUnavailable": "Data Facebook tidak dapat dimuat. Coba lagi.",
-          "rateLimited": "Terlalu banyak laporan dibuat di ruang kerja ini dalam satu menit terakhir. Coba lagi sebentar lagi."
+          "rateLimited": "Workspace ini telah membuat terlalu banyak laporan. Coba lagi dalam beberapa menit."
         },
         "rangeTooOld": {
           "title": "Rentang dimulai terlalu awal",
-          "body": "Rentang dimulai sebelum riwayat yang tersimpan. Pilih tanggal mulai yang lebih akhir."
+          "body": "Tidak ada data tersimpan sejauh itu. Pilih tanggal mulai yang lebih akhir."
         },
         "failed": {
           "title": "Gagal memuat statistik",
@@ -4189,7 +4254,6 @@
         },
         "noAds": {
           "title": "Akun iklan ini belum memiliki iklan",
-          "body": "Setelah akun memiliki iklan, statistiknya akan muncul di sini.",
           "action": "Buat iklan Click-to-Message"
         },
         "noMatch": {
@@ -4202,18 +4266,18 @@
         },
         "inboxesUnavailable": {
           "title": "Kotak masuk ini tidak tersedia",
-          "body": "Kotak masuk di tautan ini sudah tidak ada atau milik saluran lain. Hapus filter kotak masuk untuk melihat iklan lagi."
+          "body": "Kotak masuk di tautan ini telah dihapus atau milik saluran lain. Hapus filter kotak masuk untuk melihat iklan lagi."
         }
       },
       "reach": {
-        "accounts": "Tidak tersedia saat menjumlahkan beberapa akun iklan",
+        "accounts": "Tidak tersedia saat menggabungkan beberapa akun iklan",
         "inbox": "Tidak tersedia saat memfilter menurut kotak masuk"
       },
       "accounts": {
         "excluded": "Akun iklan ini tidak termasuk dalam total:",
-        "incomplete": "Daftar akun iklan mungkin tidak lengkap, sehingga ada akun yang mungkin hilang dari total ini.",
+        "incomplete": "Daftar akun iklan mungkin tidak lengkap, sehingga total bisa kehilangan satu akun.",
         "reasons": {
-          "throttled": "Facebook membatasi panggilan",
+          "throttled": "Facebook membatasi akses",
           "providerUnavailable": "Facebook tidak dapat dijangkau",
           "reconnectRequired": "perlu dihubungkan ulang",
           "adAccountNotFound": "tidak dapat dijangkau lagi"
@@ -4252,20 +4316,20 @@
         "placeholder": "Cari kampanye, set iklan, iklan, atau ID"
       },
       "table": {
-        "title": "Statistik per ID iklan",
-        "tooltip": "Semua iklan di akun (kecuali yang dihapus), termasuk iklan yang belum tayang. Metrik mencakup rentang tanggal yang dipilih.",
+        "title": "Statistik per iklan",
+        "tooltip": "Semua iklan yang tidak dihapus, termasuk iklan yang belum tayang. Angka mencakup tanggal yang dipilih.",
         "tooltipAria": "Cakupan data",
         "caption": "{count} iklan · {account}",
         "adId": "ID iklan",
         "name": "Nama",
         "status": "Status",
         "actions": "Tindakan",
-        "unattributed": "Tidak dikaitkan dengan iklan",
-        "unattributedHint": "Percakapan dari iklan yang ID iklannya tidak dikirim Facebook",
+        "unattributed": "Tidak ditautkan ke iklan",
+        "unattributedHint": "Percakapan dari iklan yang Ad ID-nya tidak dikirim Facebook",
         "account": "Akun iklan"
       },
       "pager": {
-        "range": "{from}–{to} dari {total} iklan",
+        "range": "{from}–{to} dari {total} {noun}",
         "perPage": "{count} baris / halaman",
         "perPageAria": "Baris per halaman",
         "previous": "Sebelumnya",
@@ -4280,15 +4344,60 @@
       },
       "otherAds": {
         "title": "Iklan lain dengan percakapan",
-        "hint": "Iklan ini berada di akun iklan lain, atau sudah diarsipkan atau dihapus."
+        "hint": "Iklan ini milik akun iklan lain, atau sudah diarsipkan atau dihapus."
       }
+    },
+    "google": {
+      "network": {
+        "label": "Jaringan",
+        "meta": "Meta",
+        "google": "Google"
+      },
+      "campaigns": {
+        "title": "Kampanye Google Ads",
+        "total": "Total",
+        "empty": "Akun Google Ads ini tidak memiliki kampanye pada rentang ini.",
+        "search": "Cari kampanye"
+      },
+      "states": {
+        "notConnected": {
+          "title": "Google Ads belum terhubung",
+          "body": "Hubungkan Google Ads untuk melihat statistik kampanye."
+        },
+        "reconnectRequired": {
+          "title": "Hubungkan ulang Google Ads",
+          "body": "Koneksi Google Ads kedaluwarsa atau kehilangan izinnya. Hubungkan ulang untuk melanjutkan."
+        },
+        "adAccountNotFound": {
+          "title": "Akun Google Ads tidak ditemukan",
+          "body": "Akun Google yang terhubung tidak lagi dapat membaca akun Google Ads ini."
+        },
+        "unavailable": {
+          "title": "Statistik Google Ads sementara tidak tersedia",
+          "body": "Google membatasi akses ke statistik kampanye. Coba lagi dalam sekitar {minutes} menit."
+        }
+      },
+      "stale": "Statistik Google Ads tidak dapat diperbarui. Menampilkan data dari {time}."
+    },
+    "accountSelection": {
+      "title": "Akun iklan di Ads",
+      "description": "Laporan dan tindakan hanya mencakup akun yang dipilih.",
+      "pickOne": "Pilih setidaknya satu akun.",
+      "saveError": "Gagal menyimpan. Coba lagi.",
+      "count": "Dipilih {count}/{total}",
+      "search": "Cari akun",
+      "noMatch": "Akun tidak ditemukan.",
+      "laterNotIncluded": "Akun yang ditambahkan nanti tidak disertakan.",
+      "saved": "Tersimpan.",
+      "selectAll": "Pilih semua",
+      "clearAll": "Batal pilih semua"
     },
     "connections": {
       "disconnect": {
-        "description": "{connection} tidak akan lagi dipakai untuk membaca statistik dan mengelola iklan di ChatbotX.\nChatbotX akan menghapus koneksi ini. Izin ads_management dan ads_read Meta dicabut untuk akun Facebook tersebut hanya jika tidak ada koneksi lain yang masih menggunakannya; izin lainnya tidak pernah dicabut.\nStatistik yang sudah disinkronkan tetap disimpan. Iklan yang berjalan di Meta tidak dihentikan."
+        "description": "{connection} tidak akan lagi dipakai untuk membaca statistik atau mengelola iklan di ChatbotX.\nIzin ads_management dan ads_read Meta dicabut untuk akun Facebook ini hanya jika tidak ada koneksi lain yang menggunakannya; izin lainnya tidak pernah dicabut.\nStatistik yang sudah disinkronkan tetap disimpan. Iklan yang berjalan di Meta tidak dihentikan."
       },
       "joinedLabel": "{first} – {second}",
-      "askSuperAdmin": "Minta admin ruang kerja dengan akses Iklan untuk menghubungkan, menghubungkan ulang, atau memutuskan akun iklan.",
+      "askSuperAdmin": "Hanya admin workspace dengan akses Iklan yang dapat menghubungkan, menghubungkan ulang, atau memutuskan akun iklan.",
       "status": {
         "connected": "Terhubung",
         "reconnectRequired": "Perlu dihubungkan ulang",
@@ -4297,12 +4406,519 @@
       "kinds": {
         "adsWide": {
           "title": "Meta Ads",
-          "description": "Membaca statistik akun iklan Anda dan mengelola iklan di seluruh workspace."
+          "description": "Membaca statistik dan mengelola iklan dari akun iklan Meta Anda."
         },
         "googleAds": {
           "title": "Google Ads",
           "description": "Mengirim konversi dari percakapan ke Google Ads."
+        },
+        "tiktokAds": {
+          "title": "TikTok Ads",
+          "description": "Membaca statistik dari akun TikTok Ads Anda."
         }
+      },
+      "tiktokAds": {
+        "more": "+{count} lagi",
+        "disconnectDescription": "ChatbotX akan berhenti memakai koneksi TikTok Ads ini dan mencabut aksesnya. Akun iklan dan iklan TikTok Anda tidak berubah. Kanal TikTok (pesan, komentar, postingan) tidak terpengaruh."
+      },
+      "sync": {
+        "lastSynced": "Terakhir disinkronkan {time}",
+        "neverSynced": "Belum disinkronkan",
+        "syncNow": "Sinkronkan sekarang",
+        "failed": "Sinkronisasi tidak dapat diantrekan. Coba lagi nanti.",
+        "cooldown": "Baru saja disinkronkan. Coba lagi dalam {minutes} menit.",
+        "loadFailed": "Status sinkronisasi tidak dapat dimuat. Coba lagi nanti.",
+        "inProgress": "Sinkronisasi akun ini sedang berjalan.",
+        "error": {
+          "reconnectRequired": "Hubungkan ulang koneksi ini untuk menyinkronkan lagi.",
+          "throttled": "Jaringan membatasi permintaan. Kami akan mencoba lagi segera.",
+          "incomplete": "Akun ini terlalu besar: hanya sebagian yang dapat disinkronkan.",
+          "other": "Sinkronisasi gagal. Kami akan mencoba lagi nanti."
+        },
+        "queued": "Sinkronisasi diantrekan. Akan dimulai dalam beberapa menit.",
+        "availableIn": "Sinkronkan sekarang tersedia lagi {time}.",
+        "pass": {
+          "running": "Sedang menyinkronkan…",
+          "queued": "Dalam antrean: akan segera dimulai.",
+          "postponed": "Ditunda hingga {time}."
+        },
+        "wait": {
+          "budget": "Menunggu ruang di anggaran permintaan jaringan. Sinkronisasi berjalan sendiri begitu ada ruang.",
+          "providerThrottled": "Jaringan meminta kami memperlambat. Kami akan mencoba lagi secara otomatis.",
+          "storeUnavailable": "Sinkronisasi dijeda sebentar dari sisi kami. Akan berlanjut sendiri."
+        },
+        "delayed": "Terlambat. Akan menyusul sendiri; jika berlangsung lebih dari satu jam, hubungi dukungan.",
+        "accessLost": "Kami kehilangan akses ke akun iklan ini. Hubungkan ulang agar tetap tersinkron.",
+        "refusal": {
+          "disabled": "Sinkronisasi tidak tersedia untuk jaringan ini saat ini.",
+          "notSyncable": "Akun iklan ini tidak dapat disinkronkan sekarang: belum dipilih, akses ke akun ini hilang, atau sedang menunggu anggaran.",
+          "planExpired": "Paket Anda telah berakhir. Perpanjang untuk menyinkronkan lagi."
+        },
+        "network": {
+          "switchedOff": "Sinkronisasi iklan dijeda di platform ini. Laporan tetap membaca langsung dari jaringan.",
+          "noCredential": "Sinkronisasi latar belakang belum disiapkan untuk jaringan ini di platform ini. Laporan tetap membaca langsung dari jaringan.",
+          "discovering": "Mencari akun iklan Anda…",
+          "notDiscovered": "Akun iklan Anda akan muncul di sini setelah pemeriksaan pertama.",
+          "noAccounts": "Tidak ada akun iklan yang ditemukan pada koneksi ini.",
+          "nextTry": "Percobaan berikutnya {time}.",
+          "discoveryFailed": {
+            "reconnectRequired": "Kami tidak dapat menampilkan daftar akun iklan Anda: hubungkan ulang koneksi ini.",
+            "permission": "Kami tidak dapat menampilkan daftar akun iklan Anda: koneksi ini kekurangan satu izin. Hubungkan ulang dan izinkan semua izin yang diminta.",
+            "throttled": "Kami belum dapat menampilkan daftar akun iklan Anda: jaringan sedang membatasi permintaan.",
+            "other": "Kami tidak dapat menampilkan daftar akun iklan Anda karena kesalahan sementara."
+          }
+        },
+        "rediscover": {
+          "action": "Periksa akun iklan",
+          "queued": "Memeriksa akun iklan. Akun baru akan muncul dalam beberapa menit.",
+          "cooldown": "Baru saja diperiksa. Coba lagi dalam {minutes} menit.",
+          "failed": "Pemeriksaan tidak dapat dimulai. Coba lagi nanti.",
+          "noConnection": "Hubungkan akun iklan terlebih dahulu."
+        },
+        "showAll": "Tampilkan semua {count} akun iklan",
+        "showAllAccounts": "Tampilkan semua akun iklan",
+        "showLess": "Tampilkan lebih sedikit",
+        "networkCard": {
+          "description": "Akun iklan yang dijangkau koneksi Click-to-Message Anda disinkronkan di sini."
+        }
+      },
+      "unavailable": "Status {connection} tidak dapat dimuat saat ini."
+    },
+    "errors": {
+      "notYetAvailable": "Belum didukung: menunggu persetujuan TikTok. Tidak ada yang berubah di akun Anda.",
+      "reconnectRequired": "Hubungkan ulang untuk memberikan satu izin tambahan.",
+      "networkHidden": "Jaringan iklan ini tidak tersedia di platform ini."
+    },
+    "time": {
+      "filters": {
+        "network": "Jaringan iklan",
+        "allNetworks": "Semua jaringan",
+        "more": "Filter ({count})",
+        "fromHour": "Dari jam",
+        "toHour": "Sampai jam"
+      },
+      "bucket": {
+        "label": "Kelompokkan menurut",
+        "day": "Hari",
+        "hour": "Jam",
+        "hourDisabled": "Tampilan per jam memerlukan rentang maksimal 31 hari"
+      },
+      "chart": {
+        "description": "Nomor telepon, percakapan, dan pesanan baru dari iklan menurut waktu",
+        "phones": "Telepon dari iklan",
+        "conversations": "Percakapan dari iklan",
+        "orders": "Pesanan baru"
+      },
+      "table": {
+        "caption": "Percakapan, telepon, dan pesanan dari iklan menurut waktu",
+        "time": "Waktu",
+        "adConversations": "Percakapan dari iklan",
+        "networkConversations": "Percakapan dari {network}",
+        "organic": "Percakapan organik",
+        "allConversations": "Semua percakapan",
+        "phones": "Telepon dari iklan",
+        "newOrders": "Pesanan baru",
+        "closedOrders": "Pesanan selesai",
+        "unknownOrders": "Pesanan tidak diketahui",
+        "closeRate": "Tingkat penutupan",
+        "revenue": "Pendapatan",
+        "total": "Total",
+        "helpLabel": "Tentang {column}",
+        "help": {
+          "adConversations": "Percakapan baru dari pelanggan (tanpa pesan langsung dalam 7 hari sebelumnya), dikreditkan ke klik iklan terakhirnya dalam 7 hari.",
+          "network": "Sama, hanya untuk iklan dari jaringan ini.",
+          "organic": "Percakapan baru dari pelanggan (tanpa pesan langsung dalam 7 hari sebelumnya) tanpa klik iklan dalam 7 hari.",
+          "phones": "Nomor telepon yang dikirim pelanggan dalam 7 hari setelah klik iklan. Lihat catatan di bawah tabel untuk cara penghitungannya.",
+          "newOrders": "Pesanan yang dibuat dalam 7 hari setelah klik iklan pelanggan, dikreditkan ke klik terakhir.",
+          "closed": "Pesanan baru yang dikonfirmasi dalam 7 hari setelah klik itu, tidak dibatalkan atau direfund.",
+          "unknown": "Pesanan yang dikonfirmasi, dikirim, atau selesai tanpa waktu konfirmasi yang diketahui (seperti pesanan Shopify atau WooCommerce). Tidak dihitung dalam rasio penutupan.",
+          "closeRate": "Pesanan ditutup dibagi (pesanan baru dikurangi pesanan tidak diketahui).",
+          "revenue": "Total pesanan ditutup, satu baris per mata uang, tidak pernah dijumlahkan."
+        },
+        "phonesNote": {
+          "perAdClick": "Pelanggan yang mengirim nomor beberapa kali setelah klik iklan yang sama dihitung satu kali dalam total.",
+          "perContact": "Setiap pelanggan dihitung sekali dalam total, berapa pun nomor yang ditinggalkan.",
+          "perMessage": "Setiap pesan dengan nomor telepon dihitung satu kali."
+        }
+      },
+      "networkOther": "Jaringan lain",
+      "provisional": "Sementara",
+      "provisionalHint": "Angka ini masih bisa berubah: klik bisa tercatat hingga 72 jam kemudian dan pesanan bisa dibatalkan atau direfund setelahnya.",
+      "notCounted": "Belum dihitung: penghitungan dimulai {since}",
+      "notCountedYet": "Belum dihitung",
+      "unavailableWithNetwork": "Tidak tersedia saat memfilter berdasarkan jaringan iklan",
+      "notStarted": "Penghitungan baru dimulai saat fitur ini diaktifkan; hari-hari sebelumnya tidak memiliki angka.",
+      "empty": {
+        "title": "Tidak ada aktivitas iklan pada periode ini",
+        "body": "Tidak ada yang dihitung dengan filter ini. Coba rentang tanggal yang lebih luas.",
+        "bodyNoFilters": "Tidak ada yang terhitung dalam periode ini. Coba rentang tanggal yang lebih luas."
+      },
+      "error": {
+        "title": "Laporan tidak dapat dimuat",
+        "body": "Terjadi kesalahan. Coba lagi.",
+        "retry": "Coba lagi"
+      }
+    },
+    "attributed": {
+      "levels": {
+        "label": "Tingkat laporan",
+        "ad": "Iklan",
+        "campaign": "Kampanye",
+        "adSet": "Set iklan",
+        "adGroup": "Grup iklan"
+      },
+      "search": "Cari berdasarkan nama atau ID",
+      "onlyConversations": "Hanya baris yang ada percakapan",
+      "caption": "Angka kami dan angka jaringan iklan per iklan atau kampanye",
+      "groups": {
+        "own": "Data dari ChatbotX",
+        "network": "Data dari jaringan iklan"
+      },
+      "columns": {
+        "name": "Nama",
+        "conversations": "Percakapan",
+        "phones": "Nomor telepon",
+        "newOrders": "Pesanan baru",
+        "closedOrders": "Pesanan selesai",
+        "unknownOrders": "Pesanan tidak diketahui",
+        "closeRate": "Tingkat penutupan",
+        "revenue": "Pendapatan",
+        "spend": "Biaya",
+        "impressions": "Tayangan",
+        "clicks": "Klik",
+        "ctr": "CTR",
+        "cpc": "CPC",
+        "cpm": "CPM",
+        "actions": "Aksi",
+        "budget": "Anggaran",
+        "budgetRemaining": "Sisa",
+        "reach": "Jangkauan",
+        "frequency": "Frekuensi",
+        "newMessagingConversations": "Kontak pesan baru",
+        "messagingConversationsStarted": "Percakapan pesan yang dimulai",
+        "leads": "Prospek (Meta)",
+        "purchases": "Pembelian",
+        "purchaseValue": "Nilai pembelian",
+        "purchaseRoas": "ROAS",
+        "comments": "Komentar postingan",
+        "costPerClosedOrder": "Biaya per pesanan selesai",
+        "revenuePerSpend": "Pendapatan / pengeluaran",
+        "conversions": "Konversi (Google)",
+        "conversionsValue": "Nilai konversi (Google)",
+        "allConversions": "Semua konversi (Google)",
+        "tiktokDirectMessageConversations": "Percakapan DM TikTok",
+        "tiktokMessagingAppConversations": "Percakapan aplikasi pesan (TikTok)"
+      },
+      "help": {
+        "conversations": "Percakapan baru dari pelanggan (tanpa pesan langsung dalam 7 hari sebelumnya), dikaitkan dengan klik iklan terakhirnya dalam 7 hari.",
+        "phones": "Nomor telepon yang dikirim pelanggan dalam 7 hari setelah klik iklan, dihitung seperti dijelaskan catatan di bawah tabel. Total menghitungnya ulang dan tidak pernah menjumlahkan baris.",
+        "newOrders": "Pesanan yang dibuat dalam 7 hari setelah klik iklan pelanggan, dikaitkan dengan klik terakhir.",
+        "closedOrders": "Pesanan baru yang dikonfirmasi dalam 7 hari setelah klik itu, tidak dibatalkan atau dikembalikan dananya.",
+        "unknownOrders": "Pesanan yang dikonfirmasi, dikirim, atau selesai tanpa waktu konfirmasi yang diketahui (seperti pesanan Shopify atau WooCommerce). Tidak dihitung dalam tingkat penutupan.",
+        "closeRate": "Pesanan selesai dibagi (pesanan baru dikurangi pesanan tidak diketahui).",
+        "revenue": "Total pesanan selesai, satu baris per mata uang, tidak pernah dijumlahkan.",
+        "spend": "Jumlah yang dibelanjakan pada periode ini, dalam mata uang dan zona waktu akun iklan.",
+        "clicks": "Meta: klik tautan. Google: semua klik pada iklan. Total hanya ada jika satu jaringan dipilih.",
+        "ctr": "Klik dibagi tayangan (Meta: klik tautan). Total hanya ada jika satu jaringan dipilih.",
+        "cpc": "Pengeluaran dibagi klik (Meta: klik tautan). Total hanya ada jika satu jaringan dipilih.",
+        "cpm": "Biaya untuk setiap 1.000 tayangan.",
+        "budget": "Jumlah maksimal yang dapat dibelanjakan, per hari atau seumur kampanye. Set iklan dan iklan menampilkan anggaran dari level tempat mereka berbelanja.",
+        "budgetRemaining": "Anggaran total dikurangi yang sudah dibelanjakan.",
+        "reach": "Orang yang melihat iklan setidaknya sekali. Tidak pernah dijumlahkan antarbaris.",
+        "frequency": "Tayangan per orang yang dijangkau. Tidak pernah dijumlahkan antarbaris.",
+        "newMessagingConversations": "Orang yang mengirim pesan pertama kali, menurut hitungan Meta. Google dan TikTok tidak punya angka ini.",
+        "messagingConversationsStarted": "Percakapan yang dimulai dari iklan, menurut hitungan jaringan iklan.",
+        "leads": "Prospek yang dihitung Meta untuk iklan. Ini tidak sama dengan nomor telepon yang dihitung ChatbotX.",
+        "purchaseRoas": "Nilai pembelian dibagi pengeluaran, menurut angka jaringan.",
+        "revenuePerSpend": "Pendapatan di ChatbotX dibagi pengeluaran, dalam mata uang yang sama.",
+        "conversions": "Konversi menurut hitungan Google: hanya tindakan yang dihitung dalam Konversi. Google dapat memberi kredit sebagian konversi. Total hanya ada jika satu jaringan dipilih.",
+        "conversionsValue": "Nilai konversi tersebut menurut Google, dalam mata uang akun iklan. Total hanya ada jika satu jaringan dipilih.",
+        "allConversions": "Setiap tindakan konversi yang dicatat Google untuk iklan, termasuk yang tidak dihitung dalam Konversi. Total hanya ada jika satu jaringan dipilih.",
+        "tiktokDirectMessageConversations": "Percakapan di pesan langsung TikTok yang dikreditkan TikTok ke iklan. Tidak pernah dijumlahkan dengan angka aplikasi pesan atau percakapan ChatbotX.",
+        "tiktokMessagingAppConversations": "Percakapan yang dimulai di aplikasi pesan (Messenger, WhatsApp, Zalo, LINE...) yang dikreditkan TikTok ke iklan. Tidak pernah dijumlahkan dengan angka DM TikTok."
+      },
+      "row": {
+        "unknownAd": "Iklan tidak diketahui",
+        "unknownCampaign": "Kampanye tidak diketahui",
+        "adWithId": "Iklan {network} {id}",
+        "googleAdWithId": "Iklan Google {adId} · grup iklan {adGroupId}",
+        "campaignWithId": "Kampanye {network} {id}",
+        "noNetwork": "Jaringan iklan tidak diketahui",
+        "adSetWithId": "Set iklan {network} {id}",
+        "unknownAdSet": "Set iklan tidak diketahui",
+        "performanceMax": "Performa Maksimal: Google tidak punya grup iklan atau iklan untuknya.",
+        "unnamedAd": "{type} {id}",
+        "adGroupWithId": "Grup iklan Google {id}"
+      },
+      "missing": {
+        "noNetwork": "Klik tidak menyebutkan asal jaringan iklannya.",
+        "notConnected": "{network} tidak terhubung, jadi tidak ada angka.",
+        "unavailable": "Angka {network} tidak dapat dibaca saat ini.",
+        "notReturned": "{network} tidak mengembalikan angka untuk baris ini pada rentang yang dipilih.",
+        "acrossNetworks": "Tidak dijumlahkan antarjaringan. Pilih satu jaringan untuk melihat total.",
+        "noNetworkData": "Tidak ada angka jaringan iklan untuk baris ini.",
+        "unsupported": "{network} tidak punya angka ini.",
+        "unsupportedHere": "{network} hanya punya angka ini untuk: {levels}.",
+        "notReadYet": "ChatbotX belum dapat membaca angka {network}.",
+        "narrowed": "{network} hanya memberi angka untuk seluruh kampanye, jadi tidak ditampilkan dengan filter kanal atau kotak masuk.",
+        "summedAds": "Dengan filter kanal atau kotak masuk, baris ini adalah jumlah iklannya, jadi orang yang dijangkau tidak tersedia.",
+        "noBudget": "Tidak ada anggaran di level ini.",
+        "otherCurrency": "Pendapatan dan pengeluaran dalam mata uang berbeda, sehingga tidak dapat dibagi.",
+        "severalCurrencies": "Pengeluaran dalam beberapa mata uang, jadi tidak dibagi dengan pesanan.",
+        "noTotal": "Anggaran tidak dijumlahkan.",
+        "noTotalReach": "Tidak dijumlahkan: satu orang bisa melihat beberapa iklan.",
+        "reachRangeTooLong": "{network} hanya memberi jangkauan untuk rentang hingga 92 hari.",
+        "reachReadInParts": "{network} membaca rentang lebih dari 365 hari dalam dua bagian, jadi orang yang dijangkau tidak bisa dijumlahkan."
+      },
+      "coverage": {
+        "title": "Beberapa angka jaringan iklan tidak ada. Angka kami sendiri lengkap.",
+        "titleSelection": "Beberapa angka jaringan iklan tidak ada, jadi angka kami untuk akun iklan tersebut mungkin juga tidak lengkap.",
+        "item": "{network}: {reason}",
+        "notConnected": "tidak terhubung",
+        "stale": "angka dari {time}",
+        "retryAfter": "Coba lagi dalam {minutes} mnt.",
+        "partial": "{count, plural, =0 {daftar akun iklan tidak lengkap} one {# akun iklan tidak dapat dibaca} other {# akun iklan tidak dapat dibaca}} ({reason})",
+        "reasons": {
+          "reconnectRequired": "hubungkan ulang untuk melihat angka dari jaringan iklan",
+          "adAccountNotFound": "akun iklan tidak ditemukan",
+          "accountThrottled": "jaringan sedang membatasi akses",
+          "appThrottled": "jaringan sedang membatasi akses",
+          "rateLimited": "jaringan sedang membatasi akses",
+          "providerUnavailable": "jaringan tidak merespons",
+          "tooManyAds": "terlalu banyak iklan untuk dibaca",
+          "tooMuchData": "terlalu banyak data untuk dibaca",
+          "rangeTooOld": "jaringan tidak memiliki data sejauh itu",
+          "notSupported": "kami belum dapat membaca angkanya"
+        }
+      },
+      "wholeDays": "Dihitung dalam hari penuh: {from} – {to}.",
+      "infoTip": {
+        "title": "Cara halaman ini menghitung",
+        "body": "Meta, Google, dan TikTok mengikuti satu aturan: percakapan, nomor telepon, atau pesanan masuk ke klik iklan terakhir pelanggan dalam 7 hari. Hari sebelum penghitungan dimulai menampilkan \"-\".",
+        "dismiss": "Mengerti",
+        "linkClicks": "Kolom klik Meta kini memakai klik tautan (klik lebih sedikit, CTR lebih rendah, CPC lebih tinggi)."
+      },
+      "sortCurrency": "Urutkan menurut mata uang",
+      "noMatch": "Tidak ada yang cocok dengan filter",
+      "notCountedTitle": "Tidak dihitung untuk periode ini",
+      "tooLarge": {
+        "title": "Laporan ini terlalu besar",
+        "tooManyRows": "Laporan ini memiliki lebih dari 10.000 baris. Persempit rentang tanggal, jaringan, kanal, atau kotak masuk.",
+        "rangeTooLong": "Rentang lebih dari 366 hari. Pilih rentang yang lebih pendek."
+      },
+      "rowActions": {
+        "seeContacts": "Lihat kontak yang mengklik iklan ini",
+        "seeContactsUnavailable": "Tidak dapat menampilkan kontak yang mengklik: iklan ini memiliki terlalu banyak materi kreatif"
+      },
+      "budget": {
+        "daily": "Harian",
+        "lifetime": "Sepanjang waktu",
+        "of": {
+          "campaign": "Anggaran kampanye",
+          "adSet": "Anggaran set iklan"
+        },
+        "shared": "Anggaran bersama · {count, plural, one {# kampanye} other {# kampanye}}"
+      },
+      "status": {
+        "delivery": "Penayangan: {status}",
+        "review": "{count, plural, one {# catatan peninjauan} other {# catatan peninjauan}}"
+      },
+      "drill": {
+        "label": "Difilter berdasarkan",
+        "clear": "Hapus"
+      },
+      "summedAdsNote": "Dengan filter kanal atau kotak masuk, angka jaringan untuk kampanye atau set iklan adalah jumlah iklan yang cocok, jadi jangkauan dan frekuensi tidak tersedia.",
+      "performanceMaxNote": "Kampanye Performa Maksimal Google ({count}) tidak punya grup iklan atau iklan, jadi total tab ini lebih kecil dari Kampanye.",
+      "tiktokNote": "TikTok: kampanye GMV Max tidak termasuk (TikTok melaporkannya terpisah), dan hanya pembelian di situs web yang dihitung.",
+      "adTypes": {
+        "RESPONSIVE_SEARCH_AD": "Iklan penelusuran responsif",
+        "EXPANDED_TEXT_AD": "Iklan teks yang diperluas",
+        "TEXT_AD": "Iklan teks",
+        "EXPANDED_DYNAMIC_SEARCH_AD": "Iklan penelusuran dinamis",
+        "CALL_AD": "Iklan panggilan",
+        "RESPONSIVE_DISPLAY_AD": "Iklan display responsif",
+        "SHOPPING_PRODUCT_AD": "Iklan Shopping",
+        "APP_AD": "Iklan aplikasi"
+      },
+      "nouns": {
+        "ad": "{count, plural, one {iklan} other {iklan}}",
+        "campaign": "{count, plural, one {kampanye} other {kampanye}}",
+        "adSet": "{count, plural, one {set iklan} other {set iklan}}",
+        "adGroup": "{count, plural, one {grup iklan} other {grup iklan}}"
+      }
+    },
+    "columnsDrawer": {
+      "open": "Sesuaikan kolom",
+      "title": "Sesuaikan kolom",
+      "description": "Pilih kolom yang ditampilkan di tabel Iklan. Perubahan tersimpan otomatis.",
+      "presets": "Preset",
+      "preset": {
+        "performance": "Performa",
+        "leads": "Prospek",
+        "sales": "Penjualan",
+        "messages": "Pesan",
+        "delivery": "Penayangan"
+      },
+      "shown": "Ditampilkan ({count})",
+      "reorderHint": "Seret untuk mengurutkan. Dengan keyboard: fokuskan pegangan, tekan Spasi, lalu gunakan tombol panah.",
+      "move": "Pindahkan {column}",
+      "search": "Cari kolom"
+    },
+    "viewPreferences": {
+      "reset": "Atur ulang",
+      "done": "Selesai",
+      "saveError": "Tampilan Anda tidak dapat disimpan. Coba lagi."
+    },
+    "overviewCards": {
+      "label": "Kartu ringkasan",
+      "edit": "Edit kartu",
+      "networkLeftOut": "Belum termasuk data {networks}.",
+      "networkNone": "Belum ada data dari jaringan iklan mana pun."
+    },
+    "output": {
+      "download": "Unduh CSV",
+      "downloading": "Mengunduh…",
+      "print": "Cetak",
+      "downloadFailed": "File tidak dapat diunduh. Coba lagi.",
+      "tooLarge": {
+        "tooManyRows": "Laporan memiliki lebih dari 10.000 baris. Persempit rentang, jaringan, saluran, atau kotak masuk untuk mengunduhnya.",
+        "rangeTooLong": "Rentang lebih dari 366 hari. Pilih rentang yang lebih pendek untuk mengunduhnya.",
+        "fileTooLarge": "File akan lebih besar dari 8 MB. Pilih lebih sedikit kolom atau rentang yang lebih pendek."
+      },
+      "printSummary": {
+        "dates": "Tanggal",
+        "search": "Pencarian",
+        "allInboxes": "Semua kotak masuk"
+      }
+    },
+    "entity": {
+      "statusColumn": "Aktif/Nonaktif",
+      "select": "Pilih {name}",
+      "turnOnRow": "Aktifkan {name}",
+      "turnOffRow": "Nonaktifkan {name}",
+      "wait": "Tunggu {seconds} dtk sebelum mengubahnya lagi",
+      "status": {
+        "failed": "Perubahan tidak dapat dikirim. Coba lagi."
+      },
+      "result": {
+        "updated": "Diubah",
+        "unchanged": "Sudah dalam status ini",
+        "rejected": "Tidak diubah",
+        "unverified": "Belum dikonfirmasi: periksa status sebelum mencoba lagi"
+      },
+      "code": {
+        "invalidId": "ID tidak valid",
+        "notFound": "tidak ada di akun iklan yang terhubung",
+        "notConnected": "belum ada jaringan iklan yang terhubung",
+        "notSupported": "jaringan ini belum bisa melakukan ini di sini",
+        "inventoryUnavailable": "akun iklan tidak dapat dibaca saat ini",
+        "tooSoon": "diubah kurang dari 30 detik lalu",
+        "throttled": "jaringan membatasi akses: coba lagi nanti",
+        "permissionMissing": "koneksi tidak memiliki izin",
+        "reconnectRequired": "hubungkan ulang jaringan iklan",
+        "providerRejected": "jaringan menolak perubahan",
+        "providerUnavailable": "jaringan tidak merespons",
+        "writeUnconfirmed": "jaringan tidak mengonfirmasi perubahan",
+        "readBackFailed": "status baru tidak dapat diperiksa"
+      },
+      "bulk": {
+        "label": "Baris terpilih",
+        "selected": "{count, plural, one {# baris dipilih} other {# baris dipilih}}",
+        "max": "Maksimal {max} baris sekaligus",
+        "turnOn": "Aktifkan",
+        "turnOff": "Nonaktifkan",
+        "clear": "Hapus pilihan"
+      },
+      "confirm": {
+        "title": "Aktifkan {count} {noun}?",
+        "body": "Setelah aktif, iklan bisa langsung mulai memakai anggaran iklan Anda.",
+        "action": "Aktifkan"
+      },
+      "advice": {
+        "label": "{count, plural, one {Perlu ditingkatkan} other {Perlu ditingkatkan (#)}}",
+        "open": "Saran jaringan iklan untuk {name} ({count})",
+        "title": "Perlu ditingkatkan",
+        "openInNetwork": "Buka di jaringan iklan",
+        "source": "Saran dari jaringan iklan, bukan dari kami.",
+        "noText": "Jaringan iklan tidak mengirim deskripsi untuk saran ini."
+      }
+    },
+    "trackingLinks": {
+      "create": "Buat tautan",
+      "note": "Untuk jaringan yang belum bisa kami hubungkan: Zalo Ads, LINE Ads, Telegram Ads.",
+      "empty": "Belum ada tautan pelacakan.",
+      "deleted": "Tautan dihapus",
+      "deleteTitle": "Hapus tautan ini?",
+      "deleteBody": "Catatan biayanya ikut dihapus. Pelanggan yang sudah terhitung tetap ada di laporan, tanpa nama iklan.",
+      "linkUnavailable": "Kotak masuk ini tidak lagi bisa membuat tautan (terputus, atau halaman, nomor, atau nama bot hilang).",
+      "columns": {
+        "ad": "Iklan",
+        "network": "Jaringan",
+        "inbox": "Kotak masuk penerima",
+        "actions": "Aksi"
+      },
+      "actions": {
+        "copy": "Salin tautan",
+        "costs": "Biaya",
+        "viewReport": "Lihat di laporan Ads",
+        "menuAria": "Tindakan untuk {name}"
+      },
+      "form": {
+        "title": "Buat tautan pelacakan",
+        "description": "Tempel tautan ke iklan Anda untuk melihat dari iklan mana setiap pelanggan mengirim pesan.",
+        "name": "Nama iklan",
+        "namePlaceholder": "Banner Zalo Januari",
+        "campaign": "Nama kampanye",
+        "network": "Jaringan iklan",
+        "inbox": "Kotak masuk penerima",
+        "inboxPlaceholder": "Pilih kotak masuk",
+        "noInbox": "Belum ada kotak masuk yang dapat membawa tautan pelacakan. Hubungkan dulu kotak masuk Messenger, Instagram, WhatsApp, Telegram, LINE, atau Zalo.",
+        "noTelegramInbox": "Telegram Ads hanya bisa menautkan ke bot Telegram. Hubungkan kotak masuk Telegram terlebih dahulu.",
+        "greeting": "Salam",
+        "greetingHint": "Diisi otomatis di kotak chat Zalo pelanggan saat mereka membuka tautan. Maksimal {max} karakter.",
+        "greetingPreview": "Pratinjau tautan"
+      },
+      "ready": {
+        "title": "Tautan siap",
+        "paste": "Tempel tautan ini ke iklan:",
+        "counted": "Pelanggan yang mengetuk tautan lalu mengirim pesan dihitung untuk iklan ini.",
+        "visibleRef": "Kotak pesan pelanggan akan menampilkan \"/ref-…\". Pelanggan harus mengirimnya tanpa diubah.",
+        "telegramBot": "Telegram Ads harus mengarah ke bot Telegram.",
+        "done": "Selesai"
+      },
+      "cost": {
+        "title": "Masukkan biaya",
+        "from": "Dari tanggal",
+        "to": "Sampai tanggal",
+        "amount": "Jumlah",
+        "currency": "Mata uang",
+        "hint": "Jumlah dibagi rata ke hari yang dipilih, dengan sisanya di hari terakhir.",
+        "saved": "Biaya disimpan"
+      },
+      "costs": {
+        "title": "Biaya",
+        "empty": "Belum ada biaya yang dimasukkan.",
+        "range": "{from} sampai {to}",
+        "deleted": "Biaya dihapus",
+        "deleteTitle": "Hapus biaya ini?",
+        "deleteBody": "Biaya hari-hari ini dihapus dari laporan."
+      },
+      "errors": {
+        "channelUnsupported": "Kanal ini tidak bisa membawa tautan pelacakan.",
+        "nameTaken": "Tautan lain sudah memakai nama ini.",
+        "limit": "Batas tautan pelacakan tercapai.",
+        "invalidDates": "Tanggal tidak valid: tanggal akhir tidak boleh sebelum tanggal mulai.",
+        "invalidAmount": "Jumlah tidak valid.",
+        "overlap": "Sebuah biaya sudah mencakup sebagian hari ini.",
+        "currencyMismatch": "Biaya tautan ini dalam mata uang lain. Gunakan mata uang yang sama.",
+        "generic": "Terjadi kesalahan. Coba lagi.",
+        "telegramNeedsBot": "Telegram Ads hanya bisa menautkan ke bot Telegram. Pilih kotak masuk Telegram.",
+        "invalidDate": "Masukkan tanggal yang valid.",
+        "greetingNeedsZalo": "Hanya tautan ke kotak masuk Zalo yang memiliki salam."
+      },
+      "edit": {
+        "title": "Edit tautan pelacakan",
+        "saved": "Tautan disimpan"
       }
     }
   },
@@ -4738,7 +5354,7 @@
     },
     "missingScopes": {
       "generic": "Koneksi dibatalkan: sebagian izin tidak diberikan. Silakan hubungkan lagi dan setujui semua izin yang diminta.",
-      "tiktok": "Koneksi TikTok dibatalkan: sebagian izin tidak diberikan. Silakan hubungkan lagi dan setujui semua izin yang diminta."
+      "tiktok": "Tidak dapat terhubung ke TikTok. Hanya akun TikTok Business yang dapat dihubungkan. Jika ini akun pribadi atau Kreator, ubah ke akun Business di aplikasi TikTok (Profil → ≡ → Pengaturan dan privasi → Akun → Beralih ke Akun Business), lalu hubungkan lagi."
     },
     "channelLimitReached": {
       "generic": "Paket Anda tidak memiliki ruang untuk saluran lain."
@@ -4750,7 +5366,8 @@
         "pageNotFound": "Akun Facebook yang diotorisasi tidak memiliki akses ke Halaman ini. Masuk dengan akun yang benar dan berikan semua izin yang diminta.",
         "accountNotFound": "Akun yang diotorisasi tidak cocok dengan akun yang terhubung. Masuk dengan akun yang benar.",
         "cancelled": "Penyambungan ulang dibatalkan. Coba lagi dan berikan izin yang diminta.",
-        "failed": "Gagal menghubungkan kembali. Silakan coba lagi."
+        "failed": "Gagal menghubungkan kembali. Silakan coba lagi.",
+        "systemUserPage": "Halaman ini terhubung dengan token System User, jadi tidak dapat dihubungkan ulang dengan login. Gunakan Perbarui token di halaman pengaturan Messenger."
       }
     },
     "tokenRefreshErrorDialog": {
@@ -5042,6 +5659,7 @@
     "leaveEmptyToKeepSecret": "Biarkan kosong untuk mempertahankan rahasia saat ini",
     "needToAddSettings": "Anda perlu menambahkan pengaturan untuk menggunakan integrasi ini",
     "noDataAvailable": "Tidak ada data yang tersedia",
+    "noSavedReplyMatches": "Tidak ada balasan tersimpan yang diawali “{shortcut}”",
     "noResults": "Tidak ada hasil.",
     "savedSuccessfully": "Berhasil disimpan",
     "syncedSuccessfully": "Berhasil disinkronkan",
@@ -5495,6 +6113,130 @@
         "cancelledDescription": "The Facebook login was cancelled. Open the link again to retry.",
         "failedTitle": "Could not add the account"
       }
+    },
+    "systemUser": {
+      "badge": "System User",
+      "connectedWithLabel": "Terhubung dengan",
+      "connectedWithFacebookLogin": "Login Facebook",
+      "updateToken": "Perbarui token",
+      "switchToSystemUser": "Beralih ke System User",
+      "connect": {
+        "manualOption": "Hubungkan manual menggunakan token akses System User",
+        "assignPages": "Accounts → Pages → Halaman Anda → Assign people. Centang system user dan aktifkan Messages and calls serta Community activity (ditambah Content jika Anda memublikasikan postingan dari {brand}).",
+        "generateToken": "System users → Generate token. Pilih aplikasi, atur Expiration ke Never, dan centang:",
+        "pasteToken": "Salin token (Meta hanya menampilkannya sekali) lalu tempel di bawah.",
+        "selectPages": "Pilih Halaman",
+        "guideTitle": "Siapkan di Meta Business Suite (business.facebook.com → Settings)",
+        "guideStep1": "Users → System users → Add. Buat system user dengan peran Admin (atau pilih yang sudah ada), lalu Assign assets → Apps → aplikasi Meta Anda."
+      },
+      "permissions": {
+        "copy": "Salin izin",
+        "advancedTitle": "Lanjutan: izin tambahan (opsional)",
+        "advancedDescription": "Centang juga ini agar Anda tidak perlu token baru nanti. Melewatkan salah satunya hanya menonaktifkan fitur tersebut.",
+        "recommended": "Disarankan · sama seperti login Facebook",
+        "addOns": "Tambahan · hanya jika Anda menggunakannya",
+        "notListed": "Tidak ada di daftar Meta? Tambahkan dulu ke use case aplikasi Anda."
+      },
+      "features": {
+        "readComments": "Baca komentar",
+        "manageComments": "Balas, sukai, dan sembunyikan komentar",
+        "publishPosts": "Publikasikan postingan",
+        "pageAds": "Iklan Halaman",
+        "utilityMessages": "Pesan utilitas",
+        "businessAssets": "Aset bisnis",
+        "leadAds": "Lead Ads",
+        "conversionsApi": "Conversions API",
+        "marketingMessages": "Pesan pemasaran",
+        "catalog": "Katalog Meta"
+      },
+      "ownApp": {
+        "webhookHint": "Di developers.facebook.com → aplikasi Anda → Use cases → Messenger → Webhooks, atur dua nilai ini. Pengiriman langsung berfungsi; webhook-lah yang memasukkan pesan.",
+        "callbackUrl": "Callback URL",
+        "verifyToken": "Verify token",
+        "subscribeFields": "Berlangganan field berikut",
+        "webhookTitle": "Atur webhook ini di app Meta Anda",
+        "unsignedWebhookNotice": "{brand} tidak memverifikasi tanda tangan Meta pada webhook aplikasi ini, jadi jaga kerahasiaan Callback URL."
+      },
+      "token": {
+        "label": "Token akses System User",
+        "placeholder": "Tempel token",
+        "verify": "Verifikasi token"
+      },
+      "preview": {
+        "app": "Aplikasi",
+        "type": "Tipe",
+        "expires": "Kedaluwarsa",
+        "expiresNever": "Tidak pernah",
+        "expiresUnknown": "Tidak dilaporkan oleh Meta",
+        "expiresWarning": "Token ini akan kedaluwarsa. Halaman-halamannya berhenti berfungsi saat token habis masa berlaku, dan token tidak dapat diperpanjang. Buat token dengan Expiration diatur ke Never.",
+        "required": "Izin yang diperlukan",
+        "allGranted": "Semua diberikan",
+        "permissionsUnknown": "Meta tidak melaporkan izinnya",
+        "notGranted": "Izin opsional belum diberikan",
+        "notGrantedHint": "Tidak wajib: Halaman tetap terhubung dan perpesanan berjalan normal. Hanya fitur tambahan di bawah yang tetap nonaktif; untuk memakainya, buat token baru yang menyertakan izinnya lalu pilih Perbarui token."
+      },
+      "pages": {
+        "title": "Halaman yang dapat diakses System User ini",
+        "empty": "Belum ada Halaman yang ditugaskan ke System User ini. Tugaskan Halaman (langkah 2), lalu verifikasi lagi.",
+        "hint": "Halaman yang tidak muncul di sini belum ditugaskan ke System User (langkah 2).",
+        "ready": "Siap dihubungkan",
+        "thisWorkspace": "Sudah terhubung di sini",
+        "otherWorkspace": "Terhubung di workspace lain",
+        "missingTask": "Tugaskan Halaman dengan Messages and calls",
+        "missingPageToken": "Meta tidak memberikan token Halaman"
+      },
+      "update": {
+        "title": "Perbarui token System User",
+        "description": "{page}. Tempel token baru dari Business Suite → System users → Generate token. Halaman tetap terhubung; hanya tokennya yang berubah.",
+        "switchTitle": "Beralih ke System User",
+        "switchDescription": "{page} terhubung dengan login Facebook. Tempel token System User untuk aplikasi Meta yang sama agar dipindahkan tanpa memutuskan koneksi, sehingga profil yang dibatasi tidak lagi mengganggunya.",
+        "moreFeaturesHint": "Butuh lebih banyak fitur? Centang izin tambahan saat membuat token.",
+        "sameApp": "Aplikasi yang sama",
+        "appMatches": "{appId} · cocok",
+        "pageAssigned": "Halaman ini masih ditugaskan",
+        "yes": "Ya",
+        "no": "Tidak",
+        "newlyGranted": "Baru diberikan",
+        "noLongerGranted": "Tidak lagi diberikan",
+        "stillMissing": "Masih kurang",
+        "permissions": "Izin",
+        "permissionsUnknown": "Meta tidak melaporkan izin token ini, sehingga tidak dapat dibandingkan.",
+        "alsoOthers": "Gunakan token ini juga untuk {count, plural, one {# Halaman lain} other {# Halaman lain}} yang terhubung dengan System User yang sama",
+        "save": "Simpan token",
+        "saved": "Token diperbarui",
+        "close": "Tutup"
+      },
+      "outcomes": {
+        "quotaExceeded": "Tidak diperbarui. Batas kanal paket Anda menghentikan Halaman ini; Halaman lain tetap diperbarui.",
+        "failed": "Tidak diperbarui. Terjadi kesalahan tak terduga pada Halaman ini; Halaman lain tetap diperbarui.",
+        "updated": "Diperbarui",
+        "subscriptionFailed": "Token disimpan, tetapi langganan webhook Meta gagal, sehingga pesan mungkin tidak masuk. Simpan token yang sama lagi untuk mencoba ulang.",
+        "notListed": "Halaman ini tidak ada di daftar Halaman token. Tugaskan ke System User.",
+        "missingTask": "Tugaskan Halaman ke System User dengan Messages and calls.",
+        "missingPageToken": "Meta tidak memberikan token Halaman untuk Halaman ini.",
+        "conflict": "Tidak diperbarui. Halaman berubah saat menyimpan; coba lagi."
+      },
+      "conflicts": {
+        "gone": "Tidak diperbarui. Halaman telah diputuskan.",
+        "appChanged": "Tidak diperbarui. Aplikasi Meta berubah; putuskan Halaman lalu hubungkan lagi.",
+        "systemUserChanged": "Tidak diperbarui. Halaman ini memakai System User yang berbeda.",
+        "credentialChanged": "Tidak diperbarui. Kredensial aplikasi Meta berubah saat menyimpan; coba lagi.",
+        "modified": "Tidak diperbarui. Halaman berubah saat menyimpan; coba lagi."
+      },
+      "errors": {
+        "tokenForAnotherApp": "Token ini milik aplikasi Meta yang berbeda dari yang dipakai Halaman atau akun ini. Buat token untuk aplikasi yang benar.",
+        "tokenInvalid": "Meta menolak token ini. Token tidak valid, kedaluwarsa, atau dicabut: buat yang baru lalu tempel lagi.",
+        "tokenNotSystemUser": "Ini bukan token System User. Di Business Suite → System users, buat token untuk sebuah system user.",
+        "tokenMissingScopes": "Token tidak memiliki izin yang diperlukan: {scopes}. Buat token baru dengan izin tersebut dicentang.",
+        "appCredentialsInvalid": "Aplikasi Meta yang digunakan {brand} untuk workspace ini salah dikonfigurasi. Hubungi dukungan.",
+        "providerUnavailable": "Meta sedang tidak merespons. Tidak ada yang diubah; coba lagi sebentar lagi.",
+        "systemUserMismatch": "Halaman ini terhubung dengan System User yang berbeda. Putuskan lalu hubungkan lagi dengan token ini.",
+        "ownAppChanged": "Aplikasi Meta berubah saat Halaman ini dihubungkan. Coba lagi.",
+        "ownAppInUse": "Aplikasi Meta Anda digunakan oleh {count, plural, one {# Halaman} other {# Halaman}}. Putuskan koneksinya sebelum menghubungkan token dari aplikasi Meta lain.",
+        "manualTokenUpdateRequired": "Halaman ini memakai token System User yang ditempel. Perbarui token, jangan login ulang.",
+        "connectSessionLimitReached": "Terlalu banyak koneksi yang menunggu di workspace ini. Selesaikan atau batalkan salah satu dulu.",
+        "tokenForAnotherAppNamed": "Token ini milik aplikasi Meta {appName} (ID {appId}), bukan aplikasi yang digunakan akun atau Halaman ini. Minta pemilik workspace memverifikasi token ini sekali untuk menambahkan aplikasi."
+      }
     }
   },
   "omnichannel": {
@@ -5838,6 +6580,11 @@
       "moreSettings": "Pengaturan lainnya",
       "goToInbox": "Bawa saya ke sana",
       "multipleTitle": "Kotak masuk WhatsApp Anda sudah siap!"
+    },
+    "manualWebhook": {
+      "title": "Atur webhook ini di aplikasi Meta Anda",
+      "subscribeFields": "Berlangganan bidang berikut",
+      "unsignedNotice": "Nomor ini belum memiliki Meta App Secret, sehingga {brand} tidak memverifikasi tanda tangan webhook masuknya. Jaga kerahasiaan Callback URL."
     },
     "phoneVerification": {
       "title": "Verifikasi nomor telepon WhatsApp",
@@ -6559,6 +7306,151 @@
     },
     "signedOutScanQr": "Zalo mengeluarkan akun ini. Pindai kode QR untuk masuk lagi."
   },
+  "tiktokPersonal": {
+    "connected": "Akun TikTok terhubung",
+    "renewed": "Login TikTok diperbarui",
+    "reconnected": "Akun TikTok terhubung kembali",
+    "reconnect": "Hubungkan ulang",
+    "statusLabel": "Status",
+    "status": {
+      "connected": "Terhubung",
+      "needsReauth": "Perlu dihubungkan ulang",
+      "paused": "Dijeda",
+      "disconnected": "Terputus"
+    },
+    "lastError": {
+      "sessionExpired": "TikTok tidak lagi menerima login ini (sudah keluar atau kedaluwarsa). Tekan Hubungkan ulang lalu pindai kode QR dengan aplikasi TikTok.",
+      "proxyUnreachable": "None of this channel's proxies works, so messages stopped. The channel keeps retrying and resumes by itself when a proxy answers; or fix the proxies."
+    },
+    "errors": {
+      "generic": "Terjadi kesalahan. Silakan coba lagi."
+    },
+    "qr": {
+      "title": "Hubungkan akun TikTok pribadi",
+      "description": "Pindai kode QR dengan aplikasi TikTok di ponsel Anda.",
+      "imageAlt": "Kode QR login TikTok",
+      "expiresIn": "Kode kedaluwarsa dalam {seconds} dtk",
+      "step1": "Buka aplikasi TikTok di ponsel Anda",
+      "step2": "Tap the search bar, then the scan icon",
+      "step3": "Pindai kode ini dan konfirmasi login",
+      "noteReplyOnly": "Messages arrive only from people who already chat with this account.",
+      "noteContent": "Text and photos are supported; videos and voice messages are not sent.",
+      "noteRisk": "Ini adalah koneksi tidak resmi. Mengirim banyak pesan atau mengirim pesan ke orang asing dapat membuat TikTok membatasi akun.",
+      "newCode": "Buat kode QR baru",
+      "expired": "Kode QR kedaluwarsa. Buat yang baru.",
+      "cancelled": "Login dibatalkan.",
+      "preparing": "Menyiapkan kode QR…",
+      "scanned": "Sudah dipindai. Konfirmasi login di ponsel Anda.",
+      "confirmWithin": "Waiting for you to confirm on the phone ({seconds}s left). If the app shows no Confirm button, close this and scan a new code.",
+      "errors": {
+        "channelDuplicated": "Akun TikTok ini sudah terhubung ke workspace lain.",
+        "channelLimitReached": "Paket Anda tidak memiliki ruang untuk saluran lain.",
+        "qrNotReady": "Kode QR tidak dapat disiapkan. Coba lagi dalam beberapa menit.",
+        "browserMissing": "The server has no Chrome browser to show TikTok's QR code. Ask the administrator to install it.",
+        "ticketGuardMissing": "TikTok did not finish the login. Please scan a new QR code.",
+        "unknown": "Akun TikTok tidak dapat dihubungkan. Silakan coba lagi.",
+        "proxyFailed": "None of the proxies answered, so TikTok's QR page could not load. Check the proxies and try again.",
+        "captchaRequired": "TikTok asked for a captcha after the scan, which cannot be solved here. Wait a while, or try through other proxies.",
+        "verifyUnsupported": "TikTok asked for a check that cannot be done here. Wait a while, or try through other proxies."
+      },
+      "proxyStepDescription": "Step 1 of 2: add the proxies this account goes out through.",
+      "proxyWhy": "TikTok holds logins from foreign servers for review, and they never complete. With proxies in your country (e.g. Vietnam), TikTok sees the login, and every message later, come from there.",
+      "continue": "Continue",
+      "changeProxies": "Change proxies",
+      "verify": {
+        "title": "TikTok wants to make sure it's you",
+        "description": "TikTok sees this login from a new device or address, so it asks for one more check before letting it in. Pick a method; what you type is passed to TikTok once and not stored.",
+        "timeLeft": "Time left: {time}",
+        "chooseMethod": "Choose how to verify:",
+        "unsupportedMethod": "Cannot be done here",
+        "codeSentTo": "TikTok sent a code to {target}. Enter it below.",
+        "codeNotSent": "TikTok has not sent a code yet. Tap Resend code.",
+        "codeLabel": "Verification code",
+        "totpLabel": "Code from your authenticator app",
+        "pinLabel": "PIN",
+        "passwordLabel": "TikTok password",
+        "passwordNote": "Used once to answer TikTok, then forgotten: it is not saved.",
+        "submit": "Verify",
+        "resend": "Resend code",
+        "back": "Other method",
+        "accepted": "Verified. Finishing the login…",
+        "tiktokSays": "TikTok says: {message}",
+        "errors": {
+          "tooManyAttempts": "TikTok refuses more tries for now. Wait a while (up to a few hours), then create a new QR code.",
+          "rejected": "TikTok did not accept it. Check and try again.",
+          "notSent": "TikTok could not send the code. Try Resend code, or another method.",
+          "timeout": "TikTok did not answer in time. Try again.",
+          "unsupported": "This method cannot be done here. Choose another one.",
+          "pageChanged": "TikTok's page did not respond as expected. Choose another method or create a new QR code."
+        }
+      },
+      "skipProxies": "Skip proxies (local testing only)",
+      "phoneProxyConfirm": "I connected this proxy on my phone and opened TikTok through it",
+      "phoneProxyHint": "Set the same proxy in the phone's Wi-Fi or proxy settings, then open the TikTok app and make sure you are logged in. TikTok then already knows this address, so the QR login is not held for an identity check.",
+      "phoneProxyFirst": "Confirm first that the phone uses this proxy and is logged in to TikTok."
+    },
+    "proxy": {
+      "title": "Proxy untuk akun TikTok ini",
+      "description": "Everything this channel does on TikTok goes through a proxy: receiving and sending messages, photos and login checks. Use proxies in your country. List spares too: when the proxy in use stops working, the channel moves to the next working one.",
+      "column": "Proxy",
+      "edit": "Proxy",
+      "missing": "No proxy",
+      "spares": "+{count} spare",
+      "none": "No proxy saved: this channel goes out through the server's address. Add proxies below.",
+      "savedList": "Proxy tersimpan:",
+      "inUse": "Dipakai",
+      "listLabel": "Alamat proxy (satu per baris)",
+      "listPlaceholder": "http://user:password@IP:port\nhttp://user:password@IP:port",
+      "listHint": "Urutan prioritas: proxy pertama yang berfungsi dipakai, sisanya cadangan. Hingga 10.",
+      "tooMany": "Hingga {max} proxy.",
+      "test": "Uji",
+      "lineOk": "Baris {line}: TikTok dapat dijangkau ({ms} ms).",
+      "lineFailed": "Baris {line}: {reason}",
+      "reasons": {
+        "invalidUrl": "Alamat proxy tidak valid. Gunakan http://pengguna:sandi@IP:port.",
+        "blocked": "Alamat ini privat atau internal dan tidak dapat dipakai.",
+        "unreachable": "Tidak ada yang menjawab di alamat ini. Periksa IP dan port.",
+        "authFailed": "Nama pengguna atau sandi salah.",
+        "rejected": "Proxy menolak terhubung ke TikTok.",
+        "tiktokUnreachable": "Proxy tidak dapat menjangkau TikTok.",
+        "timeout": "Proxy tidak menjawab tepat waktu."
+      },
+      "testFirst": "Uji proxy sebelum menyimpan: minimal satu harus berfungsi.",
+      "save": "Simpan",
+      "saved": "Proxies saved",
+      "needsRescan": "TikTok mengeluarkan akun ini setelah alamatnya berubah. Pindai kode QR lagi.",
+      "singleLabel": "Proxy address",
+      "singlePlaceholder": "http://user:password@IP:port",
+      "singleHint": "One proxy in your country. Everything this account does on TikTok goes through it.",
+      "singleOk": "TikTok can be reached through this proxy ({ms} ms)."
+    },
+    "historySync": {
+      "open": "Pesan lama",
+      "title": "Sinkronkan pesan lama",
+      "description": "Impor obrolan 1:1 TikTok akun ini ke kotak masuk, beserta kontak dan waktu aslinya.",
+      "noteWindow": "Mundur hingga 90 hari, paling banyak 500 obrolan terbaru. Obrolan grup dilewati.",
+      "noteNoAutomation": "Pesan lama tidak pernah memulai flow, aturan kata kunci, balasan AI, atau notifikasi, dan pesan yang sudah ada di kotak masuk tidak diduplikasi.",
+      "noteListener": "Dimulai dalam satu menit selama akun terhubung dan berjeda di antara panggilan TikTok agar akun tidak ditandai, jadi banyak obrolan bisa memakan waktu. Anda boleh menutup jendela ini.",
+      "aiReads": "Izinkan AI membaca pesan lama",
+      "start": "Mulai sinkronisasi",
+      "startAgain": "Sinkronkan lagi",
+      "stop": "Hentikan sinkronisasi",
+      "close": "Tutup",
+      "started": "Sinkronisasi pesan lama dimulai",
+      "stopped": "Sinkronisasi pesan lama dihentikan",
+      "progress": "{done} dari {total} obrolan",
+      "counts": "{contacts} kontak dan {messages} pesan diimpor",
+      "sessionExpired": "TikTok tidak lagi menerima login akun ini. Pindai ulang kode QR, lalu sinkronkan lagi.",
+      "status": {
+        "waiting": "Menunggu akun terhubung",
+        "listing": "Membaca daftar obrolan",
+        "running": "Mengimpor pesan",
+        "succeeded": "Selesai",
+        "partial": "Selesai, beberapa obrolan gagal",
+        "failed": "Gagal"
+      }
+    }
+  },
   "telegram": {
     "description": "Integrasi ini memungkinkan Anda membuat bot Telegram.",
     "title": "Telegram"
@@ -6585,7 +7477,109 @@
     "title": "Menu Persisten Pengguna"
   },
   "webhooks": {
-    "title": "Webhook"
+    "title": "Webhook",
+    "list": {
+      "inboxes": "Kotak Masuk",
+      "allInboxes": "Semua kotak masuk (otomatis)",
+      "inboxCount": "{count, plural, one {# kotak masuk} other {# kotak masuk}}"
+    },
+    "messages": {
+      "title": "Pesan",
+      "group": "Percakapan",
+      "events": {
+        "label": "Peristiwa",
+        "placeholder": "Pilih peristiwa",
+        "required": "Pilih setidaknya satu peristiwa.",
+        "received": "Pesan diterima",
+        "sent": "Pesan terkirim",
+        "read": "Pesan dibaca",
+        "failed": "Pesan gagal"
+      },
+      "inboxes": {
+        "label": "Kotak Masuk",
+        "all": "Semua kotak masuk",
+        "allHint": "Termasuk kotak masuk yang Anda hubungkan nanti.",
+        "selected": "Hanya kotak masuk yang dipilih",
+        "selectedHint": "Kotak masuk yang Anda hubungkan nanti tidak disertakan.",
+        "placeholder": "Pilih kotak masuk",
+        "required": "Pilih setidaknya satu kotak masuk.",
+        "removed": "Kotak masuk dihapus"
+      },
+      "summary": {
+        "all": "Mengirim {events} dari semua kotak masuk, termasuk yang Anda hubungkan nanti.",
+        "selected": "{count, plural, one {Mengirim {events} dari 1 kotak masuk yang dipilih.} other {Mengirim {events} dari # kotak masuk yang dipilih.}}"
+      },
+      "receipts": {
+        "read": {
+          "some": "Peristiwa dibaca hanya dikirim untuk kanal yang melaporkan status dibaca: {channels}.",
+          "none": "Tidak ada kanal dari kotak masuk ini yang melaporkan status dibaca, sehingga tidak ada peristiwa dibaca yang akan dikirim."
+        },
+        "failed": {
+          "some": "Kegagalan yang dilaporkan kanal setelah pengiriman berasal dari: {channels}. Pengiriman yang langsung ditolak dilaporkan untuk setiap kotak masuk.",
+          "none": "Pengiriman yang langsung ditolak dilaporkan. Tidak ada kanal ini yang melaporkan kegagalan di kemudian hari."
+        }
+      }
+    },
+    "security": {
+      "title": "Rahasia penandatanganan",
+      "description": "Setiap pengiriman ditandatangani dengan rahasia ini, sehingga server Anda dapat memeriksa bahwa pengiriman itu benar-benar berasal dari kami.",
+      "reveal": "Tampilkan rahasia",
+      "hide": "Sembunyikan rahasia",
+      "rotate": "Rotasi rahasia",
+      "rotateTitle": "Rotasi rahasia penandatanganan?",
+      "rotateBody": "Rahasia baru dibuat sekarang. Rahasia saat ini tetap berfungsi selama 24 jam, sehingga Anda punya waktu untuk memperbarui server. Setelah itu, pengiriman hanya ditandatangani dengan rahasia baru.",
+      "rotateConfirm": "Rotasi rahasia",
+      "rotated": "Rahasia penandatanganan baru dibuat. Yang sebelumnya berfungsi selama 24 jam.",
+      "rotateFailed": "Rahasia penandatanganan tidak dapat dirotasi.",
+      "rotateGraceActive": "Rahasia penandatanganan sebelumnya masih berlaku, sehingga belum dapat dirotasi lagi. Anda dapat merotasinya lagi setelah {date}.",
+      "revealFailed": "Rahasia penandatanganan tidak dapat dimuat.",
+      "helpLabel": "Tentang rahasia penandatanganan",
+      "help": "<h>Untuk apa rahasia penandatanganan?</h><p>Rahasia ini memungkinkan server Anda memastikan bahwa permintaan benar-benar berasal dari kami dan tidak dipalsukan atau diubah.</p><h>Cara memverifikasi permintaan</h><ol><li>Baca header <code>webhook-id</code>, <code>webhook-timestamp</code>, dan <code>webhook-signature</code>.</li><li>Hitung HMAC-SHA256 dari <code>webhook-id.webhook-timestamp.body</code> dengan rahasia ini (hapus <code>whsec_</code>, lalu dekode base64), dan enkode hasilnya dengan base64.</li><li>Header <code>webhook-signature</code> terlihat seperti <code>v1,K5oZfzN95Z9UVu1EsfQmfVNQhnkZ2pj9o9NDN/H/pI4=</code>: <code>v1</code> adalah versi tanda tangan, bagian setelah koma adalah tanda tangannya. Jika sama dengan hasil Anda dari langkah 2, permintaan itu asli; jika tidak, abaikan. Saat rahasia sedang dirotasi, header berisi dua tanda tangan yang dipisahkan spasi: satu yang cocok sudah cukup.</li></ol>",
+      "adminOnly": "Hanya admin workspace yang dapat melihat atau merotasi rahasia penandatanganan."
+    },
+    "status": {
+      "disabledTitle": "Pengiriman dimatikan",
+      "disabledBody": "Endpoint Anda menjawab HTTP 410 (Gone), sehingga pengiriman dimatikan. Peristiwa tetap dicatat. Perbaiki atau ganti URL, lalu lanjutkan.",
+      "pausedTitle": "Pengiriman dijeda",
+      "pausedBody": "Endpoint Anda terus gagal, sehingga pengiriman dijeda hingga {time}. Peristiwa tetap dicatat dan dikirim setelah pengiriman dilanjutkan.",
+      "resumed": "Pengiriman dilanjutkan.",
+      "resumeFailed": "Pengiriman tidak dapat dilanjutkan."
+    },
+    "history": {
+      "filterStatus": "Filter menurut status",
+      "filterEvent": "Filter menurut peristiwa",
+      "allStatuses": "Semua status",
+      "allEvents": "Semua peristiwa",
+      "retention": "Menampilkan 3 hari terakhir.",
+      "adminOnlyHint": "Hanya admin workspace yang dapat melihat apa yang dikirim dan mengirimkannya lagi.",
+      "empty": "Belum ada pengiriman.",
+      "emptyHint": "Pengiriman muncul di sini setelah peristiwa pesan cocok dengan webhook ini.",
+      "error": "Pengiriman tidak dapat dimuat.",
+      "attempts": "{count, plural, one {# percobaan} other {# percobaan}}",
+      "lastError": "Kesalahan terakhir",
+      "responseStatus": "Endpoint Anda menjawab dengan HTTP {status}.",
+      "payload": "Yang dikirim",
+      "payloadError": "Isi yang dikirim tidak dapat dimuat.",
+      "resent": "Pengiriman diantrekan untuk dikirim ulang.",
+      "resendFailed": "Pengiriman tidak dapat dikirim ulang. Webhook mungkin dimatikan, atau salinannya sudah menunggu.",
+      "status": {
+        "pending": "Menunggu",
+        "processing": "Mengirim",
+        "succeeded": "Tersampaikan",
+        "failed": "Gagal",
+        "skipped": "Dilewati"
+      },
+      "title": "Riwayat pengiriman",
+      "description": "Yang dikirim ke webhook ini dalam 3 hari terakhir.",
+      "back": "Kembali ke webhook",
+      "resendErrors": {
+        "webhookDeliveryInProgress": "Pengiriman ini masih dikirim. Tunggu hingga selesai, lalu kirim lagi.",
+        "webhookUnavailable": "Webhook ini dimatikan, dinonaktifkan, atau dihapus. Aktifkan atau lanjutkan, lalu kirim lagi.",
+        "webhookDeliveryAlreadyQueued": "Salinan pengiriman ini sudah menunggu untuk dikirim.",
+        "notFound": "Pengiriman ini tidak tersedia lagi. Pengiriman disimpan selama 3 hari."
+      }
+    },
+    "editorDescription": "Pilih peristiwa yang dikirim dan ke mana. Setiap pengiriman ditandatangani."
   },
   "reflinks": {
     "title": "Tautan Titik Masuk",
@@ -7287,7 +8281,8 @@
     "deepseek": "DeepSeek",
     "muse": "Muse",
     "openrouter": "OpenRouter",
-    "openaiCompatible": "Kompatibel dengan OpenAI"
+    "openaiCompatible": "Kompatibel dengan OpenAI",
+    "aiPlatform": "AI Platform"
   },
   "smtp": {
     "setting": {
@@ -8537,7 +9532,11 @@
       "ownerEmail": "Owner email",
       "memberEmails": "Member emails",
       "membersHint": "Setiap anggota mendapatkan izin yang dipilih di bawah. Email baru menerima kata sandi sementara melalui email.",
-      "createdSummary": "Workspace dibuat untuk {ownerEmail} — {memberCount} anggota ditambahkan, {newAccountCount} akun baru dikirimi kata sandi sementara melalui email."
+      "createdSummary": "Workspace dibuat untuk {ownerEmail} — {memberCount} anggota ditambahkan, {newAccountCount} akun baru dikirimi kata sandi sementara melalui email.",
+      "deleteDescription": "Semua kontak, pengaturan, dan data ruang kerja ini akan dihapus secara permanen sekitar 24 jam setelah Anda mengonfirmasi. Anda dapat membatalkannya hingga penghapusan dimulai. Slot ruang kerja pada paket pemilik baru kembali setelah penghapusan selesai, sekitar 24 jam kemudian.",
+      "ownerDeletionPending": "Pemilik ruang kerja ini telah meminta penghapusan akunnya, sehingga penghapusan ruang kerja tidak dapat dibatalkan secara terpisah.",
+      "deletionRequestFailed": "Permintaan tidak dapat diselesaikan. Silakan coba lagi.",
+      "deleteConfirmHint": "Ketik <code>{name}</code> untuk mengonfirmasi."
     },
     "admins": {
       "title": "Platform administrators",
@@ -8766,7 +9765,8 @@
     "description": "Centang fitur untuk menyembunyikannya dari workspace di tenant ini.",
     "hint": "Biarkan semua fitur tidak dicentang untuk menampilkan semuanya.",
     "hiddenByPlatform": "Disembunyikan oleh admin platform — Anda tidak dapat mengaktifkan kembali fitur ini.",
-    "metaAds": "Meta Ads"
+    "metaAds": "Meta Ads",
+    "tiktokAds": "TikTok Ads"
   },
   "platformDefaultTemplate": {
     "title": "Template default",
@@ -8835,11 +9835,14 @@
     "portalWorkspaces": "Ruang Kerja",
     "portalPlans": "Paket",
     "portalBilling": "Pengaturan penagihan",
+    "portalCustomers": "Pelanggan",
+    "portalUnappliedPayments": "Pembayaran belum diterapkan",
     "portalTopUpPacks": "Paket top-up",
     "portalUsage": "Penggunaan",
     "portalCustomDomain": "Domain Khusus",
     "portalPaymentProcessor": "Pemroses Pembayaran",
     "portalSmtp": "Pengaturan SMTP",
+    "portalResellerApi": "API Reseller",
     "portalPricingPage": "Harga",
     "billingGroup": "Billing",
     "settingsGroup": "Settings",
@@ -8872,7 +9875,8 @@
       "connectLinks": "Mengelola tautan koneksi",
       "rename": "Mengganti nama workspace",
       "delete": "Menghapus workspace",
-      "workspaceData": "Mengakses data workspace (kotak masuk, kontak, flow…)"
+      "workspaceData": "Mengakses data workspace (kotak masuk, kontak, flow…)",
+      "aiCreditUsage": "Read personal AI credit balance and usage"
     }
   },
   "connectLinkDialog": {
@@ -8918,7 +9922,12 @@
     "errorDuplicated": "Akun ini sudah terhubung ke workspace.",
     "errorUnavailable": "Tautan ini tidak dapat digunakan lagi. Silakan minta tautan baru kepada pengirimnya.",
     "errorProviderRejected": "Penyedia tidak menerima akun ini. Silakan coba akun lain atau minta tautan baru.",
-    "errorInternal": "Terjadi kesalahan di sisi kami. Silakan coba lagi sebentar lagi."
+    "errorInternal": "Terjadi kesalahan di sisi kami. Silakan coba lagi sebentar lagi.",
+    "autoConnectDescription": "Menghubungkan akun Anda. Halaman ini akan diperbarui otomatis.",
+    "noSelectableTarget": "Tidak ada akun yang dapat dihubungkan dengan tautan ini.",
+    "targetConnectedHere": "Sudah terhubung ke workspace ini",
+    "targetConnectedElsewhere": "Sudah tertaut ke workspace lain",
+    "targetUnavailable": "Akun ini tidak dapat dihubungkan"
   },
   "connectSessionPage": {
     "metadataTitle": "Connecting…",
@@ -9353,7 +10362,7 @@
   },
   "contactAdReferrals": {
     "title": "Riwayat iklan",
-    "empty": "Belum ada klik iklan yang tercatat untuk kontak ini."
+    "empty": "Kontak ini belum mengeklik iklan apa pun."
   },
   "contactTouchpoints": {
     "title": "Bergabung melalui",
@@ -9383,10 +10392,10 @@
   },
   "adsReferralStats": {
     "title": "Kontak per iklan",
-    "description": "Kontak yang dijangkau tiap iklan dan konversi yang dikaitkan dengan kliknya. Klik dihitung sejak pelacakan dimulai.",
+    "description": "Kontak dan konversi yang dikreditkan ke setiap iklan, sejak pelacakan dimulai.",
     "ad": "Iklan",
     "contacts": "Kontak",
-    "firstTouch": "Sentuhan pertama",
+    "firstTouch": "Klik pertama",
     "leads": "Prospek",
     "purchases": "Pembelian",
     "revenue": "Pendapatan",
@@ -10954,11 +11963,11 @@
       "cleared": "Kode uji dihapus. Peristiwa berikutnya akan dikirim tanpa kode tersebut.",
       "send": "Kirim peristiwa uji",
       "sent": "Event uji terkirim. Akan muncul di Test events pada Events Manager dalam satu menit.",
-      "sendHint": "Mengirim satu contoh Purchase (100 USD) ke ID pesan yang Anda masukkan. Tidak ada kontak tersimpan yang digunakan.",
+      "sendHint": "Mengirim satu peristiwa contoh ViewContent ke id perpesanan yang Anda masukkan. Tidak ada kontak tersimpan yang digunakan.",
       "activeNotice": "Mode uji aktif. Meta tetap menggunakan peristiwa ini. Nonaktifkan setelah pengujian.",
       "openTestEvents": "Buka Test events",
       "dialogTitle": "Kirim event uji",
-      "dialogDescription": "Mengirim contoh pembelian (100 USD) ke Meta. Muncul di Uji Peristiwa, dan Meta dapat menggunakannya.",
+      "dialogDescription": "Mengirim peristiwa contoh ViewContent ke Meta. Peristiwa ini muncul di Peristiwa uji dan dihitung Meta dalam laporan.",
       "messagingIdLabel": {
         "messenger": "ID kontak (page_scoped_user_id)",
         "instagram": "ID kontak (ig_sid)",
@@ -10997,7 +12006,7 @@
       "orderIdLabel": "ID pesanan (Order ID)",
       "identifierLabel": "Email atau telepon",
       "currencyLabel": "Mata uang",
-      "testMode": "Mode uji aktif: peristiwa masuk ke Events Manager → Peristiwa uji, bukan ke iklan Anda.",
+      "testMode": "Mode uji aktif: peristiwa juga muncul di Events Manager → Peristiwa uji. Meta tetap menghitungnya dalam laporan dan iklan.",
       "noPermission": "Minta admin ruang kerja untuk izin Konversi agar dapat mengirim sinyal.",
       "loadFailed": "Status Conversions API tidak dapat dimuat.",
       "sendFailed": "Sinyal tidak dapat dikirim. Coba lagi.",
@@ -11706,7 +12715,7 @@
       "dailyBudget": {
         "label": "Anggaran harian",
         "placeholder": "mis. 2000",
-        "description": "Masukkan jumlah dalam satuan mata uang terkecil akun iklan Anda (mis. sen untuk USD)."
+        "description": "Dalam satuan terkecil mata uang: dong untuk VND (50000 = 50.000 ₫), sen untuk USD (1000 = 10 USD)."
       },
       "countries": {
         "label": "Negara"
@@ -11837,6 +12846,44 @@
       "refresh": "Segarkan",
       "whatsappPageRequiredNote": "Iklan Click-to-WhatsApp tetap memerlukan Halaman Facebook yang tertaut (persyaratan Meta) — Anda akan memilihnya saat membuat iklan.",
       "emptyDashboardNote": "Iklan yang dibuat di sini otomatis muncul di ringkasan iklan dan statistik."
+    },
+    "partnership": {
+      "cta": "Iklan kemitraan",
+      "title": "Iklan kemitraan",
+      "description": "Pilih postingan kreator yang menandai brand Anda untuk dijalankan sebagai iklan. Iklan dibuat dalam keadaan nonaktif dan baru berjalan saat Anda mengaktifkannya.",
+      "postsLabel": "Postingan kreator",
+      "emptyTitle": "Belum ada postingan",
+      "emptyHint": "Postingan muncul di sini saat kreator menandai akun Instagram Anda sebagai mitra berbayar atau mengundang Anda berkolaborasi, dan mengizinkan iklan pada postingan.",
+      "viewPost": "Lihat postingan",
+      "ready": "Siap untuk iklan",
+      "notReady": "Tidak tersedia untuk iklan",
+      "reasons": {
+        "pending": "Kreator belum menyetujui iklan untuk postingan ini.",
+        "revoked": "Kreator mencabut izin iklan untuk postingan ini.",
+        "other": "Meta belum mengizinkan iklan dengan postingan ini.",
+        "copyrightedMusic": "Postingan ini memakai musik berhak cipta sehingga tidak bisa dijadikan iklan."
+      },
+      "loadMore": "Muat lainnya",
+      "loadFailed": "Postingan kreator tidak dapat dimuat.",
+      "businessMissing": "Akun iklan ini tidak berada di Meta Business Manager, sehingga tidak dapat menjalankan iklan kemitraan. Pilih akun iklan lain.",
+      "postRequired": "Pilih postingan terlebih dahulu.",
+      "validation": {
+        "adAccountRequired": "Pilih akun iklan.",
+        "nameRequired": "Masukkan nama untuk iklan.",
+        "nameTooLong": "Gunakan maksimal 120 karakter.",
+        "budgetRequired": "Masukkan anggaran di atas 0.",
+        "countriesRequired": "Pilih setidaknya satu negara.",
+        "budgetDecimals": "Terlalu banyak desimal untuk {currency}."
+      },
+      "createDraft": "Buat iklan",
+      "created": "Iklan kemitraan dibuat. Iklan nonaktif dan baru berjalan saat Anda mengaktifkannya.",
+      "lookup": {
+        "placeholder": "Tautan postingan atau kode iklan",
+        "find": "Cari",
+        "invalid": "Masukkan tautan postingan Instagram atau kode iklan.",
+        "notFound": "Postingan tidak ditemukan. Periksa tautan atau kode, dan pastikan kreator mengizinkan iklan pada postingan itu."
+      },
+      "defaultName": "Kemitraan @{creator} {date}"
     },
     "insights": {
       "title": "Performa",
@@ -14649,6 +15696,13 @@
     "previewLabel": "Pratinjau warna tema",
     "previewPlaceholder": "Nama tag"
   },
+  "tagPosition": {
+    "column": "No.",
+    "label": "Urutan tampilan",
+    "placeholder": "Belum diatur",
+    "hint": "Tag yang memiliki nomor ditampilkan lebih dulu sesuai urutan ini. Kosongkan untuk menampilkan tag setelahnya (tag berwarna lebih dulu).",
+    "invalid": "Masukkan bilangan bulat dari 1 sampai {max}, atau kosongkan."
+  },
   "composerTags": {
     "title": "Tag",
     "searchLabel": "Cari tag",
@@ -15822,8 +16876,7 @@
       "failed": "{kind, select, video {Video ini tidak dapat dibaca} other {Gambar ini tidak dapat dibaca}}",
       "retry": "Coba lagi",
       "uploadAnother": "{kind, select, video {Unggah video lain} other {Unggah gambar lain}}",
-      "publishWait": "{kind, select, video {Tunggu hingga video selesai dioptimalkan} other {Tunggu hingga gambar selesai dioptimalkan}}",
-      "scheduleHint": "{kind, select, video {Postingan akan terbit setelah video dioptimalkan} other {Postingan akan terbit setelah gambar dioptimalkan}}"
+      "originalHint": "{kind, select, video {Masih dioptimalkan: jika belum siap saat diposting, video asli yang diposting} other {Masih dioptimalkan: jika belum siap saat diposting, gambar asli yang diposting}}"
     },
     "changedElsewhere": {
       "title": "Postingan ini diubah di tempat lain",
@@ -15849,7 +16902,10 @@
     "removedOn": "Dihapus {time}",
     "dueOn": "Dijadwalkan {time}",
     "viewOnNetwork": "Lihat di {network}",
-    "settingsTitle": "Pengaturan postingan"
+    "settingsTitle": "Pengaturan postingan",
+    "backToSharedTitle": "Gunakan lagi konten bersama?",
+    "backToSharedBody": "Teks dan file khusus saluran ini dihapus dan saluran akan memposting konten bersama. Jika kustomisasi diaktifkan lagi, dimulai dari konten bersama.",
+    "backToSharedConfirm": "Gunakan konten bersama"
   },
   "postCommentVariables": {
     "group": "Komentar postingan",
@@ -16970,6 +18026,14 @@
       "notFound": "Postingan ini belum ada di daftar postingan Anda.",
       "error": "Tidak dapat mencari postingan ini."
     },
+    "inboxShortcut": {
+      "label": "Filter percakapan dari kotak masuk ini",
+      "alreadyApplied": "Sudah memfilter berdasarkan kotak masuk ini.",
+      "limitReached": "Filter kotak masuk sudah penuh ({max} kotak masuk).",
+      "confirmTitle": "Tambahkan kotak masuk ini ke filter?",
+      "confirmDescription": "Filter kotak masuk sudah berisi kotak masuk lain ({count}). {name} akan ditambahkan dan kotak masuk yang sudah dipilih tetap ada di filter.",
+      "confirm": "Tambahkan ke filter"
+    },
     "empty": "Tidak ada percakapan",
     "invalid": "Filter ini tidak dapat diterapkan.",
     "invalidFilter": "Filter \"{filter}\" merujuk ke sesuatu yang sudah tidak ada.",
@@ -17262,7 +18326,7 @@
       },
       "step1": {
         "title": "Ingin memposting tentang apa?",
-        "description": "Pilih satu ide. AI menyarankan dari halaman, postingan lama, produk, dan pertanyaan pelanggan.",
+        "description": "Pilih satu ide. AI menyarankan dari halaman, postingan lama, dan pertanyaan pelanggan.",
         "more": "Lihat ide lain",
         "haveOwn": "Sudah punya sesuatu?",
         "ownIdea": "Ide saya",
@@ -17295,7 +18359,10 @@
         "doneEditing": "Selesai",
         "replaceTitle": "Pakai kalimat pembuka lain?",
         "replaceDescription": "Postingan ditulis ulang dari kalimat pembuka ini, dan perubahan Anda akan hilang.",
-        "replaceConfirm": "Tulis ulang"
+        "replaceConfirm": "Tulis ulang",
+        "askLabel": "Minta AI mengubah postingan",
+        "askPlaceholder": "Misalnya: buat lebih panjang, tambahkan jam buka",
+        "ask": "Tanya AI"
       },
       "step3": {
         "title": "Pilih gambar",
@@ -17476,7 +18543,6 @@
       "voice": "Pengisi suara",
       "voiceHint": "Membacakan setiap kalimat",
       "noVoiceAi": "Tidak ada AI suara yang terhubung, jadi video tidak bersuara. Hubungkan OpenAI atau ElevenLabs untuk menambahkan suara.",
-      "unavailable": "Server ini belum bisa membuat video. Unggah video Anda sendiri.",
       "render": "Susun video",
       "drawsMissing": "AI menggambar satu gambar untuk setiap adegan yang belum punya.",
       "dialogTitle": "Buat video dari postingan ini",
@@ -17726,7 +18792,6 @@
       "topicLabel": "Menulis tentang apa",
       "topicPlaceholder": "Contoh: tips menyeduh kopi di rumah",
       "topicIdeas": {
-        "product": "Perkenalkan satu produk",
         "questions": "Jawab pertanyaan yang sering diajukan pelanggan",
         "behindScenes": "Di balik layar"
       },
@@ -17743,7 +18808,7 @@
       "datesCount": "{count} dari {max} tanggal dipilih",
       "datesRemove": "Hapus {date}",
       "imageTitle": "Gambar untuk setiap postingan",
-      "imageNote": "Foto produk jika ada, jika tidak AI menggambarnya.",
+      "imageNote": "AI menggambar gambar untuk setiap postingan.",
       "leadNote": "AI selesai menulis 1 hari sebelum waktu terbit dan memberi tahu Anda. Jika belum Anda setujui saat itu, postingan tidak diterbitkan.",
       "cost": "Sekitar {count} panggilan penulisan AI dan hingga {count} gambar buatan AI per bulan, ditagihkan ke akun AI Anda.",
       "costTotal": "Sekitar {count} panggilan penulisan AI dan hingga {count} gambar buatan AI secara total, ditagihkan ke akun AI Anda.",
@@ -17851,6 +18916,388 @@
       "hint": "AI menulis postingan, slide, dan video dalam bahasa ini."
     }
   },
+  "aiPlatform": {
+    "callBilling": "Setiap panggilan AI yang berhasil dapat memakai kredit. Satu tindakan bisa memicu beberapa panggilan.",
+    "feedBilling": "Feed terjadwal dengan AI postingan bisa memakai kredit per artikel dan jaringan, termasuk draf uji coba.",
+    "imageCount": "Gambar yang akan dibuat: {count}",
+    "speechEstimate": "Narasi untuk {count} adegan: sekitar {price} kredit. Adegan yang selesai tetap ditagih jika adegan berikutnya gagal.",
+    "voiceCreditsExhausted": "Video tanpa suara karena kredit AI habis.",
+    "title": "AI Platform",
+    "description": "Kunci AI, model, dan harga pokok yang dipakai workspace ChatbotX melalui AI Platform, beserta markup-nya.",
+    "resellerDescription": "Kunci AI, model, dan harga pokok yang dipakai workspace pelanggan Anda melalui AI Platform, beserta markup Anda.",
+    "tabs": {
+      "providers": "Penyedia & harga",
+      "transactions": "Transaksi"
+    },
+    "transactions": {
+      "history": "Riwayat harian",
+      "settled": "Terselesaikan",
+      "paid": "Berbayar",
+      "feature": "Fitur",
+      "id": "ID transaksi",
+      "viewSummary": "Lihat ringkasan",
+      "cost": "Perkiraan biaya (USD)",
+      "unknownCost": "Panggilan dengan biaya tidak diketahui: {count}",
+      "notFound": "Transaksi tidak ditemukan.",
+      "failure": "Alasan kegagalan",
+      "keyOwner": "Pemilik kunci",
+      "responseModel": "Model respons",
+      "providerOutcome": "Hasil penyedia",
+      "businessOutcome": "Hasil operasi",
+      "finish": "Alasan berakhir",
+      "audio": "Audio (md)",
+      "cacheRead": "Token dibaca dari cache",
+      "cacheWrite": "Token ditulis ke cache",
+      "runId": "ID eksekusi",
+      "step": "Indeks langkah",
+      "attempt": "Percobaan",
+      "jobId": "ID tugas",
+      "conversationId": "ID percakapan",
+      "outcomes": {
+        "interrupted": "Terputus",
+        "filtered": "Konten difilter",
+        "empty": "Respons kosong",
+        "operationFailed": "Operasi gagal",
+        "sendFailed": "Pengiriman gagal",
+        "notStored": "Hasil belum disimpan",
+        "invalidVector": "Dimensi embedding tidak valid",
+        "settlementFailed": "Penyelesaian tagihan gagal",
+        "missingUsage": "Data penggunaan tidak tersedia",
+        "numericOverflow": "Jumlah melampaui batas penyimpanan",
+        "evidenceUnavailable": "Bukti penagihan tidak tersedia",
+        "job": "Tugas latar belakang",
+        "timeout": "Waktu habis",
+        "stored": "Hasil disimpan"
+      },
+      "requestId": "ID permintaan penyedia"
+    },
+    "markup": {
+      "title": "Markup",
+      "description": "Ditambahkan di atas harga pokok setiap model. 1 kredit = $0,001.",
+      "label": "Markup (%)",
+      "invalid": "Masukkan persentase 0 sampai 1000 dengan paling banyak 2 desimal.",
+      "example": "Pelanggan memakai <strong>{cost}</strong> harga pokok → ditagih <strong>{charged}</strong> = <strong>{credits} kredit</strong>",
+      "appliesNext": "Penyimpanan berlaku untuk panggilan AI berikutnya. Penggunaan sebelumnya tidak dihitung ulang.",
+      "current": "Saat ini: {percent}",
+      "margin": "Margin kotor: <strong>{margin}</strong> per {cost}"
+    },
+    "provider": {
+      "active": "Aktif",
+      "keySaved": "Kunci tersimpan",
+      "noKey": "Belum ada kunci",
+      "setKey": "Atur kunci",
+      "replaceKey": "Ganti kunci",
+      "removeKey": "Hapus kunci",
+      "setActive": "Gunakan penyedia ini",
+      "activated": "{provider} kini menjadi penyedia aktif.",
+      "activeHint": "Workspace di AI Platform memakai penyedia ini.",
+      "keyHidden": "Kunci yang disimpan dienkripsi dan tidak pernah ditampilkan.",
+      "keyDialogTitle": "Kunci API {provider}",
+      "listTitle": "Penyedia",
+      "statusActive": "Aktif",
+      "statusHasKey": "Kunci tersimpan",
+      "statusEmpty": "Belum ada kunci",
+      "updatedOn": "Terakhir disimpan {date}",
+      "keyAndModels": "Kunci tersimpan · {enabled}/{total} model aktif",
+      "noKeyNoticeTitle": "{provider} belum memiliki kunci",
+      "noKeyNotice": "Anda sudah bisa memilih model dan mengatur harga; semuanya tersimpan. Penyedia ini baru bisa berjalan setelah kunci API ditambahkan.",
+      "removeKeyTitle": "Hapus kunci aktif {provider}?",
+      "removeKeyDescription": "{provider} akan dinonaktifkan. Ruang kerja terkait kehilangan akses ke AI Platform sampai Anda mengaktifkan penyedia. Model, harga, dan pengaturan bawaan tetap tersimpan."
+    },
+    "models": {
+      "model": "Model",
+      "enabled": "Aktif",
+      "credits": "Harga jual (kredit)",
+      "inputPer1M": "Input / 1M",
+      "outputPer1M": "Output / 1M",
+      "perCall": "Per panggilan",
+      "save": "Simpan model",
+      "saveFailed": "Model tidak dapat disimpan.",
+      "invalidPrice": "Masukkan harga USD yang valid (maks. 6 desimal) untuk {model}.",
+      "creditToken": "{input} input / {output} output per 1M token",
+      "creditEmbedding": "{input} per 1M token",
+      "creditPerCall": "{perCall} per panggilan",
+      "typeImage": "Gambar",
+      "filterAll": "Semua",
+      "filterLabel": "Jenis model",
+      "onlyEnabled": "Hanya model aktif",
+      "emptyFilter": "Tidak ada model yang cocok dengan filter ini.",
+      "issuesTitle": "Perlu ditangani",
+      "noChatModel": "Penyedia ini berjalan tetapi belum ada model chat yang aktif: AI Agent dan langkah AI akan gagal.",
+      "unsavedChanges": "{count, plural, one {# perubahan belum disimpan} other {# perubahan belum disimpan}}",
+      "noChanges": "Tidak ada perubahan yang belum disimpan",
+      "typeStt": "STT",
+      "typeTts": "TTS",
+      "groups": {
+        "chat": "Chat",
+        "embedding": "Embedding",
+        "image": "Gambar",
+        "speech": "Suara"
+      },
+      "groupWithUnit": "{group} · {unit}",
+      "unitPer1M": "USD / 1 jt token",
+      "billingUnit": "Satuan tagihan",
+      "unitPerMinute": "USD / min",
+      "unitPerCall": "USD / panggilan",
+      "searchPlaceholder": "Cari model, mis. gpt-5",
+      "costIn": "Masukan",
+      "costOut": "Keluaran",
+      "exampleCall": "Panggilan → Kredit",
+      "exampleCallHint": "{input} token masuk + {output} keluar",
+      "defaultColumn": "Default untuk",
+      "off": "Nonaktif",
+      "notPriced": "Belum bisa dihitung",
+      "unusable": "Tidak bisa dipakai",
+      "exampleCredits": "{credits} kredit",
+      "enterPrice": "isi harga",
+      "discard": "Batalkan perubahan",
+      "saveBarErrors": "{count, plural, one {# kesalahan} other {# kesalahan}}: {model} aktif tetapi belum ada harga pokok",
+      "setDefault": "Jadikan {model} model default untuk {capability}",
+      "optionalPrice": "opsional",
+      "providerCost": "Harga · Penyedia (USD)",
+      "providerCostHint": "Tarif sebelum margin per juta token, panggilan, atau menit.",
+      "versionOrder": "Model aktif pertama per fungsi menjadi bawaan. Urutkan dengan panah.",
+      "sellInput": "Harga · Masukan",
+      "sellOutput": "Harga · Keluaran",
+      "exampleInputUsd": "Masukan · {tokens} tokens · {price}",
+      "exampleOutputUsd": "Keluaran · {tokens} tokens · {price}",
+      "exampleTotalUsd": "Σ {price}",
+      "remove": "Hapus",
+      "removeModel": "Hapus {model}?",
+      "restoreModel": "Pulihkan {model}",
+      "removeHint": "Menyimpan akan menghapus model dan harganya. Anda bisa menambahkannya lagi.",
+      "editName": "Nama · {model}",
+      "editKey": "Kunci · {model}",
+      "invalidIdentity": "Masukkan nama dan kunci yang valid. Karakter kunci · A–Z a–z 0–9 . - _ : /",
+      "embeddingKeyFixed": "Kunci embedding tetap untuk menjaga kompatibilitas indeks.",
+      "retirementDate": "Berakhir · {date}",
+      "saveFirst": "Simpan atau buang perubahan sebelum menambah model.",
+      "emptyTitle": "Belum ada model",
+      "emptyHint": "Pilih saran atau tambahkan secara manual.",
+      "moveUp": "↑ {model}",
+      "moveDown": "↓ {model}",
+      "suggest": "Saran",
+      "suggestTitle": "Saran",
+      "suggestDescription": "Model ditambahkan dalam keadaan nonaktif sesuai urutan ini. Saran bawaan berlaku saat pertama diaktifkan.",
+      "suggestNone": "Semua saran sudah ditambahkan.",
+      "suggestUse": "Fungsi",
+      "suggestAdded": "Ditambahkan",
+      "suggestDefaultFor": "Bawaan · {capabilities}",
+      "suggestAdd": "{count, plural, =0 {Tambah} one {Tambah (#)} other {Tambah (#)}}",
+      "suggestFailed": "Gagal menambahkan.",
+      "addModel": "Tambah · Model",
+      "addTitle": "Tambah · Model",
+      "addDescription": "Pilih saran atau tambahkan secara manual. Tambahkan model embedding hanya melalui saran.",
+      "addId": "Model ID",
+      "addIdHint": "ID permanen untuk alur, penggunaan, dan harga.",
+      "addName": "Nama",
+      "addKey": "Kunci · Penyedia",
+      "addKeyHint": "Nama yang dikirim ke API dapat diubah.",
+      "addCapabilities": "Fungsi",
+      "addSubmit": "Tambah · Model",
+      "addFailed": "Gagal menambahkan.",
+      "reload": "Buang perubahan dan muat ulang"
+    },
+    "capabilities": {
+      "chat": "Chat",
+      "imageInput": "Input gambar",
+      "fileInput": "Input file",
+      "imageGenerate": "Pembuatan gambar",
+      "imageEdit": "Penyuntingan gambar",
+      "speechToText": "Suara ke teks",
+      "textToSpeech": "Teks ke suara",
+      "embedding": "Embedding"
+    },
+    "credits": {
+      "title": "Kredit AI",
+      "limit": "Batas",
+      "used": "Terpakai",
+      "remaining": "Sisa"
+    },
+    "workspace": {
+      "enableLabel": "Gunakan AI Platform",
+      "enableDescription": "Jalankan AI Agent dan langkah AI dengan AI milik platform, dibayar dengan kredit AI. Tidak perlu kunci API sendiri.",
+      "provider": "Penyedia",
+      "creditsDescription": "1 kredit = $0,001 penggunaan AI. Kredit milik pemilik workspace dan dipakai bersama oleh semua workspace miliknya. AI berhenti saat kredit habis.",
+      "models": "Model tersedia",
+      "capabilities": "Bisa",
+      "price": "Harga (kredit)",
+      "defaultHint": "Disorot: model default untuk penggunaan itu, dipakai saat AI Agent atau langkah AI membiarkan model di Default.",
+      "autoReplyLabel": "Balasan Otomatis AI",
+      "autoReplyDescription": "Semua agen di ruang kerja ini mendahulukan AI Platform. Jika model belum dipilih, agen memakai model obrolan bawaan."
+    },
+    "errors": {
+      "generic": "Terjadi kesalahan. Silakan coba lagi.",
+      "notConfigured": "AI Platform belum dikonfigurasi.",
+      "credentialUnreadable": "Kunci yang disimpan tidak dapat dibaca. Simpan ulang.",
+      "callReplayed": "Permintaan AI ini sudah diproses.",
+      "platformBusy": "Platform AI sedang sibuk. Coba lagi sebentar lagi.",
+      "requestTooLarge": "Permintaan ini melebihi batas model.",
+      "creditsExhausted": "Kredit AI habis.",
+      "capabilityUnavailable": "Penyedia aktif tidak menyediakan ini.",
+      "modelNotInCatalog": "Model atau jenis harganya tidak valid untuk penyedia ini.",
+      "noChatModel": "Aktifkan setidaknya satu model chat sebelum memakai penyedia ini.",
+      "keyNotFound": "Simpan kunci API untuk penyedia ini terlebih dahulu.",
+      "tenantNotFound": "Tenant tidak ditemukan.",
+      "modelInUse": "Nonaktifkan model, hapus pilihan bawaan, lalu simpan sebelum menghapus.",
+      "configurationChanged": "Konfigurasi berubah. Muat ulang dan coba lagi."
+    },
+    "usage": {
+      "from": "Dari",
+      "to": "Sampai",
+      "workspaceId": "ID workspace",
+      "empty": "Tidak ada penggunaan dalam rentang ini.",
+      "day": "Hari",
+      "account": "Akun",
+      "workspace": "Workspace",
+      "calls": "Panggilan",
+      "inputTokens": "Token input",
+      "outputTokens": "Token output",
+      "cost": "Biaya (USD)",
+      "credits": "Kredit",
+      "deletedAccount": "Akun terhapus",
+      "deletedWorkspace": "Workspace terhapus",
+      "loadMore": "Muat lebih banyak",
+      "provider": "Penyedia",
+      "allProviders": "Semua penyedia",
+      "apply": "Terapkan",
+      "clearFilters": "Hapus filter",
+      "range7": "7 hari",
+      "range30": "30 hari",
+      "range90": "90 hari",
+      "rangeCustom": "Kustom",
+      "rangeLabel": "Rentang tanggal",
+      "utcNote": "{from} – {to}, hari dalam UTC",
+      "margin": "Margin (USD)",
+      "kpi": {
+        "calls": "Panggilan",
+        "tokens": "Token",
+        "tokensHint": "{input} masuk / {output} keluar",
+        "cost": "Harga pokok",
+        "credits": "Kredit terpakai",
+        "margin": "Margin kotor"
+      }
+    },
+    "flow": {
+      "defaultModel": "Default",
+      "defaultModelNamed": "Default ({model})",
+      "tokenPrice": "{input} / {output} kredit per 1 jt token (input / output)",
+      "embeddingPrice": "{input} kredit per 1 jt token",
+      "perMinutePrice": "{price} Kredit / min",
+      "perCallPrice": "{price} kredit per panggilan",
+      "modelDescription": "Default memakai model yang dipilih platform Anda untuk penggunaan ini. Harga dalam kredit AI (1 kredit = $0,001).",
+      "warnings": {
+        "workspaceDisabled": "AI Platform dimatikan untuk workspace ini. Langkah ini akan gagal.",
+        "notAvailable": "AI Platform tidak tersedia untuk workspace ini. Langkah ini akan gagal.",
+        "capabilityUnavailable": "Penyedia AI saat ini tidak dapat melakukan ini. Langkah akan gagal tanpa memotong kredit.",
+        "modelNotEnabled": "Model yang dipilih tidak lagi aktif. Model default akan dipakai."
+      },
+      "imageSize": {
+        "square": "Persegi (1:1)",
+        "landscape": "Lanskap (3:2)",
+        "portrait": "Potret (2:3)",
+        "description": "Berlaku untuk penyedia AI yang dipakai platform."
+      }
+    },
+    "agent": {
+      "use": "Gunakan AI Platform",
+      "description": "Jawab dulu dengan AI platform, dibayar dengan kredit AI pemilik. Saat kredit habis atau AI Platform mati, agen memakai model berikutnya.",
+      "warnings": {
+        "workspaceDisabled": "AI Platform dimatikan untuk workspace ini. Agen melewatinya dan memakai model berikutnya.",
+        "notAvailable": "AI Platform tidak tersedia untuk workspace ini. Agen melewatinya dan memakai model berikutnya.",
+        "capabilityUnavailable": "Penyedia AI saat ini tidak dapat mengobrol. Agen melewatinya dan memakai model berikutnya.",
+        "modelNotEnabled": "Model yang dipilih tidak lagi aktif. Model default akan dipakai."
+      }
+    },
+    "header": {
+      "scopePlatform": "ChatbotX",
+      "scopeReseller": "Reseller",
+      "scopeResellerNamed": "Reseller: {name}",
+      "runningProvider": "Berjalan: {provider}",
+      "noRunningProvider": "Tidak ada penyedia aktif"
+    },
+    "deactivateDialog": {
+      "title": "Nonaktifkan {provider}?",
+      "description": "Permintaan AI Platform baru tidak akan tersedia hingga penyedia diaktifkan kembali. Kunci, model, dan harga yang tersimpan akan dipertahankan."
+    },
+    "switchDialog": {
+      "title": "Beralih ke {provider}?",
+      "description": "Workspace di AI Platform langsung beralih dari {from} ke {to}.",
+      "descriptionFirst": "Workspace di AI Platform langsung mulai menggunakan {provider}.",
+      "filesWarning": "File AI yang di-embed dengan penyedia saat ini perlu diproses ulang, dan itu memakai kredit AI pelanggan Anda.",
+      "confirm": "Beralih ke {provider}"
+    },
+    "summary": {
+      "runningProvider": "Penyedia berjalan",
+      "keySavedOn": "Kunci disimpan {date}",
+      "markup": "Markup",
+      "enabledModels": "Model aktif",
+      "enabledOf": "dari {total} di penyedia berjalan",
+      "needsAttention": "Perlu ditangani",
+      "allGood": "Semua sudah siap",
+      "typeCount": "{type} {count}",
+      "modelCount": "{count, plural, one {# model} other {# model}}",
+      "missingPriceHint": "Aktif tetapi belum ada harga pokok",
+      "noRunningHint": "Belum ada penyedia yang berjalan",
+      "noChatHint": "Penyedia berjalan belum punya model chat",
+      "markupExample": "{cost} harga pokok → {credits} kredit"
+    },
+    "rules": {
+      "title": "Aturan harga",
+      "noPriceNoUse": "Model tanpa harga pokok tidak bisa dipakai dan tidak pernah dianggap gratis.",
+      "needChat": "Minimal satu model chat harus aktif.",
+      "cachedTokens": "Token cache dihitung dengan harga input.",
+      "costOnly": "Admin hanya mengisi harga pokok (kolom berbingkai). Harga jual dan kredit dihitung otomatis."
+    },
+    "priceSuggestions": {
+      "trigger": "Ambil harga",
+      "title": "Harga · Penyedia",
+      "description": "Pilih harga lalu simpan model.",
+      "loadFailed": "Gagal mengambil harga. Harga tetap. Coba lagi.",
+      "loading": "Ambil harga…",
+      "source": "Sumber · {name}",
+      "officialPricing": "Tarif resmi",
+      "fetchedAt": "Diambil {date}",
+      "select": "Terapkan",
+      "currentPrice": "Saat ini (USD)",
+      "suggestedPrice": "Penyedia (USD)",
+      "selectModel": "Terapkan · {model}",
+      "missing": "Biaya belum diatur",
+      "changed": "Harga berbeda",
+      "same": "Tetap",
+      "unavailable": "—",
+      "tiered": "Tarif dasar. Tinjau jenjang konteks sebelum menerapkan.",
+      "tokenPrice": "{input} / {output} · 1M tokens",
+      "embeddingPrice": "{input} / 1M tokens · Masukan",
+      "longContext": "Di atas 272K Masukan → Masukan ×2, Keluaran ×1.5",
+      "flash": "Gemini 3.6 Flash SKU · Periksa model dan harga. USD / 1M ≤ 2026-12-31: 0.75 / 3.75 → 1.50 / 7.50.",
+      "peak": "USD / 1M (Baca / Masukan / Keluaran) 0.003 / 0.15 / 0.60. Hari kerja kecuali hari libur Tiongkok 01–04, 06–10 UTC ×2.",
+      "cache": "Baca ×0.1, Tulis 5 min ×1.25, 1 h ×2.",
+      "minutePrice": "{price} / min (Perkiraan)",
+      "embeddingUsage": "Jumlah token embedding tidak tersedia untuk panggilan berbayar.",
+      "imageUsage": "Token keluaran gambar tidak dipisah. Konfirmasikan harga per panggilan untuk ukuran dan jumlah tetap.",
+      "wrongUnit": "Satuan tagihan tidak didukung.",
+      "modelReview": "Periksa model dan harga.",
+      "callPrice": "{price} / panggilan",
+      "apply": "Terapkan ({count})",
+      "manual": "Harga / panggilan",
+      "manualHint": "Masukkan harga tetap per panggilan secara terpisah. Penyedia memakai satuan di atas.",
+      "rates": {
+        "input": "Masukan · {price} / 1M tokens",
+        "output": "Keluaran · {price} / 1M tokens",
+        "imageInput": "Gambar · Masukan · {price} / 1M tokens",
+        "imageOutput": "Gambar · Keluaran · {price} / 1M tokens",
+        "textInput": "Teks · Masukan · {price} / 1M tokens",
+        "textOutput": "Teks · Keluaran · {price} / 1M tokens",
+        "audioInput": "Audio · Masukan · {price} / 1M tokens",
+        "audioOutput": "Audio · Keluaran · {price} / 1M tokens",
+        "perMinute": "Perkiraan · {price} / min",
+        "per1MCharacters": "{price} / 1M karakter"
+      },
+      "tokenOrder": "Masukan / Keluaran",
+      "sharedInputHint": "Per token, teks masukan juga mengikuti tarif gambar atau audio terkait. Keluaran memiliki tarif sendiri."
+    }
+  },
   "botPauseDuration": {
     "label": "Jeda bot selama",
     "presets": {
@@ -17869,5 +19316,138 @@
     "pausedIndefinitely": "Bot dijeda tanpa batas waktu",
     "pause": "Jeda bot",
     "invalidAmount": "Masukkan bilangan bulat minimal 1, total maksimal 365 hari."
+  },
+  "channelHealth": {
+    "tab": "Info integrasi",
+    "open": "Info integrasi",
+    "title": "Info integrasi",
+    "description": "Status akun, token, dan webhook sesuai laporan kanal.",
+    "refresh": "Segarkan info",
+    "refreshing": "Menyegarkan…",
+    "refreshed": "Info kanal disegarkan",
+    "refreshFailed": "Tidak dapat menyegarkan info kanal",
+    "refreshHint": "Membaca ulang akun dari kanal dan memperbarui namanya. Access token tidak diubah.",
+    "loadFailed": "Tidak dapat memuat kesehatan kanal",
+    "checkedAt": "Diperbarui {time}",
+    "source": {
+      "live": "Dari API saluran",
+      "database": "Tersimpan di sistem"
+    },
+    "databaseOnly": "Kanal ini tidak memiliki API untuk membaca akunnya, sehingga data tersimpan ditampilkan.",
+    "error": {
+      "authorization": "Kanal menolak token yang tersimpan. Hubungkan ulang kanal ini.",
+      "api": "Kanal tidak dapat dibaca saat ini. Data tersimpan ditampilkan; coba lagi nanti."
+    },
+    "status": {
+      "ok": "Sehat",
+      "warning": "Perlu perhatian",
+      "error": "Masalah",
+      "unknown": "Tidak diketahui"
+    },
+    "sections": {
+      "checks": "Pemeriksaan",
+      "details": "Detail"
+    },
+    "account": {
+      "externalId": "ID",
+      "openProfile": "Buka profil"
+    },
+    "never": "Tidak pernah kedaluwarsa",
+    "tokenValid": "Valid",
+    "tokenInvalid": "Tidak valid",
+    "webhookUrlNotVerifiable": "Tidak dapat diperiksa untuk aplikasi Anda sendiri. Jika pesan masuk, webhook sudah mengarah ke sini.",
+    "items": {
+      "connection": "Status koneksi",
+      "totalContacts": "Total Kontak",
+      "token": "Access token",
+      "tokenExpiresAt": "Token kedaluwarsa",
+      "dataAccessExpiresAt": "Akses data kedaluwarsa",
+      "scopes": "Izin yang diberikan",
+      "webhook": "Langganan webhook",
+      "webhookUrl": "URL webhook",
+      "webhookError": "Error webhook terakhir",
+      "pendingUpdates": "Pembaruan tertunda",
+      "followers": "Pengikut",
+      "mediaCount": "Postingan",
+      "category": "Kategori",
+      "verified": "Terverifikasi",
+      "accountType": "Jenis akun",
+      "phoneNumber": "Nomor telepon",
+      "qualityRating": "Peringkat kualitas",
+      "messagingLimit": "Batas pesan",
+      "nameStatus": "Status nama tampilan",
+      "chatMode": "Mode obrolan",
+      "provider": "Penyedia",
+      "accountStatus": "Status akun",
+      "lastPolledAt": "Pengecekan kotak surat terakhir",
+      "lastPollError": "Error kotak surat terakhir",
+      "connectedAt": "Terhubung pada"
+    }
+  },
+  "aiCreditUsage": {
+    "title": "AI Credit",
+    "balance": "Account balance",
+    "monthlyBalance": "Kredit bulanan",
+    "lifetimeBalance": "Kredit seumur hidup",
+    "balanceLeft": "Tersisa {remaining} dari {limit}",
+    "credits": "AI credits",
+    "creditsUsed": "Credits charged in this period",
+    "calls": "Recorded AI calls",
+    "pending": "Pending",
+    "settled": "Settled",
+    "failed": "Not charged",
+    "free": "No charge",
+    "unsettled": "Not finalized",
+    "quotaHint": "Current Monthly + Lifetime credits, shared across your workspaces. Report filters do not change this allowance.",
+    "noQuota": "No credit allowance",
+    "overLimit": "Usage exceeds the allowance. The negative balance is shown as recorded.",
+    "balanceError": "Could not load your balance.",
+    "loadingBalance": "Loading AI credits…",
+    "loading": "Loading usage…",
+    "loadError": "Could not load this report. Check your access and UTC date range, then refresh.",
+    "empty": "No recorded AI calls match these filters.",
+    "pendingOnly": "All calls in this range are pending. Charges have not been finalized.",
+    "freeOnly": "All recorded calls in this range have settled with no charge.",
+    "coverage": "UTC throughout. Completed records are retained for 400 days. Detailed history before the charge ledger rollout may be unavailable; its completeness date is not confirmed. Legacy and BYOK usage are not added.",
+    "semantics": "A call is one recorded provider attempt, not a message. Settled means the fee is finalized, not that the business task succeeded. A later settlement may update an earlier day.",
+    "noSourceSplit": "This record stores the total fee only; the Monthly/Lifetime debit split is not available.",
+    "workspace": "Workspace",
+    "unavailableWorkspace": "Workspace no longer accessible",
+    "otherWorkspaces": "Other workspaces",
+    "allocation": "Allocation by workspace",
+    "feature": "Feature",
+    "status": "Charge status",
+    "chargeType": "Billing mode",
+    "freeGrant": "Free grant",
+    "paidGrant": "Credit-funded grant",
+    "all": "All",
+    "from": "From date (UTC)",
+    "to": "To date (UTC)",
+    "apply": "Apply",
+    "reset": "Reset filters",
+    "lastDays": "Last {days} days",
+    "chart": "Credit usage (UTC)",
+    "byDay": "By day",
+    "byFeature": "By feature",
+    "bars": "Bars",
+    "line": "Line",
+    "history": "Call history",
+    "createdAt": "Created at (UTC)",
+    "completedAt": "Finalized at (UTC)",
+    "details": "Details",
+    "openDetails": "View call {id}",
+    "callId": "Call ID",
+    "notFound": "This call is unavailable in your current scope and filters.",
+    "export": "Export CSV",
+    "exporting": "Exporting…",
+    "exportHint": "CSV includes all matching records, up to 5,000 rows and 31 UTC days. Narrow the filters for larger reports.",
+    "exportError": "Could not export. Check your access and narrow the filters to at most 31 days and 5,000 rows.",
+    "previous": "Previous",
+    "next": "Next",
+    "refresh": "Refresh",
+    "advancedFilters": "Filter lanjutan",
+    "featureHint": "Mencakup fitur AI yang didukung. Fitur tanpa panggilan tercatat tidak menampilkan data.",
+    "statusHint": "Ini adalah status biaya, bukan hasil tugas. Biaya yang sudah final tidak berarti tugas berhasil.",
+    "reportNotes": "Tentang laporan ini"
   }
 }

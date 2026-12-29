@@ -259,6 +259,11 @@ export type IntegrationJobReceiveComment = {
       parentId?: string
       fromId: string
       fromName?: string
+      /**
+       * The commenter's full name exactly as the channel gives it, when the
+       * webhook carries one (`fromName` is then also their first name).
+       */
+      fromDisplayName?: string
       fromUsername?: string
       /**
        * Commenter's profile picture, when the channel's webhook pushes it
@@ -437,6 +442,8 @@ export type IntegrationJobMessageStatus = {
     integrationIdentifier: string
     payload: {
       messageId: string
+      /** The recipient, for a channel whose status carries no recipient identity of its own (API channel). */
+      contact?: { sourceId: string }
       status: "delivered" | "failed" | "read"
       // ISO string or epoch (seconds or milliseconds): SMS sends a number.
       timestamp: string | number
@@ -625,6 +632,12 @@ export type IntegrationJobRunRef = {
     ref: string
     messageId?: string
     isNewContact?: boolean
+    /**
+     * When the ref reached us (ISO): the carrying message's stored time, else
+     * the event time. A tracking-link click is logged at it, so the message it
+     * came with is credited to the ad. Missing on older jobs: the run time.
+     */
+    occurredAt?: string
   }
 }
 
@@ -1281,6 +1294,8 @@ export type IntegrationJobTiktokHighIntentComment = {
     isFollower?: boolean
     /** Epoch seconds — when the comment was written, not when it was flagged. */
     commentedAt: number
+    /** The same moment in milliseconds when TikTok sent it; orders the follow flag against other events. */
+    commentedAtMs?: number
   }
 }
 
