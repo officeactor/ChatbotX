@@ -12,6 +12,7 @@ import {
 import { auditService } from "@chatbotx.io/business/audit"
 import {
   ChatbotXException,
+  channelHiddenException,
   notFoundException,
 } from "@chatbotx.io/business/errors"
 import type { UserModel } from "@chatbotx.io/database/types"
@@ -34,6 +35,7 @@ import { resolveConnectOwnerId } from "@/features/channel-connect/lib/resolve-co
 import { assertChannelCreatable } from "@/features/connections/lib/connect-flow"
 import { integrations } from "@/integration"
 import { logger } from "@/lib/log"
+import { isHiddenByOfficeActor } from "@/lib/officeactor/hidden-channels"
 import { assertApiNotRateLimited } from "@/lib/rate-limit/api-rate-limit"
 import type { tiktokPersonalVerifyQrLoginActions } from "../schema/request"
 import type {
@@ -332,6 +334,11 @@ export async function startTiktokPersonalQrLogin(props: {
   resHeaders?: Headers
 }): Promise<TiktokPersonalQrLoginResource> {
   const actorUserId = await resolveActorUserId(props)
+  // OfficeActor: refused even where an account is already connected, which the
+  // check below lets through (OFFICEACTOR-CHANGES.md → Personal TikTok accounts).
+  if (isHiddenByOfficeActor("tiktokPersonal")) {
+    throw channelHiddenException("tiktokPersonal")
+  }
   await assertChannelCreatable(props.workspaceId, "tiktokPersonal")
   // Not found in this workspace: a 404, never another workspace's proxies.
   const rescanned = props.accountId

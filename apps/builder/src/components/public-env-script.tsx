@@ -8,6 +8,8 @@ const PUBLIC_ENV_KEYS = [
   "NEXT_PUBLIC_PANCAKE_CHAT_PAGE_ID",
   // OfficeActor: the browser's switch for OfficeActor's look (OFFICEACTOR-CHANGES.md → Branding).
   "OFFICEACTOR_BRANDING",
+  // OfficeActor: the browser's switch for hidden channels (OFFICEACTOR-CHANGES.md → Personal TikTok accounts).
+  "OFFICEACTOR_WEB_URL",
 ] as const
 
 export function PublicEnvScript() {

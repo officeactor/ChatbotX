@@ -45,6 +45,7 @@ import {
   allContinentOptions,
   allCountryOptions,
 } from "@/features/workspaces/schema/types"
+import { isHiddenByOfficeActor } from "@/lib/officeactor/hidden-channels"
 import { buildFilterValueLabels } from "../lib/filter-value-labels"
 import {
   CONTACT_FILTER_FIELD_DEFINITIONS,
@@ -334,6 +335,12 @@ const resolveContactFilterOptions = (
     case "contactSources":
       return getContactSourceOptions(ctx.t)
     case "channels":
+      // OfficeActor: no filter for a channel nobody can connect.
+      if (isHiddenByOfficeActor("tiktokPersonal")) {
+        return ctx.channelOptions.filter(
+          ({ value }) => !isHiddenByOfficeActor(value),
+        )
+      }
       return ctx.channelOptions
     case "inboxes":
       return ctx.inboxOptions

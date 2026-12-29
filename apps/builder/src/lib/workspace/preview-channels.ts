@@ -1,6 +1,10 @@
 import type { ChannelType } from "@chatbotx.io/database/partials"
 import { cache } from "react"
 import { getCurrentUser } from "@/lib/auth/utils"
+import {
+  isHiddenByOfficeActor,
+  isOfficeActorHidingChannels,
+} from "@/lib/officeactor/hidden-channels"
 
 /**
  * Channels whose provider approval is still pending (today: none — Threads was
@@ -54,6 +58,14 @@ export const canSeePreviewChannels = cache(async (): Promise<boolean> => {
 export async function filterPreviewChannels(
   channels: readonly ChannelType[],
 ): Promise<ChannelType[]> {
+  // OfficeActor: hides personal TikTok accounts, and nobody bypasses it; the
+  // allowlist above holds upstream's own address (OFFICEACTOR-CHANGES.md).
+  if (isOfficeActorHidingChannels()) {
+    return channels.filter(
+      (channel) =>
+        !(isHiddenByOfficeActor(channel) || PREVIEW_CHANNELS.includes(channel)),
+    )
+  }
   if (await canSeePreviewChannels()) {
     return [...channels]
   }

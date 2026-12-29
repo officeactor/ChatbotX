@@ -254,9 +254,33 @@ receiving a live message work. A text reply does not: TikTok blocked it as a
 possible violation of its Community Guidelines (status 3, check code 2, status
 code 7195, decision `ban`, scene `sending_ban`), and it is not in the chat's
 history. tca-js ignores the body of the answer to `/v1/message/send`, so
-ChatbotX would show such a message as sent. The channel stays hidden from
-customers. Not tested: images,
+ChatbotX would show such a message as sent. Not tested: images,
 old message sync, a message request, and a login through a proxy from the server.
+
+So the channel is hidden from everybody, platform admins included, while
+`OFFICEACTOR_WEB_URL` is set; without it everything stays as upstream.
+Upstream's own way, the deny list under `/admin/platform-channels`, is stored in
+the database and would show the channel after every new installation until
+somebody hides it. `apps/builder/src/lib/officeactor/hidden-channels.ts` holds
+the list instead:
+
+- `filterPreviewChannels` leaves the channel out. It feeds the create page and
+  its `?channel=tiktokPersonal` link, the settings list and
+  `settings/channels/tiktokPersonal` (404), both platform-channels pages,
+  connect links and `GET /v1/connection-providers` (`hiddenForTenant`).
+  Upstream's preview allowlist, which names an address of the vendor, has no
+  effect there.
+- `startTiktokPersonalQrLogin` refuses every new QR login with 403
+  `channelHidden`, in the settings pages and in
+  `POST /v1/tiktok-personal/qr-logins`. That includes a re-scan (`accountId`),
+  because another account can be scanned there.
+- The channel condition of the contact filter does not name it.
+
+An account that is already connected keeps its row in the settings, its
+disconnect button and "Reconnect" with the stored login. The other
+`/v1/tiktok-personal` endpoints still answer, and the API documentation still
+lists them. A template in the store whose publisher names the channel would show
+its tab. To offer the channel, empty the list in `hidden-channels.ts`.
 
 ## Google Sheets
 
@@ -342,11 +366,14 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/features/integration-webchat/components/create-webchat-form.tsx` | Import and `...officeActorWebchatDefaults(),` after `brandColor` | New webchats start in OfficeActor's pink. |
 | `packages/mail/src/emails/dynamic-template.ts` | Import and an early return in `buildMjmlTemplate` | Flow emails end with "Erstellt mit OfficeActor". |
 | `apps/builder/src/app/layout.tsx` | Import of `officeactor.theme.css`, import and `...officeActorMetadata(),` after `manifest` | OfficeActor's colors, favicon, home-screen icon and manifest. |
-| `apps/builder/src/components/public-env-script.tsx` | `"OFFICEACTOR_BRANDING"` in `PUBLIC_ENV_KEYS` | The switch in the browser. |
+| `apps/builder/src/components/public-env-script.tsx` | `"OFFICEACTOR_BRANDING"` and `"OFFICEACTOR_WEB_URL"` in `PUBLIC_ENV_KEYS` | The switches in the browser, for the branding and for hidden channels. |
 | `apps/builder/src/i18n/messages.ts` | Import and `renameChatbotX(messagesByLocale)` | "Chatbot" instead of "ChatbotX" in every language. |
 | `apps/builder/src/lib/locale.ts` | Import and the browser's language at the start of `getUserLocale` | Without a chosen language, the browser's. |
 | `integrations/instagram-facebook/src/apis/auth.ts` | Import and a call of `officeActorInstagramScopes` after the scopes | Connects without the permission Meta refused ([Instagram](#instagram)). |
 | `integrations/tiktok-personal/src/lib/client.ts` | Import and a call of `officeActorMessageHosts` | German accounts use message servers that accept them ([Personal TikTok accounts](#personal-tiktok-accounts)). |
+| `apps/builder/src/lib/workspace/preview-channels.ts` | Import and an early return in `filterPreviewChannels` | Hides personal TikTok accounts wherever a channel is offered ([Personal TikTok accounts](#personal-tiktok-accounts)). |
+| `apps/builder/src/features/integration-tiktok-personal/lib/manage-tiktok-personal.ts` | Imports and a refusal in `startTiktokPersonalQrLogin` | No QR login starts while the channel is hidden. |
+| `apps/builder/src/features/contact-filter/components/contact-filter-config.ts` | Import and an earlier return for `"channels"` in `resolveContactFilterOptions` | The contact filter does not name a hidden channel. |
 | `integrations/google-ads/src/integration.ts` | Import and a call of `officeActorTestAccounts` in `listCandidates` | Offers Google test accounts when connecting ([Google Ads test accounts](#google-ads-test-accounts)). |
 | `integrations/google-sheets/src/constants.ts` | Import and a call of `officeActorSheetsScopes` after the scopes | `drive.file` instead of `spreadsheets` ([Google Sheets](#google-sheets)). |
 | `apps/builder/src/features/spreadsheets/create-spreadsheet-dialog.tsx` | Import and `OfficeActorGoogleSheetPicker` before the URL | Chooses a spreadsheet in Google's picker. |
@@ -402,6 +429,8 @@ Upstream files with added lines, each also in the `hooks` list of
 | `integrations/instagram-facebook/__tests__/officeactor-scopes.test.ts` | Tests the scopes of both authorization URLs, with and without OfficeActor. |
 | `integrations/tiktok-personal/src/officeactor/message-hosts.ts` | Picks TikTok's message servers by the account's region. |
 | `integrations/tiktok-personal/__tests__/officeactor-message-hosts.test.ts` | Tests the servers of a German and a Singapore account with the real library. |
+| `apps/builder/src/lib/officeactor/hidden-channels.ts` | The channels OfficeActor does not offer, and the switch (browser and server). |
+| `apps/builder/__tests__/officeactor-hidden-channels.test.ts` | Tests the hidden channel on every page that offers one, the refused QR logins, the kept connected account, and upstream's behavior without OfficeActor. |
 | `integrations/google-ads/src/officeactor/test-accounts.ts` | Finds the user's Google test accounts, directly reachable ones and the clients of a test manager. |
 | `integrations/google-ads/__tests__/officeactor-test-accounts.test.ts` | Tests that lookup: test clients through their manager, production accounts left out, no duplicates, failures logged without secrets. |
 | `integrations/google-sheets/src/officeactor/scopes.ts` | `drive.file` instead of the `spreadsheets` scope. |
