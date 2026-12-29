@@ -172,9 +172,10 @@ that card is missing and the Facebook card exists:
   as optional, which TypeScript accepts after an explicit attribute.
 
 Meta refused `instagram_manage_engagement` for OfficeActor's app on 2026-12-29,
-because the app does not need it: Instagram's API has no likes, and
-`likeComment` skips them. With `OFFICEACTOR_WEB_URL` set, connecting an account
-no longer asks for it; without it the scopes stay upstream's.
+because the app does not need it: it only covers likes, and `likeComment` skips
+them on Instagram. With `OFFICEACTOR_WEB_URL` set, connecting an account no
+longer asks for it; without it the scopes stay upstream's. When a release sends
+likes on Instagram, request the permission at Meta and remove this change.
 `integrations/instagram-facebook/src/officeactor/scopes.ts` takes it out of
 `INSTAGRAM_SCOPES`, which both authorization URLs read.
 
