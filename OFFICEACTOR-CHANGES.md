@@ -266,8 +266,8 @@ the list instead:
 
 - `filterPreviewChannels` leaves the channel out. It feeds the create page and
   its `?channel=tiktokPersonal` link, the settings list and
-  `settings/channels/tiktokPersonal` (404), both platform-channels pages,
-  connect links and `GET /v1/connection-providers` (`hiddenForTenant`).
+  `settings/channels/tiktokPersonal` (the "not found" page), both
+  platform-channels pages, and `POST /v1/connections` (403 `channelHidden`).
   Upstream's preview allowlist, which names an address of the vendor, has no
   effect there.
 - `startTiktokPersonalQrLogin` refuses every new QR login with 403
