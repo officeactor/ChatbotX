@@ -1,4 +1,6 @@
 import { type API, TikTok } from "tca-js"
+// OfficeActor: accounts outside Singapore use TikTok's general message servers.
+import { officeActorMessageHosts } from "../officeactor/message-hosts"
 import type { TiktokPersonalAuthValue } from "../schema"
 import { toTiktokPersonalChannelError } from "./error-mapper"
 import {
@@ -18,6 +20,9 @@ import { readTiktokPersonalSession } from "./session"
  */
 const API_TTL_MS = 10 * 60 * 1000
 const REQUEST_TIMEOUT_MS = 20_000
+
+// OfficeActor: accounts outside Singapore use TikTok's general message servers.
+officeActorMessageHosts(TikTok)
 
 type CachedApi = { fingerprint: string; api: Promise<API>; expiresAt: number }
 

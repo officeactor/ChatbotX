@@ -241,6 +241,23 @@ keep upstream's rules. A failed lookup is logged and skipped and never fails the
 connect. Google refuses conversion uploads to test accounts; connecting and
 reading conversion actions work.
 
+## Personal TikTok accounts
+
+Upstream's library for personal TikTok accounts (`tca-js`,
+`docs/tiktok-personal.md`) talks to TikTok's Singapore message servers only.
+They refuse the session of a German account (`store-idc` US-EastRed) with
+200005 right after a good login. `useGeneralMessageHosts` leads every account
+whose `store-idc` is not Singapore to `im-api.tiktok.com` and
+`im-ws.tiktok.com`. Tested on 2026-12-29 with a German account and tca-js
+directly, from a German home connection without a proxy: reading chats and
+receiving a live message work. A text reply does not: TikTok blocked it as a
+possible violation of its Community Guidelines (status 3, check code 2, status
+code 7195, decision `ban`, scene `sending_ban`), and it is not in the chat's
+history. tca-js ignores the body of the answer to `/v1/message/send`, so
+ChatbotX would show such a message as sent. The channel stays hidden from
+customers. Not tested: images,
+old message sync, a message request, and a login through a proxy from the server.
+
 ## Google Sheets
 
 Google refused the `spreadsheets` scope for OfficeActor's app on 2026-12-12: it
@@ -329,6 +346,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/i18n/messages.ts` | Import and `renameChatbotX(messagesByLocale)` | "Chatbot" instead of "ChatbotX" in every language. |
 | `apps/builder/src/lib/locale.ts` | Import and the browser's language at the start of `getUserLocale` | Without a chosen language, the browser's. |
 | `integrations/instagram-facebook/src/apis/auth.ts` | Import and a call of `officeActorInstagramScopes` after the scopes | Connects without the permission Meta refused ([Instagram](#instagram)). |
+| `integrations/tiktok-personal/src/lib/client.ts` | Import and a call of `officeActorMessageHosts` | German accounts use message servers that accept them ([Personal TikTok accounts](#personal-tiktok-accounts)). |
 | `integrations/google-ads/src/integration.ts` | Import and a call of `officeActorTestAccounts` in `listCandidates` | Offers Google test accounts when connecting ([Google Ads test accounts](#google-ads-test-accounts)). |
 | `integrations/google-sheets/src/constants.ts` | Import and a call of `officeActorSheetsScopes` after the scopes | `drive.file` instead of `spreadsheets` ([Google Sheets](#google-sheets)). |
 | `apps/builder/src/features/spreadsheets/create-spreadsheet-dialog.tsx` | Import and `OfficeActorGoogleSheetPicker` before the URL | Chooses a spreadsheet in Google's picker. |
@@ -382,6 +400,8 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/__tests__/officeactor-instagram-facebook-only.test.ts` | Tests the Instagram tile, both redirects and the settings page with only the Facebook card, and upstream's behavior with an Instagram card. |
 | `integrations/instagram-facebook/src/officeactor/scopes.ts` | Leaves out `instagram_manage_engagement`. |
 | `integrations/instagram-facebook/__tests__/officeactor-scopes.test.ts` | Tests the scopes of both authorization URLs, with and without OfficeActor. |
+| `integrations/tiktok-personal/src/officeactor/message-hosts.ts` | Picks TikTok's message servers by the account's region. |
+| `integrations/tiktok-personal/__tests__/officeactor-message-hosts.test.ts` | Tests the servers of a German and a Singapore account with the real library. |
 | `integrations/google-ads/src/officeactor/test-accounts.ts` | Finds the user's Google test accounts, directly reachable ones and the clients of a test manager. |
 | `integrations/google-ads/__tests__/officeactor-test-accounts.test.ts` | Tests that lookup: test clients through their manager, production accounts left out, no duplicates, failures logged without secrets. |
 | `integrations/google-sheets/src/officeactor/scopes.ts` | `drive.file` instead of the `spreadsheets` scope. |
