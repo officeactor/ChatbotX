@@ -171,6 +171,13 @@ that card is missing and the Facebook card exists:
   The added spread overrides upstream's `publicConfig` attribute; it is typed
   as optional, which TypeScript accepts after an explicit attribute.
 
+Meta refused `instagram_manage_engagement` for OfficeActor's app on 2026-12-29,
+because the app does not need it: Instagram's API has no likes, and
+`likeComment` skips them. With `OFFICEACTOR_WEB_URL` set, connecting an account
+no longer asks for it; without it the scopes stay upstream's.
+`integrations/instagram-facebook/src/officeactor/scopes.ts` takes it out of
+`INSTAGRAM_SCOPES`, which both authorization URLs read.
+
 ## Branding
 
 ChatbotX looks like OfficeActor's "Chatbot" while `OFFICEACTOR_BRANDING=true`
@@ -320,6 +327,7 @@ Upstream files with added lines, each also in the `hooks` list of
 | `apps/builder/src/components/public-env-script.tsx` | `"OFFICEACTOR_BRANDING"` in `PUBLIC_ENV_KEYS` | The switch in the browser. |
 | `apps/builder/src/i18n/messages.ts` | Import and `renameChatbotX(messagesByLocale)` | "Chatbot" instead of "ChatbotX" in every language. |
 | `apps/builder/src/lib/locale.ts` | Import and the browser's language at the start of `getUserLocale` | Without a chosen language, the browser's. |
+| `integrations/instagram-facebook/src/apis/auth.ts` | Import and a call of `officeActorInstagramScopes` after the scopes | Connects without the permission Meta refused ([Instagram](#instagram)). |
 | `integrations/google-ads/src/integration.ts` | Import and a call of `officeActorTestAccounts` in `listCandidates` | Offers Google test accounts when connecting ([Google Ads test accounts](#google-ads-test-accounts)). |
 | `integrations/google-sheets/src/constants.ts` | Import and a call of `officeActorSheetsScopes` after the scopes | `drive.file` instead of `spreadsheets` ([Google Sheets](#google-sheets)). |
 | `apps/builder/src/features/spreadsheets/create-spreadsheet-dialog.tsx` | Import and `OfficeActorGoogleSheetPicker` before the URL | Chooses a spreadsheet in Google's picker. |
@@ -371,6 +379,8 @@ Upstream files with added lines, each also in the `hooks` list of
 | `packages/business/__tests__/officeactor-invitations.test.ts` | Tests the refused invitations. |
 | `apps/builder/__tests__/officeactor-platform-credentials-scope.test.ts` | Tests that only platform admins change the platform credentials when self-hosted. |
 | `apps/builder/__tests__/officeactor-instagram-facebook-only.test.ts` | Tests the Instagram tile, both redirects and the settings page with only the Facebook card, and upstream's behavior with an Instagram card. |
+| `integrations/instagram-facebook/src/officeactor/scopes.ts` | Leaves out `instagram_manage_engagement`. |
+| `integrations/instagram-facebook/__tests__/officeactor-scopes.test.ts` | Tests the scopes of both authorization URLs, with and without OfficeActor. |
 | `integrations/google-ads/src/officeactor/test-accounts.ts` | Finds the user's Google test accounts, directly reachable ones and the clients of a test manager. |
 | `integrations/google-ads/__tests__/officeactor-test-accounts.test.ts` | Tests that lookup: test clients through their manager, production accounts left out, no duplicates, failures logged without secrets. |
 | `integrations/google-sheets/src/officeactor/scopes.ts` | `drive.file` instead of the `spreadsheets` scope. |

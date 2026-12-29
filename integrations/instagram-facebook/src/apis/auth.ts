@@ -4,6 +4,8 @@ import { rescue } from "../exception"
 import { isTemporaryGraphError } from "../lib/error-mapper"
 import { instagramGraphClient } from "../lib/http-client"
 import { logger } from "../lib/logger"
+// OfficeActor: without the permission Meta refused (OFFICEACTOR-CHANGES.md → Instagram).
+import { officeActorInstagramScopes } from "../officeactor/scopes"
 import { exchangeLongLivedToken } from "./page"
 
 const FACEBOOK_OAUTH_BASE = "https://www.facebook.com"
@@ -27,6 +29,9 @@ export const INSTAGRAM_SCOPES = [
   "pages_read_engagement",
   "business_management",
 ]
+
+// OfficeActor: Meta refused instagram_manage_engagement.
+officeActorInstagramScopes(INSTAGRAM_SCOPES)
 
 export const INSTAGRAM_MANAGE_EVENTS_SCOPE = "instagram_manage_events"
 
